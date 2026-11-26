@@ -591,7 +591,7 @@ Lembrete: quase tudo aparece no app do criador, e o teste do app (passo 3.7) ain
 | --- | --- | --- |
 | 5.1 Marco da primeira LIVE | Cartão no Meu progresso (duração e dia válido), 3 perguntas de um toque, respostas na ficha e na fila, aviso à gestora | ✅ 23/11, enviado ao GitHub (commit `ac6a5b9`; detalhes abaixo) |
 | 5.2 Calculadora "Onde posso chegar" | Dias escolhidos pelo criador, faixa de diamantes e nível, 3 referências fixas | ✅ 23/11, aprovada em 26/11 (detalhes abaixo) |
-| 5.3 Conquistas e prêmios | Plano de 26/11 (`HERA\creator-hub\conquistas\`): 6 trilhas em cartas colecionáveis, Próximas, prêmios com a situação da entrega, gestão | Em andamento desde 26/11: etapa a (cartas) feita (detalhes abaixo) |
+| 5.3 Conquistas e prêmios | Plano de 26/11 (`HERA\creator-hub\conquistas\`): 6 trilhas em cartas colecionáveis, Próximas, prêmios com a situação da entrega, gestão | Em andamento desde 26/11: etapas a (cartas) e b (cálculo) feitas (detalhes abaixo) |
 | 5.4 Cursos extras | Liberação para vários de uma vez e seção na Hera Academy | A fazer |
 | 5.5 IA nos rascunhos | Trecho da mensagem, resumo antes do 1:1, anotações em plano de ação; só na gestão, nunca envia | A fazer |
 
@@ -635,6 +635,26 @@ Etapas: a carta; b cálculo e gravação; c concessão inicial dos antigos; d te
 | Nível acima do 10 (se Configurações tiver): recorte pela lista, Diamante com a cor do VI | O catálogo vai até o Nível 10 |
 
 **Como testar a etapa a:** `tests/test_conquistas_cartas.py` (7 testes). Conferido no Chrome lado a lado com `cartas-referencia.html` (iguais). Conferência de 26/11: 355 testes passando e 1 pulado (o mesmo de antes).
+
+**Etapa b (cálculo e gravação), 26/11:**
+- Tabela nova `engage_achievement` (`Achievement`): uma linha por conquista, com a data, o mês, o recorte da carta e, nas que se repetem, quantas vezes ("1 milhão de novo") e o valor (recorde). **Nunca apagada:** o cálculo só cria ou atualiza para cima. Segurança no banco (`web/migrations/0018`): o criador lê as dele, a gestão lê as que vê, só o sistema grava e apaga (nem as sócias apagam pelo app).
+- Configurações (`AgencySettings`, migração `core/0016`): data da estreia (vazia = nada é calculado), marcos de Melhor mês e de Indicações, e a chave de juntar marco com início de nível (desligada).
+- Regras em `engage/achievements.py` (`facts_for` diz o que os dados sustentam; `apply` grava; `compute_agency` faz a agência inteira, lendo Configurações e o início dos dados uma vez só):
+  - Começo: 1ª LIVE, 5 dias válidos (pelo número de Configurações) e 14 dias (a mesma conta do Meu progresso), só para quem entrou depois do início dos dados; Graduação uma só (Ouro no lugar quando o mês tem o início do grupo Ouro ou mais); "80 mil num mês" no primeiro mês depois da janela, para quem não graduou.
+  - Níveis: o primeiro mês fechado em cada nível (subir dois de uma vez conta os dois); Domínio com 3 meses fechados no nível ou acima, sem precisar ser seguidos.
+  - Melhor mês: marcos de Configurações, "1 milhão de novo" (a partir do 2º mês) e recorde pessoal (precisa ter passado um mês anterior; para quem entrou antes do app, só com 3 meses fechados no app).
+  - Tempo de casa: 1, 3, 6, 12, 18 e 24 meses e depois um por ano, da data de entrada (dia que não existe no mês cai no último dia).
+  - Indicações: indicações válidas somadas (data = dia da validação) e Padrinho/Madrinha quando um indicado fecha os 14 dias; grupo parceiro fica de fora.
+- **Ainda não está ligado na rotina diária:** isso entra na etapa c, junto com a regra de quem entrou antes do app. Nada foi gravado nos dados de demonstração.
+
+| Decisão pequena | Por quê |
+| --- | --- |
+| Domínio a partir do Nível 2 | Todo mês fechado está no Nível 1 ou acima: o Domínio do Nível 1 seria igual a 3 meses de casa |
+| Data das conquistas de mês fechado = último dia do mês | É o dia em que o mês fechou; a data da leitura que trouxe o fechamento pode variar |
+| Recorde pessoal só quando passa um mês anterior | No primeiro mês com a Hera o melhor mês é o único: ainda não é recorde |
+| Subir dois níveis de uma vez dá as duas conquistas | O criador passou pelo nível de baixo no caminho |
+
+**Como testar a etapa b:** `tests/test_conquistas_calculo.py` (13 testes) e o teste novo de isolamento em `tests/test_isolation.py`. Conferência no banco de demonstração, só lendo: 442 criadores em 5,6 s, sem erro.
 
 ### Ajustes de 23/11: mensagem editada e campanha nova avaliada pela gestora
 

@@ -625,6 +625,47 @@ class MonthTip(models.Model):
         unique_together = [("creator", "month")]
 
 
+class Achievement(models.Model):
+    """Uma conquista do criador (passo 5.3; plano da Mariana de 26/11/2026, pasta HERA\\creator-hub\\conquistas).
+
+    Gravada com a data em que foi conquistada e **nunca apagada**, mesmo que os números mudem depois (regras em
+    engage/achievements.py). Uma linha por conquista (`code`); as que se repetem ("1 milhão de novo", recorde pessoal)
+    atualizam a mesma linha (`count`, `value`, `achieved_on`). `before_app` = quem entrou antes do app recebeu sem
+    data, com o selo "antes do app". O recorte das ondas fica guardado para a carta não mudar.
+    O criador lê as dele; a gestão lê as da carteira; só o sistema grava (RLS em web/migrations/0018)."""
+
+    TRACKS = [("comeco", "Começo"), ("niveis", "Níveis"), ("mes", "Melhor mês"), ("casa", "Tempo de casa"),
+              ("ind", "Indicações"), ("esp", "Conquista especial")]
+    SOURCES = [("dados", "Dos dados do Backstage"), ("antes", "Antes do app"), ("gestao", "Registrada pela gestão"),
+               ("especial", "Conquista especial")]
+
+    creator = models.ForeignKey(Creator, on_delete=models.CASCADE, related_name="achievements")
+    code = models.CharField(max_length=40)
+    track = models.CharField(max_length=8, choices=TRACKS)
+    achieved_on = models.DateField("conquistada em", null=True, blank=True)
+    before_app = models.BooleanField("antes do app", default=False)
+    month = models.DateField("mês (conquistas de mês fechado)", null=True, blank=True)
+    count = models.PositiveSmallIntegerField("quantas vezes (1 milhão de novo)", default=1)
+    value = models.BigIntegerField("valor (recorde pessoal, em diamantes)", null=True, blank=True)
+    num = models.CharField("número da carta (especial e recorde)", max_length=4, blank=True)
+    lab = models.CharField("legenda da carta (especial)", max_length=12, blank=True)
+    title = models.CharField("nome (conquista especial)", max_length=80, blank=True)
+    crop_x = models.SmallIntegerField(default=0)
+    crop_y = models.SmallIntegerField(default=0)
+    source = models.CharField(max_length=10, choices=SOURCES, default="dados")
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+    notified_at = models.DateTimeField("aviso no sininho", null=True, blank=True)
+
+    class Meta:
+        unique_together = [("creator", "code")]
+        ordering = ["achieved_on", "created_at"]
+        verbose_name = "conquista"
+
+    def __str__(self):
+        return f"{self.code} · {self.creator_id}"
+
+
 class FirstLiveCheckin(models.Model):
     """Marco da primeira LIVE (etapa 5, passo 5.1; visão, "Marco da primeira LIVE"; textos aprovados como provisórios
     pela Mariana em 23/11/2026). As três perguntas opcionais, de um toque, que o criador responde no cartão do Meu

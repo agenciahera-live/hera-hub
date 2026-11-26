@@ -77,6 +77,30 @@ class DatabaseIsolationTests(TestCase):
         with as_user(self.admin):
             self.assertEqual(CampaignPosition.objects.count(), 2)
 
+    def test_achievements_read_by_owner_and_portfolio_and_written_only_by_the_system(self):
+        """Passo 5.3: o criador lê só as conquistas dele; a gestora, as da carteira; ninguém grava nem apaga pelo app."""
+        from django.db import DatabaseError, transaction
+
+        from engage.models import Achievement
+
+        with system_context():
+            Achievement.objects.create(creator=self.a, code="tempo-1-mes", track="casa", achieved_on=dt.date(2026, 9, 1))
+            Achievement.objects.create(creator=self.b, code="tempo-1-mes", track="casa", achieved_on=dt.date(2026, 9, 1))
+        with as_user(self.ua):
+            self.assertEqual(list(Achievement.objects.values_list("creator_id", flat=True)), [self.a.pk])
+            self.assertEqual(Achievement.objects.filter(creator=self.a).update(code="hack"), 0)
+            self.assertEqual(Achievement.objects.filter(creator=self.a).delete()[0], 0)
+            with self.assertRaises(DatabaseError), transaction.atomic():
+                Achievement.objects.create(creator=self.a, code="nivel-9", track="niveis")
+        with as_user(self.gx):
+            self.assertEqual(list(Achievement.objects.values_list("creator_id", flat=True)), [self.a.pk])
+            self.assertEqual(Achievement.objects.filter(creator=self.a).update(code="hack"), 0)
+            with self.assertRaises(DatabaseError), transaction.atomic():
+                Achievement.objects.create(creator=self.a, code="nivel-9", track="niveis")
+        with as_user(self.admin):
+            self.assertEqual(Achievement.objects.count(), 2)
+            self.assertEqual(Achievement.objects.filter(creator=self.a).delete()[0], 0)  # nem as sócias apagam
+
     def test_streamer_cannot_write_other_creator(self):
         with as_user(self.ua):
             updated = Creator.objects.filter(pk=self.b.pk).update(display_name="hack")

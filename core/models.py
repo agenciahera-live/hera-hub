@@ -85,6 +85,22 @@ class AgencySettings(models.Model):
     referral_graduation_bonus = models.DecimalField(
         "Indique e ganhe: bônus único de graduação (R$)", max_digits=8, decimal_places=2, default=50,
         help_text="A pessoa indicada graduou (a mesma regra da graduação acima).")
+    # Conquistas e prêmios (passo 5.3; plano da Mariana de 26/11/2026). Os números dos níveis ficam nos Tiers.
+    achievements_launch = models.DateField(
+        "conquistas: data da estreia", null=True, blank=True,
+        help_text="Vazia = as conquistas ainda não são calculadas. O que foi conquistado antes desta data aparece na tela "
+                  "sem aviso no sininho e sem item na fila; quem entrou antes do app recebe níveis e tempo de casa com o "
+                  "selo \"antes do app\".")
+    achievements_best_month = models.CharField(
+        "conquistas: marcos de Melhor mês (diamantes em um mês, separados por vírgula)", max_length=120,
+        default="250000,500000,750000,1000000,2000000,3000000")
+    achievements_merge_levels = models.BooleanField(
+        "conquistas: juntar marco de Melhor mês que coincide com o início de um nível", default=False,
+        help_text="Ligado, um marco igual ao início de um nível (ex.: 250 mil e o Nível 5) vira uma conquista só, a do nível. "
+                  "Decisão pendente da Mariana (26/11/2026): por enquanto desligado.")
+    achievements_referrals = models.CharField(
+        "conquistas: marcos de Indicações (indicações válidas na soma, separados por vírgula)", max_length=60,
+        default="5,10,20,50,100")
 
     class Meta:
         verbose_name = "configurações da agência"
