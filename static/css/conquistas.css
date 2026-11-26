@@ -1,0 +1,79 @@
+/* Cartas colecionáveis das conquistas (passo 5.3). Reproduz HERA\creator-hub\conquistas\cartas-referencia.html.
+   Tudo com prefixo cq- para não misturar com hera.css. Montagem em templates/_carta.html; dados em engage/achievement_cards.py.
+   Fontes Sora e Montserrat (licença SIL Open Font License) guardadas no app: static/fonts/. */
+@font-face{font-family:'Sora';font-style:normal;font-weight:800;font-display:swap;src:url(../fonts/sora-800-latin.woff2) format('woff2')}
+@font-face{font-family:'Montserrat';font-style:normal;font-weight:700 800;font-display:swap;src:url(../fonts/montserrat-latin.woff2) format('woff2')}
+
+/* espaço que a carta ocupa; --cq-s escala a carta inteira (1 = 150 x 206 px; "Próximas" usa .4 = 60 px) */
+.cq-slot{position:relative;width:calc(150px*var(--cq-s,1));height:calc(206px*var(--cq-s,1));flex:none}
+.cq-root{position:absolute;top:0;left:0;width:150px;height:206px;transform:scale(var(--cq-s,1));transform-origin:0 0}
+
+.cq-carta{position:relative;width:150px;height:206px;border-radius:18px;border:3px solid #fff;overflow:hidden;box-shadow:0 14px 30px rgba(0,0,0,.45);box-sizing:border-box;text-align:left}
+.cq-carta>div{position:absolute;inset:0}
+.cq-ondas{background:url(../conquistas/ondas-hera.jpg) no-repeat;background-size:760px auto}
+.cq-holo{background:linear-gradient(115deg,rgba(255,255,255,0) 28%,rgba(255,255,255,.5) 44%,rgba(255,255,255,0) 58%)}
+.cq-escuro{background:linear-gradient(180deg,rgba(18,10,28,.15) 0%,rgba(18,10,28,0) 30%,rgba(18,10,28,.55) 100%)}
+.cq-conteudo{padding:10px 9px;display:flex;flex-direction:column;justify-content:space-between}
+.cq-topo{display:flex;justify-content:space-between;align-items:center;gap:6px}
+.cq-h{width:22px;height:21px;background:url(../conquistas/h-ouro.png) center/contain no-repeat;flex:none}
+.cq-chip{font:700 7px Montserrat,sans-serif;letter-spacing:1px;color:#fff;background:rgba(18,10,28,.4);padding:3px 7px;border-radius:99px;white-space:nowrap;line-height:normal}
+.cq-centro{display:flex;flex-direction:column;align-items:center;gap:5px}
+.cq-linha{display:flex;align-items:center;justify-content:center;gap:2px}
+.cq-ramo{width:28px;height:24px;flex:none;filter:drop-shadow(0 1px 2px rgba(18,10,28,.9)) drop-shadow(0 0 4px rgba(18,10,28,.5))}
+.cq-ramo.e{background:url(../conquistas/ramo-esq.png) center/contain no-repeat}
+.cq-ramo.d{background:url(../conquistas/ramo-dir.png) center/contain no-repeat}
+.cq-num{font-family:Sora,sans-serif;font-weight:800;line-height:1;color:#fff;white-space:nowrap;text-shadow:0 3px 0 rgba(18,10,28,.35),0 0 16px rgba(255,255,255,.3)}
+.cq-lab{font-family:Montserrat,sans-serif;font-weight:800;color:#fff;white-space:nowrap;text-shadow:0 1px 4px rgba(18,10,28,.6);line-height:normal}
+.cq-carta .cq-rodape{position:static;border-radius:10px;background:rgba(18,10,28,.35);border:1px solid rgba(255,255,255,.4);padding:6px 4px;text-align:center;white-space:nowrap;font:700 7.5px Montserrat,sans-serif;letter-spacing:2.5px;color:#fff;line-height:normal}
+
+/* cartas de nível (metal) */
+.cq-moldura{position:relative;width:150px;height:206px;border-radius:18px;padding:4px;box-shadow:0 14px 30px rgba(0,0,0,.45);box-sizing:border-box}
+.cq-carta.cq-metal{width:142px;height:198px;border:0;border-radius:15px;box-shadow:none}
+.cq-m-bronze{background:linear-gradient(135deg,#FFD3B0,#CD7F32 40%,#7A3E16 70%,#E8A36A)}
+.cq-m-prata{background:linear-gradient(135deg,#FFFFFF,#C9CED6 40%,#7E8794 70%,#EEF1F5)}
+.cq-m-ouro{background:linear-gradient(135deg,#FFF3C4,#F2C14E 35%,#B7862C 60%,#F7DA86 85%,#C9962F)}
+.cq-m-diamante{background:linear-gradient(135deg,#F2FEFF,#7FE9F5 35%,#8B6CF0 65%,#E6F9FF)}
+.cq-carta.cq-metal .cq-ondas{filter:grayscale(1) contrast(1.15) brightness(1.05)}
+.cq-tinta{mix-blend-mode:color}
+.cq-t-bronze{background:#C0743A} .cq-t-prata{background:#8E9AA8;opacity:.35} .cq-t-ouro{background:#E0A532} .cq-t-diamante{background:linear-gradient(135deg,#46D2F0,#9B7BFF)}
+.cq-facetas{background:repeating-linear-gradient(60deg,rgba(255,255,255,0) 0 22px,rgba(255,255,255,.18) 22px 23px),repeating-linear-gradient(-60deg,rgba(255,255,255,0) 0 22px,rgba(255,255,255,.14) 22px 23px)}
+.cq-mt-bronze,.cq-mt-prata,.cq-mt-ouro,.cq-mt-diamante{-webkit-background-clip:text;background-clip:text;color:transparent!important;text-shadow:none!important;filter:drop-shadow(0 2px 2px rgba(18,10,28,.8)) drop-shadow(0 0 6px rgba(18,10,28,.45))}
+.cq-mt-bronze{background-image:linear-gradient(180deg,#FFE2C8,#E59A5A 55%,#B8662A)}
+.cq-mt-prata{background-image:linear-gradient(180deg,#FFFFFF,#E3E7EC 55%,#A9B2BD)}
+.cq-mt-ouro{background-image:linear-gradient(180deg,#FFF6D6,#F7D36E 55%,#D49B2E)}
+.cq-mt-diamante{background-image:linear-gradient(180deg,#FFFFFF,#BFF6FC 50%,#B9A6FF)}
+.cq-grupo{font-family:Sora,sans-serif;font-weight:800;font-size:15px;letter-spacing:3px;white-space:nowrap;line-height:1.1}
+.cq-carta>.cq-marca{inset:auto -6px 10px auto;font:800 120px/1 Sora,sans-serif;opacity:.28;letter-spacing:-6px;text-align:right}
+.cq-chev{display:block;filter:drop-shadow(0 2px 2px rgba(18,10,28,.8))}
+.cq-romano{font:800 13px/1 Sora,sans-serif;letter-spacing:2px;margin-top:2px}
+.cq-holo.cq-forte{background:linear-gradient(115deg,rgba(255,255,255,0) 22%,rgba(255,255,255,.65) 40%,rgba(255,255,255,0) 52%,rgba(255,255,255,0) 66%,rgba(255,255,255,.3) 74%,rgba(255,255,255,0) 82%)}
+.cq-brilhos{background:radial-gradient(circle at 22% 30%,#fff 0 1.5px,transparent 2.5px),radial-gradient(circle at 78% 22%,#fff 0 2px,transparent 3px),radial-gradient(circle at 65% 58%,#fff 0 1.2px,transparent 2px),radial-gradient(circle at 30% 70%,#fff 0 1.8px,transparent 2.8px),radial-gradient(circle at 85% 80%,#fff 0 1.2px,transparent 2px)}
+.cq-m-d5{background:linear-gradient(135deg,#F2FEFF,#7FE9F5 40%,#3FA8D8 70%,#E6F9FF)} .cq-t-d5{background:linear-gradient(135deg,#46D2F0,#3D8BEA)}
+.cq-m-d6{background:linear-gradient(135deg,#F2FEFF,#7FD8F5 35%,#6A7CF0 65%,#E6F0FF)} .cq-t-d6{background:linear-gradient(135deg,#46C2F0,#7A6BFF)}
+.cq-m-d7{background:linear-gradient(135deg,#F7F2FF,#9C8CFF 35%,#7A4DF0 65%,#EFE6FF)} .cq-t-d7{background:linear-gradient(135deg,#7A6BFF,#B05CF0)}
+.cq-m-d8{background:linear-gradient(135deg,#FFF2FB,#E38CFF 35%,#8B4DF0 65%,#FFE6F7)} .cq-t-d8{background:linear-gradient(135deg,#B05CF0,#F06BC8)}
+.cq-m-d9{background:linear-gradient(135deg,#FFFFFF,#7FE9F5 25%,#B48CFF 50%,#FF9BD5 75%,#FFFFFF)} .cq-t-d9{background:linear-gradient(135deg,#46D2F0,#9B7BFF 50%,#F06BC8)}
+.cq-m-d10{background:linear-gradient(135deg,#FFF3C4,#F2C14E 20%,#7FE9F5 40%,#B48CFF 60%,#FF9BD5 80%,#F7DA86)} .cq-t-d10{background:linear-gradient(135deg,#F2C14E,#46D2F0 35%,#9B7BFF 65%,#F06BC8)}
+
+/* Domínio do Nível: duas cartas iguais empilhadas atrás */
+.cq-pilha{position:relative;width:150px;height:206px}
+.cq-fantasma{position:absolute;inset:0;border-radius:18px;opacity:.55;box-shadow:0 8px 18px rgba(0,0,0,.35)}
+.cq-f1{transform:rotate(-9deg) translate(-8px,4px)} .cq-f2{transform:rotate(-4.5deg) translate(-4px,2px);opacity:.75}
+.cq-pilha .cq-moldura{position:absolute;inset:0}
+
+/* estados */
+.cq-proxima{filter:grayscale(1);opacity:.45}
+.cq-antes-pill{position:absolute;left:50%;bottom:8px;transform:translateX(-50%);white-space:nowrap;padding:2px 8px;border-radius:99px;background:#2A1B42;border:1px solid #D9B56A;color:#F7DA86;font:700 10px system-ui,sans-serif;line-height:normal}
+.cq-antes .cq-rodape{visibility:hidden}
+
+/* conquista nova (só a partir da estreia): vira de costas para frente e o brilho passa uma vez. Sem som. */
+.cq-nova .cq-root{animation:cq-virar .7s ease-out both;backface-visibility:hidden}
+.cq-nova .cq-holo{animation:cq-brilho 1.1s .5s ease-out both}
+@keyframes cq-virar{from{transform:scale(var(--cq-s,1)) perspective(600px) rotateY(180deg)}to{transform:scale(var(--cq-s,1)) perspective(600px) rotateY(0)}}
+@keyframes cq-brilho{from{background-position:-160px 0}to{background-position:160px 0}}
+@media (prefers-reduced-motion:reduce){.cq-nova .cq-root,.cq-nova .cq-holo{animation:none}}
+
+/* nome e data ficam fora da carta, embaixo */
+.cq-item{width:calc(150px*var(--cq-s,1));text-align:center;font-size:12px;color:var(--muted,#B9A8CF)}
+.cq-item b{display:block;color:var(--text,inherit);font-size:13px;margin:10px 0 2px}
+.cq-grade{display:flex;flex-wrap:wrap;gap:22px 16px}

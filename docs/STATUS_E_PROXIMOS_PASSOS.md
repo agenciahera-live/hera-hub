@@ -590,8 +590,8 @@ Lembrete: quase tudo aparece no app do criador, e o teste do app (passo 3.7) ain
 | Passo | O que entra | Situação |
 | --- | --- | --- |
 | 5.1 Marco da primeira LIVE | Cartão no Meu progresso (duração e dia válido), 3 perguntas de um toque, respostas na ficha e na fila, aviso à gestora | ✅ 23/11, enviado ao GitHub (commit `ac6a5b9`; detalhes abaixo) |
-| 5.2 Calculadora "Onde posso chegar" | Dias escolhidos pelo criador, faixa de diamantes e nível, 3 referências fixas | ✅ 23/11, aguardando aprovação (detalhes abaixo) |
-| 5.3 Conquistas e prêmios | Marcos (1ª LIVE, 5 dias, 14 dias, nível novo, graduação, 1 e 3 meses) e prêmios aprovados | A fazer |
+| 5.2 Calculadora "Onde posso chegar" | Dias escolhidos pelo criador, faixa de diamantes e nível, 3 referências fixas | ✅ 23/11, aprovada em 26/11 (detalhes abaixo) |
+| 5.3 Conquistas e prêmios | Plano de 26/11 (`HERA\creator-hub\conquistas\`): 6 trilhas em cartas colecionáveis, Próximas, prêmios com a situação da entrega, gestão | Em andamento desde 26/11: etapa a (cartas) feita (detalhes abaixo) |
 | 5.4 Cursos extras | Liberação para vários de uma vez e seção na Hera Academy | A fazer |
 | 5.5 IA nos rascunhos | Trecho da mensagem, resumo antes do 1:1, anotações em plano de ação; só na gestão, nunca envia | A fazer |
 
@@ -614,6 +614,27 @@ Lembrete: quase tudo aparece no app do criador, e o teste do app (passo 3.7) ain
 - Nunca sugere número de dias nem horas; nunca compara com outro criador; nunca em reais.
 
 **Como testar:** `tests/test_calculadora.py` (4 testes). Conferência de 23/11: 345 testes passando e 1 pulado (o mesmo de antes). O controle foi conferido no Chrome com os números do teste (0, 1, 3 e 8 dias); os criadores de demonstração com login não têm leitura do mês corrente, por isso a calculadora não aparece para eles no computador da Hera.
+
+### Passo 5.3, Conquistas e prêmios (em andamento)
+
+A especificação é a pasta `HERA\creator-hub\conquistas\` (fora do repositório): "Conquistas e prêmios - plano para o Claude Code.md" (regras), "Conquistas - cartas colecionáveis (design).md" (visual), `catalogo-conquistas.json` e `cartas-referencia.html` (todas as cartas desenhadas). Plano aprovado pela Mariana em 26/11, com as recomendações: (1) endereço para troféu e placa preenchido pelo próprio criador no Perfil quando tiver prêmio físico a receber, lido só por sócias e financeiro; (2) "80 mil num mês" fica separado do Nível 3, junto com a pendência dos 250 mil e 500 mil; (3) troféu, placa e prêmio de Indicações abrem pedido às sócias e o criador só vê depois de aprovado; (4) recorde pessoal dos antigos só depois de 3 meses fechados no app; (5) placa de quem entrou antes do app também vai às sócias, que recusam se já foi entregue; (6) fontes da carta guardadas no app.
+
+**Pendente com a Mariana (não decidir sozinho):** os 250 mil e 500 mil em um mês coincidem com o início dos Níveis 5 e 7 (e os 80 mil com o Nível 3). Por enquanto são conquistas separadas, com chave em Configurações para juntar.
+
+Etapas: a carta; b cálculo e gravação; c concessão inicial dos antigos; d tela do criador; e gestão; f sininho.
+
+**Etapa a (cartas), 26/11:**
+- `engage/achievement_cards.py`: catálogo visual (número, legenda, etiqueta, recorte das ondas) e as contas da carta (tamanho da letra pela quantidade de caracteres, metal e numeral romano pelo grupo de Configurações, divisas, cor do Diamante I a VI, recorte seguinte para conquista nova, número curto do recorde).
+- `templates/_carta.html` (o componente) e `_carta_defs.html`; `static/css/conquistas.css` reproduz `cartas-referencia.html` (prefixo `cq-`); estados conquistada, próxima em cinza e antes do app; animação de carta nova (desligada para quem pede menos movimento).
+- Imagens oficiais copiadas sem mudança para `static/conquistas/`; fontes Sora e Montserrat (licença livre) em `static/fonts/`. O modelo base ganhou o bloco `extra_head`, para o CSS das cartas carregar só onde há carta.
+- Tela de conferência só das sócias: `/gestao/conquistas/cartas/` (todas as cartas e os estados, na ordem da referência).
+
+| Decisão pequena | Por quê |
+| --- | --- |
+| Padrinho/Madrinha sem escolha no perfil: legenda "PADRINHO/A" | "PADRINHO/MADRINHA" passa dos 12 caracteres da legenda; texto provisório, vai para a revisão |
+| Nível acima do 10 (se Configurações tiver): recorte pela lista, Diamante com a cor do VI | O catálogo vai até o Nível 10 |
+
+**Como testar a etapa a:** `tests/test_conquistas_cartas.py` (7 testes). Conferido no Chrome lado a lado com `cartas-referencia.html` (iguais). Conferência de 26/11: 355 testes passando e 1 pulado (o mesmo de antes).
 
 ### Ajustes de 23/11: mensagem editada e campanha nova avaliada pela gestora
 

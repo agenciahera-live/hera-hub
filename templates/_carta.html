@@ -1,0 +1,32 @@
+{% comment %}
+Carta colecionável de uma conquista (passo 5.3). Uso: {% include "_carta.html" with c=carta s=".4" nova=False %}
+`c` vem de engage/achievement_cards.py (card, level_card, years_card). `s` = escala (1 = 150 x 206 px).
+A página precisa de static/css/conquistas.css e, uma vez só, de {% include "_carta_defs.html" %} (cor das divisas).
+Estados: conquistada (colorida), proxima (cinza), antes (pílula "antes do app" no lugar da faixa de baixo).
+O nome e a data ficam fora da carta, embaixo (quem inclui escreve).
+{% endcomment %}<div class="cq-slot{% if c.state == 'proxima' %} cq-proxima{% endif %}{% if nova %} cq-nova{% endif %}" style="--cq-s:{{ s|default:'1' }}" role="img" aria-label="{{ c.name }}{% if c.state == 'proxima' %} (próxima){% elif c.state == 'antes' %} (antes do app){% endif %}"><div class="cq-root">
+{% if c.kind == "comum" %}
+<div class="cq-carta{% if c.state == 'antes' %} cq-antes{% endif %}">
+  <div class="cq-ondas" style="background-position:{{ c.crop }}"></div><div class="cq-holo"></div><div class="cq-escuro"></div>
+  <div class="cq-conteudo">
+    <div class="cq-topo"><div class="cq-h"></div><span class="cq-chip">{{ c.chip }}</span></div>
+    <div class="cq-centro"><div class="cq-linha"><div class="cq-ramo e"></div><span class="cq-num" style="{{ c.num_style }}">{{ c.num }}</span><div class="cq-ramo d"></div></div><span class="cq-lab" style="{{ c.lab_style }}">{{ c.lab }}</span></div>
+    <div class="cq-rodape">HERA AGENCY</div>
+  </div>
+  {% if c.state == 'antes' %}<span class="cq-antes-pill">antes do app</span>{% endif %}
+</div>
+{% else %}
+{% if c.kind == "dominio" %}<div class="cq-pilha"><div class="cq-fantasma cq-f1 cq-m-{{ c.frame }}"></div><div class="cq-fantasma cq-f2 cq-m-{{ c.frame }}"></div>{% endif %}
+<div class="cq-moldura cq-m-{{ c.frame }}"><div class="cq-carta cq-metal{% if c.state == 'antes' %} cq-antes{% endif %}">
+  <div class="cq-ondas" style="background-position:{{ c.crop }}"></div><div class="cq-tinta cq-t-{{ c.tint }}"></div><div class="cq-holo cq-forte"></div>{% if c.facets %}<div class="cq-facetas"></div>{% endif %}<div class="cq-escuro"></div>
+  <div class="cq-marca cq-mt-{{ c.metal }}">{{ c.tier }}</div>{% if c.sparkles %}<div class="cq-brilhos"></div>{% endif %}
+  <div class="cq-conteudo">
+    <div class="cq-topo"><div class="cq-h"></div><span class="cq-chip">{{ c.chip }}</span></div>
+    <div class="cq-centro"><div class="cq-linha"><div class="cq-ramo e"></div><svg width="32" height="{{ c.chev_h }}" viewBox="0 0 32 {{ c.chev_h }}" class="cq-chev" aria-hidden="true">{% for low, top in c.chevrons %}<path d="M3 {{ low }} L16 {{ top }} L29 {{ low }}" fill="none" stroke="url(#cq-g-{{ c.metal }})" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>{% endfor %}</svg><div class="cq-ramo d"></div></div><span class="cq-grupo cq-mt-{{ c.metal }}">{{ c.group }}</span>{% if c.roman %}<span class="cq-romano cq-mt-{{ c.metal }}">{{ c.roman }}</span>{% endif %}</div>
+    <div class="cq-rodape"><span class="cq-mt-{{ c.metal }}">{{ c.footer }}</span></div>
+  </div>
+  {% if c.state == 'antes' %}<span class="cq-antes-pill">antes do app</span>{% endif %}
+</div></div>
+{% if c.kind == "dominio" %}</div>{% endif %}
+{% endif %}
+</div></div>

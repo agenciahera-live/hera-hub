@@ -994,6 +994,35 @@ def approval_request(request, pk, code):
 
 
 @staff_required(Role.ADMIN)
+def achievement_cards_view(request):
+    """Conferência das cartas de conquista (passo 5.3, etapa a; só as sócias): todas as cartas e os três estados,
+    na mesma ordem de cartas-referencia.html, para comparar com a referência."""
+    from data.models import GroupRule
+    from engage import achievement_cards as AC
+
+    groups = list(GroupRule.objects.filter(agency=request.agency).order_by("tier_min"))
+    max_tier = max((g.tier_max for g in groups), default=10)
+    by_track = lambda t: [AC.card(code) for code, v in AC.CATALOG.items() if v[0] == t]  # noqa: E731
+    sections = [
+        ("Trilha Começo", by_track("comeco")),
+        ("Trilha Níveis", [AC.level_card(t, groups) for t in range(1, max_tier + 1)]
+         + [AC.level_card(4, groups, domain=True), AC.level_card(7, groups, domain=True)]),
+        ("Trilha Melhor mês", [AC.card(c, num=AC.short_diamonds(312_000) if c == "recorde-pessoal" else None)
+                               for c, v in AC.CATALOG.items() if v[0] == "mes"]),
+        ("Trilha Tempo de casa", by_track("casa") + [AC.years_card(3)]),
+        ("Trilha Indicações", [AC.card("padrinho-madrinha", gender="madrinha")] + by_track("ind")[1:]),
+        ("Conquista especial", [{**AC.card("conquista-especial", num="2", lab="ANOS DE 1:1"), "name": "Conquista especial (exemplo)"}]),
+        ("Estados", [{**AC.card("melhor-mes-2-milhoes"), "name": "Conquistada"},
+                     {**AC.card("melhor-mes-2-milhoes", state="proxima"), "name": "Próxima (cinza)"},
+                     {**AC.card("melhor-mes-2-milhoes", state="antes"), "name": "Antes do app"},
+                     {**AC.level_card(5, groups, state="antes"), "name": "Nível, antes do app"},
+                     {**AC.level_card(4, groups, state="proxima"), "name": "Nível, próxima"}]),
+    ]
+    mini = [AC.card("melhor-mes-1-milhao", state="proxima"), AC.level_card(2, groups, state="proxima"), AC.card("tempo-1-ano", state="proxima")]
+    return render(request, "gestao/achievement_cards.html", {"sections": sections, "mini": mini, "nav": "painel"})
+
+
+@staff_required(Role.ADMIN)
 def app_test_view(request):
     """Teste do app (só as sócias, passo 3.7): quem participa, as datas, a trava do código e o uso de cada um."""
     from . import app_test

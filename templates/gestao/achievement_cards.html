@@ -1,0 +1,17 @@
+{% extends "gestao/base.html" %}{% load static %}
+{% block title %}Cartas de conquistas · Hera{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'css/conquistas.css' %}">{% endblock %}
+{% block content %}
+{% include "_carta_defs.html" %}
+<h1>Cartas de conquistas</h1>
+<p><small>Conferência do desenho (passo 5.3). Todas as cartas e os três estados, na ordem da referência. Os nomes ainda são provisórios. Só as sócias veem esta tela.</small></p>
+<div class="cq-vitrine">
+{% for title, cards in sections %}
+  <h2>{{ title }}</h2>
+  <div class="cq-grade">{% for c in cards %}<div class="cq-item">{% include "_carta.html" with c=c %}<b>{{ c.name }}</b>{{ c.code }}</div>{% endfor %}</div>
+{% endfor %}
+  <h2>Próximas (tamanho pequeno, 60 px)</h2>
+  <div class="cq-grade" style="gap:12px">{% for c in mini %}{% include "_carta.html" with c=c s=".4" %}{% endfor %}</div>
+</div>
+<style>.cq-vitrine{background:#120A1C;color:#F6F1FB;border-radius:16px;padding:8px 20px 28px}.cq-vitrine h2{color:#F2C14E;font-size:18px;margin:28px 0 14px}.cq-vitrine .cq-item{color:#B9A8CF}.cq-vitrine .cq-item b{color:#F6F1FB}</style>
+{% endblock %}
