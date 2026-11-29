@@ -65,10 +65,26 @@ def home(request):
     """Meu progresso: a tela inicial do app (visão). A lógica fica em web/progress.py."""
     from crm.referrals import eligible
 
+    from engage import achievement_screen
+
     ctx = P.my_progress(request.creator)
     ctx["nav"] = "home"
     ctx["referral_ok"] = eligible(request.creator)  # Indique e ganhe: só criadores da Hera (passo 4.7)
+    ctx["achievements"] = achievement_screen.home_card(request.creator)  # passo 5.3: só depois da estreia
     return render(request, "streamer/home.html", ctx)
+
+
+@streamer_required
+def achievements(request):
+    """Conquistas e prêmios (passo 5.3, etapa d): as conquistas do criador, as Próximas e os prêmios aprovados.
+    Só existe depois da data da estreia em Configurações. Regras em engage/achievement_screen.py."""
+    from engage import achievement_screen
+
+    if not achievement_screen.enabled(request.creator.agency):
+        raise Http404
+    ctx = achievement_screen.for_creator(request.creator)
+    ctx["nav"] = "home"
+    return render(request, "streamer/achievements.html", ctx)
 
 
 @require_POST
@@ -174,8 +190,14 @@ def profile(request):
     c = request.creator
     priv, _ = CreatorPrivate.objects.get_or_create(creator=c)
     prof = getattr(c, "community", None)
+    from crm.referrals import eligible
+    from engage import achievement_screen
+
     if request.method == "POST":
         priv.whatsapp = request.POST.get("whatsapp", "")[:30]
+        if "godparent" in request.POST:  # carta de Indicações (passo 5.3): Padrinho, Madrinha ou os dois (vazio)
+            g = request.POST.get("godparent", "")
+            priv.godparent = g if g in dict(CreatorPrivate.GODPARENT) else ""
         priv.save()
         if prof:
             prof.about = request.POST.get("about", "")[:1000]
@@ -183,9 +205,12 @@ def profile(request):
         messages.success(request, "Perfil atualizado.")
         return redirect("profile")
     tier, _ = E.official_tier(c)
+    show_cq = achievement_screen.enabled(c.agency)
     return render(request, "streamer/profile.html", {"nav": "profile", "c": c, "priv": priv, "prof": prof, "tier": tier,
                                                       "group": creator_facts(c)["group"], "history": c.group_history.all()[:6],
-                                                      "manager": c.current_manager()})
+                                                      "manager": c.current_manager(), "achievements_on": show_cq,
+                                                      "godparent_on": show_cq and eligible(c),
+                                                      "godparent_choices": CreatorPrivate.GODPARENT})
 
 
 @streamer_required

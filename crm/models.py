@@ -120,6 +120,9 @@ class CreatorPrivate(models.Model):
     birth_month = models.PositiveSmallIntegerField("mês do aniversário", null=True, blank=True)
     # Indique e ganhe (passo 4.7): o link de indicação do app do TikTok, que o próprio criador cola e guarda
     referral_link = models.URLField("link de indicação (Indique e ganhe)", blank=True)
+    # Conquistas (passo 5.3): como a carta de Indicações chama o criador; ele escolhe no Perfil (vazio = Padrinho/Madrinha)
+    GODPARENT = [("padrinho", "Padrinho"), ("madrinha", "Madrinha")]
+    godparent = models.CharField("carta de Indicações: Padrinho ou Madrinha", max_length=10, choices=GODPARENT, blank=True)
 
 
 class CreatorUsername(models.Model):
@@ -665,7 +668,7 @@ class Award(models.Model):
     o tipo (diamantes na LIVE ou Pix), o valor e a data; as sócias aprovam todo prêmio (pedido `ApprovalRequest`
     "premiacao", que só elas decidem, também no banco); depois a entrega: diamantes na LIVE (gestora ou sócia marca a
     data) ou Pix (financeiro ou sócia marca "pago em", com recibo preenchido e "recibo recebido").
-    O criador não lê esta tabela (RLS em web/migrations/0016)."""
+    O criador lê só os dele já aprovados pelas sócias (`approved_on`; RLS em web/migrations/0016 e 0019)."""
 
     KINDS = [("diamantes", "Diamantes na LIVE"), ("pix", "Pix")]
     agency = models.ForeignKey(Agency, on_delete=models.CASCADE, related_name="awards")
@@ -682,6 +685,9 @@ class Award(models.Model):
     registered_by = models.ForeignKey(User, null=True, on_delete=models.SET_NULL, related_name="+")
     registered_at = models.DateTimeField(default=timezone.now)
     approval = models.OneToOneField(ApprovalRequest, null=True, blank=True, on_delete=models.SET_NULL, related_name="award")
+    # Gravado quando as sócias aprovam (web/panel.py:decide). É o que deixa o criador ver o prêmio na tela Conquistas e
+    # prêmios (passo 5.3, decisão 2A de 23/11/2026): o banco só mostra ao criador o prêmio dele com esta data.
+    approved_on = models.DateField("aprovado pelas sócias em", null=True, blank=True)
     delivered_on = models.DateField("entregue em (LIVE ou Pix)", null=True, blank=True)
     delivered_by = models.ForeignKey(User, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
     receipt_at = models.DateField("recibo assinado recebido em", null=True, blank=True)

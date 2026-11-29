@@ -394,6 +394,11 @@ def decide(ap, user, decision, note=""):
         raise PanelError("Escolha uma das decisões.")
     ap.decision, ap.decision_note, ap.decided_by, ap.decided_at = decision, note[:2000], user, timezone.now()
     ap.save(update_fields=["decision", "decision_note", "decided_by", "decided_at"])
+    if ap.kind == "premiacao" and decision == "aprovar":
+        from crm.models import Award
+
+        # é a data que deixa o criador ver o prêmio no app (passo 5.3, decisão 2A; RLS em web/migrations/0019)
+        Award.objects.filter(approval=ap).update(approved_on=timezone.localdate())
     if ap.requested_by_id and ap.requested_by_id != user.pk:
         who = f"@{ap.creator.username}" if ap.creator_id else ap.get_kind_display()
         notify(user_id=ap.requested_by_id, kind="aprovacao", url=f"/gestao/creators/{ap.creator_id}/" if ap.creator_id else "/gestao/",

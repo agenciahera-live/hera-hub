@@ -101,6 +101,30 @@ class DatabaseIsolationTests(TestCase):
             self.assertEqual(Achievement.objects.count(), 2)
             self.assertEqual(Achievement.objects.filter(creator=self.a).delete()[0], 0)  # nem as sócias apagam
 
+    def test_creator_reads_only_own_approved_awards(self):
+        """Passo 5.3, etapa d (decisão 2A): o criador lê o próprio prêmio só depois da aprovação das sócias; nunca o de
+        outra pessoa; e continua sem gravar, mudar ou apagar prêmio."""
+        from django.db import DatabaseError, transaction
+
+        from crm.models import Award
+
+        with system_context():
+            ok = Award.objects.create(agency=self.ag, creator=self.a, title="1º lugar", kind="diamantes", diamonds=100,
+                                      won_on=dt.date(2026, 9, 10), approved_on=dt.date(2026, 9, 12))
+            Award.objects.create(agency=self.ag, creator=self.a, title="esperando", kind="diamantes", diamonds=100,
+                                 won_on=dt.date(2026, 9, 10))
+            Award.objects.create(agency=self.ag, creator=self.b, title="da outra", kind="diamantes", diamonds=100,
+                                 won_on=dt.date(2026, 9, 10), approved_on=dt.date(2026, 9, 12))
+        with as_user(self.ua):
+            self.assertEqual(list(Award.objects.values_list("pk", flat=True)), [ok.pk])
+            self.assertEqual(Award.objects.filter(pk=ok.pk).update(diamonds=999_999), 0)
+            self.assertEqual(Award.objects.filter(pk=ok.pk).delete()[0], 0)
+            with self.assertRaises(DatabaseError), transaction.atomic():
+                Award.objects.create(agency=self.ag, creator=self.a, title="x", kind="diamantes", diamonds=1,
+                                     won_on=dt.date(2026, 9, 10), approved_on=dt.date(2026, 9, 10))
+        with as_user(self.ub):
+            self.assertEqual(list(Award.objects.values_list("title", flat=True)), ["da outra"])
+
     def test_streamer_cannot_write_other_creator(self):
         with as_user(self.ua):
             updated = Creator.objects.filter(pk=self.b.pk).update(display_name="hack")

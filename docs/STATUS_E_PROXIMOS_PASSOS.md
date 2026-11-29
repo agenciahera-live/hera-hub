@@ -591,7 +591,7 @@ Lembrete: quase tudo aparece no app do criador, e o teste do app (passo 3.7) ain
 | --- | --- | --- |
 | 5.1 Marco da primeira LIVE | Cartão no Meu progresso (duração e dia válido), 3 perguntas de um toque, respostas na ficha e na fila, aviso à gestora | ✅ 23/11, enviado ao GitHub (commit `ac6a5b9`; detalhes abaixo) |
 | 5.2 Calculadora "Onde posso chegar" | Dias escolhidos pelo criador, faixa de diamantes e nível, 3 referências fixas | ✅ 23/11, aprovada em 26/11 (detalhes abaixo) |
-| 5.3 Conquistas e prêmios | Plano de 26/11 (`HERA\creator-hub\conquistas\`): 6 trilhas em cartas colecionáveis, Próximas, prêmios com a situação da entrega, gestão | Em andamento desde 26/11: etapas a (cartas), b (cálculo) e c (quem entrou antes do app e rotina diária, 29/11) feitas (detalhes abaixo) |
+| 5.3 Conquistas e prêmios | Plano de 26/11 (`HERA\creator-hub\conquistas\`): 6 trilhas em cartas colecionáveis, Próximas, prêmios com a situação da entrega, gestão | Em andamento desde 26/11: etapas a (cartas), b (cálculo) e c (quem entrou antes do app e rotina diária, 29/11) e d (tela do criador, 29/11) feitas (detalhes abaixo) |
 | 5.4 Cursos extras | Liberação para vários de uma vez e seção na Hera Academy | A fazer |
 | 5.5 IA nos rascunhos | Trecho da mensagem, resumo antes do 1:1, anotações em plano de ação; só na gestão, nunca envia | A fazer |
 
@@ -673,6 +673,28 @@ Etapas: a carta; b cálculo e gravação; c concessão inicial dos antigos; d te
 **Simulação da estreia no banco de demonstração (29/11, desfeita no fim, nada gravado):** Agência Hera, 360 criadores com 1.434 conquistas, 1.111 com o selo "antes do app" (297 criadores), 9,1 s; Semana real, 81 criadores com 292 conquistas, 206 com o selo, 2,6 s.
 
 **Como testar a etapa c:** `tests/test_conquistas_antes_do_app.py` (6 testes).
+
+**Etapa d (tela do criador), 29/11:**
+- **Tela "Conquistas e prêmios"** (`/conquistas/`; regras em `engage/achievement_screen.py`, tela em `templates/streamer/achievements.html`): as conquistas por trilha (Começo, Níveis, Melhor mês, Tempo de casa, Indicações, Especial), cada carta com o nome e, embaixo, a data, o mês (conquista de mês fechado) ou "Antes do app"; as "antes do app" vêm primeiro, na ordem natural da trilha. Carta nova (a partir da estreia) entra com a animação uma vez por aparelho.
+- **Próximas** (`upcoming`): no máximo 3, em cinza, uma por trilha, na ordem Começo, Níveis, Melhor mês, Tempo de casa, Indicações; nunca diz quanto falta. O troféu e a placa aparecem embaixo do nome (`PRIZE_HINTS`/`PLAQUE_MARKS`, provisório até a etapa e); prêmio de Indicações nunca aparece antes.
+- **Prêmios:** os prêmios do criador **já aprovados pelas sócias**, com o que ganhou, a campanha, o valor (Pix ou diamantes) e "A Hera vai entregar" ou "Entregue em …". Esperando as sócias ou não aprovado não aparece.
+- **Entrada:** cartão "🏅 Conquistas" no Meu progresso, logo depois do Meu plano (as 3 mais recentes, ou as Próximas para quem ainda não tem nenhuma), e atalho no Perfil. **Tudo só a partir da data da estreia em Configurações**; antes, a tela dá 404 e nada aparece.
+- **Perfil:** quem participa do Indique e ganhe escolhe "Padrinho", "Madrinha" ou "Padrinho/Madrinha" para a carta de Indicações (`CreatorPrivate.godparent`).
+- **Banco:** `crm_award.approved_on` (gravado quando as sócias aprovam, `web/panel.py:decide`; preenchido para os prêmios já aprovados em `crm/migrations/0019`) e a política nova `crm_award_select_own` (`web/migrations/0019`): **o criador lê só o próprio prêmio aprovado**, sem gravar, mudar nem apagar. Muda o que a regra 30 do CLAUDE.md dizia ("o criador nunca lê"), pela decisão 2A de 23/11.
+- Uso da tela entra no Teste do app como área "Conquistas".
+- Textos provisórios em `HERA\creator-hub\Textos das conquistas - passo 5.3 (para revisar).txt`.
+
+| Decisão pequena | Por quê |
+| --- | --- |
+| Melhor mês só entra nas Próximas depois do primeiro mês fechado com o primeiro marco da lista (250 mil) | Para quem está no Bronze, "750 mil num mês" não faz sentido agora (o plano pede a próxima "que faz sentido") |
+| Nas Próximas, nada de nível nos 14 dias do novato; o Nível 2 aparece logo depois | Plano: "o Nível 2 aparece logo depois da contagem dos 14 dias" |
+| Contagem dos 14 dias some das Próximas quando os 14 dias passam | "O que deixou de ser possível some sem aviso" |
+| No último nível, a próxima é o Domínio dele | Para a trilha não ficar vazia |
+| Animação da carta nova lembrada no aparelho (navegador), não no banco | Não precisa de tabela nova; no pior caso, a animação passa de novo em outro aparelho |
+
+**Conferência de 29/11:** 383 testes passando e 2 pulados (os mesmos). No Chrome, com 3 criadores de demonstração (estreia ligada só para a conferência e desfeita no fim): tela, Próximas, Prêmios vazio e cartão do Meu progresso. Prêmio aprovado só conferido pelos testes (os criadores de demonstração não têm prêmio).
+
+**Como testar a etapa d:** `tests/test_conquistas_tela.py` (7 testes) e `tests/test_isolation.py` (prêmios do criador).
 
 ### Ajustes de 23/11: mensagem editada e campanha nova avaliada pela gestora
 

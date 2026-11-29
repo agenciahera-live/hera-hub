@@ -1,0 +1,64 @@
+{% extends "streamer/base.html" %}{% load static %}
+{% block title %}Conquistas e prêmios · Hera{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'css/conquistas.css' %}">{% endblock %}
+{% block content %}
+{% include "_carta_defs.html" %}
+{# Passo 5.3, etapa d. Regras em engage/achievement_screen.py. Nada de ranking, comparação ou contagem do que falta. #}
+<a href="/"><small>← Meu progresso</small></a>
+<h1>Conquistas e prêmios</h1>
+
+{% for t in tracks %}
+<section class="card cq-trilha">
+  <h2>{{ t.name }}</h2>
+  <div class="cq-grade cq-app">{% for c in t.cards %}<div class="cq-item" style="--cq-s:.62"{% if c.a.pk in fresh %} data-cq-fresh="{{ c.a.pk }}"{% endif %}>{% include "_carta.html" with c=c s=".62" %}<b>{{ c.name }}</b>{{ c.when }}</div>{% endfor %}</div>
+</section>
+{% empty %}
+<section class="card"><p style="margin:0">Suas conquistas aparecem aqui, cada uma com a data em que você conquistou. 💜</p></section>
+{% endfor %}
+
+{% if upcoming %}
+<section class="card cq-trilha">
+  <h2>Próximas</h2>
+  <div class="cq-grade cq-app">{% for c in upcoming %}<div class="cq-item" style="--cq-s:.62">{% include "_carta.html" with c=c s=".62" %}<b>{{ c.name }}</b>{% if c.prize %}{{ c.prize }}{% endif %}</div>{% endfor %}</div>
+</section>
+{% endif %}
+
+<section class="card" id="premios">
+  <h2>Prêmios</h2>
+  {% if prizes %}
+  <ul class="list">
+    {% for p in prizes %}<li>
+      <b>{{ p.prize }}</b><br>
+      <small>{{ p.what }}{% if p.where %} · {{ p.where }}{% endif %} · {{ p.won_on|date:"d/m/Y" }}</small><br>
+      <span class="pill {% if p.delivered %}cyan{% else %}gold{% endif %}">{{ p.status }}</span>
+    </li>{% endfor %}
+  </ul>
+  {% else %}
+  <p style="margin:0"><small>Quando você ganhar um prêmio, ele aparece aqui, com a situação da entrega.</small></p>
+  {% endif %}
+</section>
+
+<style>
+.cq-app{gap:18px 12px;justify-content:flex-start}
+.cq-trilha h2{margin-bottom:12px}
+.cq-app .cq-item{font-size:11px;line-height:1.3}
+.cq-app .cq-item b{font-size:12px;margin:8px 0 2px}
+</style>
+<script>
+/* Carta nova (a partir da estreia): entra com a animação uma vez só, neste aparelho. */
+(function () {
+  try {
+    var key = "hera-cq-vistas", seen = JSON.parse(localStorage.getItem(key) || "[]");
+    document.querySelectorAll("[data-cq-fresh]").forEach(function (el) {
+      var id = el.getAttribute("data-cq-fresh");
+      if (seen.indexOf(id) < 0) {
+        var slot = el.querySelector(".cq-slot");
+        if (slot) slot.classList.add("cq-nova");
+        seen.push(id);
+      }
+    });
+    localStorage.setItem(key, JSON.stringify(seen.slice(-300)));
+  } catch (e) {}
+})();
+</script>
+{% endblock %}

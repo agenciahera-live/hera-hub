@@ -24,8 +24,9 @@ AREAS = {
     "battles": "Batalhas", "battle_new": "Batalhas", "battle_check": "Batalhas",
     "faq": "Ajuda", "faq_search": "Ajuda", "ask_manager": "Ajuda", "help_account": "Ajuda", "help_exit": "Ajuda",
     "my_plan": "Meu plano",
+    "achievements": "Conquistas",
 }
-AREA_ORDER = ["Meu progresso", "Hera Academy", "Campanhas", "Batalhas", "Ajuda", "Meu plano"]
+AREA_ORDER = ["Meu progresso", "Hera Academy", "Campanhas", "Batalhas", "Ajuda", "Meu plano", "Conquistas"]
 AREA_PREFIX = "area:"
 SUGGESTED_TESTERS = 5  # decisão de 19/11; não é limite, a tela só mostra
 

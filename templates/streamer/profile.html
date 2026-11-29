@@ -16,12 +16,20 @@
   {% if prof %}
   <label for="about">Sobre mim</label><textarea id="about" name="about" maxlength="1000">{{ prof.about }}</textarea>
   {% endif %}
+  {% if godparent_on %}
+  <label for="godparent">Na conquista de Indicações, aparecer como</label>
+  <select id="godparent" name="godparent">
+    <option value=""{% if not priv.godparent %} selected{% endif %}>Padrinho/Madrinha</option>
+    {% for v, label in godparent_choices %}<option value="{{ v }}"{% if priv.godparent == v %} selected{% endif %}>{{ label }}</option>{% endfor %}
+  </select>
+  {% endif %}
   <button class="btn btn-primary btn-block" style="margin-top:12px">Salvar</button>
 </form>
 <section class="card">
   <h2>Atalhos</h2>
   <ul class="list">
     <li><a href="{% url 'my_plan' %}">🗓️ Meu plano</a></li>
+    {% if achievements_on %}<li><a href="{% url 'achievements' %}">🏅 Conquistas e prêmios</a></li>{% endif %}
     <li><a href="{% url 'battles' %}">⚔️ Meus pedidos de batalha</a></li>
     <li><a href="{% url 'offers' %}">🎁 Benefícios e cupons</a></li>
     <li><a href="{% url 'announcements' %}">📣 Avisos da Hera</a></li>

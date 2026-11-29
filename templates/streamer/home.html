@@ -1,5 +1,6 @@
-{% extends "streamer/base.html" %}{% load hera %}
+{% extends "streamer/base.html" %}{% load hera static %}
 {% block title %}Meu progresso · Hera{% endblock %}
+{% block extra_head %}{% if achievements %}<link rel="stylesheet" href="{% static 'css/conquistas.css' %}">{% endif %}{% endblock %}
 {% block content %}
 <div class="hello">
   <h1>Oi, {{ creator.first_name|title }}! 💜</h1>
@@ -95,6 +96,16 @@
   <div class="sub">Seus dias de LIVE, seus objetivos e lembretes. Tudo escolhido por você.</div>
   {% endif %}
 </a>
+
+{# Conquistas (passo 5.3): as 3 mais recentes ou, sem nenhuma ainda, as Próximas; só depois da estreia #}
+{% if achievements %}
+{% include "_carta_defs.html" %}
+<a class="tile" style="margin-bottom:14px" href="{% url 'achievements' %}">
+  <div class="label">🏅 Conquistas</div>
+  <div class="cq-mini" style="display:flex;gap:10px;margin:8px 0 6px">{% for c in achievements.recent %}{% include "_carta.html" with c=c s=".4" %}{% empty %}{% for c in achievements.upcoming %}{% include "_carta.html" with c=c s=".4" %}{% endfor %}{% endfor %}</div>
+  <div class="sub">{% if achievements.total %}{{ achievements.total }} conquista{{ achievements.total|pluralize }} · ver todas e os prêmios ›{% else %}Suas próximas conquistas · ver todas ›{% endif %}</div>
+</a>
+{% endif %}
 
 {# 7. Semanas deste mês e 8. aula recomendada #}
 {% if weeks %}
