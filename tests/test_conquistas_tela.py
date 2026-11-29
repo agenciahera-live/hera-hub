@@ -128,10 +128,10 @@ class TelaConquistasTests(TestCase):
             got = AS.upcoming(self.a, have, st, rules, groups, start, dt.date(2026, 11, 3))
         # sem Graduação (janela passou) e sem "80 mil num mês" (juntou com o Nível 3); 500 mil juntou com o Nível 7
         self.assertEqual([x[1] for x in got], ["nivel-8", "melhor-mes-750-mil", "tempo-2-anos"])
-        self.assertEqual(AS._prize_hint("nivel-5", rules, groups, True), "Placa")  # 250 mil juntou com o Nível 5
-        self.assertEqual(AS._prize_hint("nivel-4", rules, groups, True), "Troféu Ouro")
-        self.assertEqual(AS._prize_hint("melhor-mes-1-milhao", rules, groups, True), "Placa")
-        self.assertEqual(AS._prize_hint("melhor-mes-750-mil", rules, groups, True), "")
+        self.assertEqual(AS._prize_hint("nivel-5", st, rules, groups), "Placa de 250 mil")  # 250 mil juntou com o Nível 5
+        self.assertEqual(AS._prize_hint("nivel-4", st, rules, groups), "Troféu Ouro")
+        self.assertEqual(AS._prize_hint("melhor-mes-1-milhao", st, rules, groups), "Placa de 1 milhão")
+        self.assertEqual(AS._prize_hint("melhor-mes-750-mil", st, rules, groups), "")
 
     def test_indicacoes_padrinho_ou_madrinha_pela_escolha_no_perfil(self):
         self._estreia()

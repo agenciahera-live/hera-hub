@@ -255,8 +255,13 @@ def for_referrer(creator):
 
 
 def eligible(creator):
-    """O programa vale só para criadores da Hera (grupo parceiro fica de fora)."""
-    return not (creator.partner_group_id and not creator.partner_group.is_direct)
+    """O programa vale só para criadores da Hera (grupo parceiro fica de fora) e sem a marcação "Fora do Indique e
+    ganhe" das sócias (passo 5.3; crm.ReferralExclusion)."""
+    from .models import ReferralExclusion
+
+    if creator.partner_group_id and not creator.partner_group.is_direct:
+        return False
+    return not ReferralExclusion.objects.filter(creator=creator, active=True).exists()
 
 
 def _payable(agency, month):

@@ -101,6 +101,14 @@ class AgencySettings(models.Model):
     achievements_referrals = models.CharField(
         "conquistas: marcos de Indicações (indicações válidas na soma, separados por vírgula)", max_length=60,
         default="5,10,20,50,100")
+    achievements_plaque_marks = models.CharField(
+        "conquistas: marcos de Melhor mês que dão placa (diamantes, separados por vírgula)", max_length=120,
+        default="250000,500000,1000000,3000000",
+        help_text="Plano de 26/11/2026. Marco que juntou com o início de um nível dá a placa na conquista do nível.")
+    achievements_referral_prizes = models.CharField(
+        "conquistas: prêmio em Pix por marco de Indicações (marco:valor em R$, separados por vírgula)", max_length=120,
+        blank=True, help_text="Ex.: 10:100,20:50,50:50,100:50. Vazio = a trilha Indicações não gera prêmio. Os valores são "
+                              "decididos pelas sócias e vêm além do que o regulamento do Indique e ganhe já paga.")
 
     class Meta:
         verbose_name = "configurações da agência"

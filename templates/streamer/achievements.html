@@ -10,7 +10,7 @@
 {% for t in tracks %}
 <section class="card cq-trilha">
   <h2>{{ t.name }}</h2>
-  <div class="cq-grade cq-app">{% for c in t.cards %}<div class="cq-item" style="--cq-s:.62"{% if c.a.pk in fresh %} data-cq-fresh="{{ c.a.pk }}"{% endif %}>{% include "_carta.html" with c=c s=".62" %}<b>{{ c.name }}</b>{{ c.when }}</div>{% endfor %}</div>
+  <div class="cq-grade cq-app">{% for c in t.cards %}<div class="cq-item" style="--cq-s:.62"{% if c.a.pk in fresh %} data-cq-fresh="{{ c.a.pk }}"{% endif %}>{% include "_carta.html" with c=c s=".62" %}<b>{{ c.name }}</b>{{ c.when }}{% if c.text %}<span class="cq-texto">{{ c.text }}</span>{% endif %}</div>{% endfor %}</div>
 </section>
 {% empty %}
 <section class="card"><p style="margin:0">Suas conquistas aparecem aqui, cada uma com a data em que você conquistou. 💜</p></section>
@@ -43,6 +43,7 @@
 .cq-trilha h2{margin-bottom:12px}
 .cq-app .cq-item{font-size:11px;line-height:1.3}
 .cq-app .cq-item b{font-size:12px;margin:8px 0 2px}
+.cq-texto{display:block;margin-top:4px;color:var(--text,inherit)}
 </style>
 <script>
 /* Carta nova (a partir da estreia): entra com a animação uma vez só, neste aparelho. */

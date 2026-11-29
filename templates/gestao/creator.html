@@ -1,5 +1,6 @@
-{% extends "gestao/base.html" %}{% load hera %}
+{% extends "gestao/base.html" %}{% load hera static %}
 {% block title %}@{{ c.username }} · Hera{% endblock %}
+{% block extra_head %}{% if tab == 'conquistas' %}<link rel="stylesheet" href="{% static 'css/conquistas.css' %}">{% endif %}{% endblock %}
 {% block content %}
 <a href="{% url 'g_creators' %}"><small>← Creators</small></a>
 <div class="row between" style="flex-wrap:wrap;margin:6px 0 12px">
@@ -24,6 +25,7 @@
   <a href="?tab=onboarding" class="{% if tab == 'onboarding' %}on{% endif %}">Onboarding</a>
   <a href="?tab=batalhas" class="{% if tab == 'batalhas' %}on{% endif %}">Batalhas</a>
   <a href="?tab=mensagens" class="{% if tab == 'mensagens' %}on{% endif %}">Mensagens</a>
+  <a href="?tab=conquistas" class="{% if tab == 'conquistas' %}on{% endif %}">Conquistas</a>
   <a href="?tab=saida" class="{% if tab == 'saida' %}on{% endif %}">Saída</a>
 </nav>
 
@@ -365,6 +367,84 @@
   {% endfor %}
 </section>
 {% endfor %}
+
+{% elif tab == 'conquistas' %}
+{# Passo 5.3, etapa e. Regras em engage/achievement_admin.py. #}
+{% include "_carta_defs.html" %}
+{% if not cq.enabled %}<ul class="messages"><li>As conquistas ainda não estrearam: falta preencher “conquistas: data da estreia” em Configurações. Até lá, nada é calculado nem aparece no app. Pedidos às sócias já podem ser feitos.</li></ul>{% endif %}
+<div class="cols"><div>
+  <section class="card"><h2>Conquistas <small>{{ cq.total }} · o que o criador vê no app</small></h2>
+    {% for t in cq.tracks %}<h3 style="margin:10px 0 8px">{{ t.name }}</h3>
+    <div class="cq-grade" style="gap:14px 10px">{% for x in t.cards %}<div class="cq-item" style="--cq-s:.45">{% include "_carta.html" with c=x s=".45" %}<b>{{ x.name }}</b>{{ x.when }}{% if x.text %}<br>{{ x.text }}{% endif %}</div>{% endfor %}</div>
+    {% empty %}<p class="empty">Nenhuma conquista ainda.</p>{% endfor %}
+    <p style="margin-top:10px"><small>Só leitura. As conquistas saem dos dados do Backstage e nunca somem. Quem entrou antes do app recebeu níveis e tempo de casa sem data, com o selo “antes do app”.</small></p>
+  </section>
+  <section class="card" id="cq-premios"><h2>Prêmios das conquistas</h2>
+    <ul class="list">{% for a in cq.prizes %}<li><b>{{ a.prize_label }}</b> · {{ a.where }}
+      <span class="pill {% if a.status == 'entregue' %}cyan{% elif a.status == 'a_entregar' %}gold{% elif a.status == 'recusada' %}gray{% else %}pink{% endif %}">{{ a.status_label }}</span>
+      <br><small class="muted">{% if a.delivered_on %}Entregue em {{ a.delivered_on|date:"d/m/Y" }}{% endif %}{% if a.note %} · {{ a.note }}{% endif %}{% if a.approval.decision_note %} · sócias: “{{ a.approval.decision_note }}”{% endif %}</small>
+      {% if can_edit and a.kind in 'trofeu placa' and a.status == 'aguardando' and not a.delivered_on %}
+      <form method="post" action="{% url 'g_creator_action' c.pk %}" class="row" style="gap:6px;margin-top:4px;flex-wrap:wrap">{% csrf_token %}<input type="hidden" name="a" value="cq_old_delivery"><input type="hidden" name="award" value="{{ a.pk }}"><input type="hidden" name="next" value="?tab=conquistas">
+        <label style="margin:0"><small>Já foi entregue antes do app, em</small></label><input type="date" name="on" max="{{ today|date:'Y-m-d' }}"><button class="btn btn-sm">Marcar</button></form>{% endif %}
+    </li>{% empty %}<li class="empty">Nenhum prêmio de conquista.</li>{% endfor %}</ul>
+    <p style="margin-top:6px"><small>Troféu, placa e prêmio de Indicações passam pelas sócias (Painel › Aprovações); o criador só vê depois de aprovado. Troféu e placa: as sócias ou o financeiro marcam o envio em Premiações, com o endereço que o criador preenche no Perfil do app.</small></p>
+  </section>
+</div><div>
+  {% if can_edit %}
+  <section class="card" id="cq-especial" x-data="cqPreview()"><h2>Propor conquista especial</h2>
+    <p style="margin-top:0"><small>Ex.: “2 anos e 1:1 em todos os meses”. As sócias aprovam e decidem o prêmio. Aparece só na tela do próprio criador.</small></p>
+    <div x-effect="paint($el)" style="margin-bottom:10px">{% include "_carta.html" with c=special_preview s=".6" %}</div>
+    <form method="post" action="{% url 'g_creator_action' c.pk %}">{% csrf_token %}<input type="hidden" name="a" value="cq_special"><input type="hidden" name="next" value="?tab=conquistas">
+      <label>Nome</label><input type="text" name="title" maxlength="80" required>
+      <label>Texto (opcional)</label><input type="text" name="text" maxlength="240">
+      <div class="row" style="gap:8px"><div style="flex:1"><label>Número da carta</label><input type="text" name="num" maxlength="3" required x-model="num" placeholder="até 3"></div>
+        <div style="flex:2"><label>Legenda da carta</label><input type="text" name="lab" maxlength="12" required x-model="lab" placeholder="até 12"></div></div>
+      <label>Prêmio em diamantes na LIVE (opcional)</label><input type="number" name="diamonds" min="1">
+      <button class="btn btn-sm btn-purple" style="margin-top:8px">Enviar às sócias</button></form>
+  </section>
+  <section class="card" id="cq-marco"><h2>Registrar marco antigo</h2>
+    <p style="margin-top:0"><small>Marco de Melhor mês (ou Graduação) de antes de {% if cq.data_start %}{{ cq.data_start|date:"m/Y" }}{% else %}outubro de 2026{% endif %}, que não está nos dados. Guarde o print do Backstage no seu drive (o print não vem para o app). As sócias aprovam.</small></p>
+    <form method="post" action="{% url 'g_creator_action' c.pk %}">{% csrf_token %}<input type="hidden" name="a" value="cq_milestone"><input type="hidden" name="next" value="?tab=conquistas">
+      <label>Marco</label><select name="code">{% for v, l in cq.milestones %}<option value="{{ v }}">{{ l }}</option>{% endfor %}</select>
+      <label>Mês do marco</label><input type="month" name="month" required style="width:100%;padding:8px 10px;border:1px solid var(--border);border-radius:10px;font:inherit">
+      <label>O troféu ou a placa já foi entregue? Data da entrega (vazio = ainda não)</label><input type="date" name="delivered_on" max="{{ today|date:'Y-m-d' }}">
+      <label class="row" style="gap:6px;margin-top:8px"><input type="checkbox" name="print_saved" value="1"> Guardei o print do Backstage no meu drive</label>
+      <button class="btn btn-sm btn-purple" style="margin-top:8px">Enviar às sócias</button></form>
+  </section>
+  {% endif %}
+  <section class="card"><h2>Pedidos às sócias</h2>
+    <ul class="list">{% for r in cq.requests %}<li><b>{{ r.get_kind_display }}:</b> {{ r.title }}{% if r.month %} · {{ r.month|date:"m/Y" }}{% endif %}{% if r.diamonds %} · {{ r.diamonds|intbr }} 💎{% endif %}
+      {% if r.approval.decided_at %}<span class="pill {% if r.approval.decision == 'aprovar' %}cyan{% else %}gray{% endif %}">{{ r.approval.decision_label }}</span>{% else %}<span class="pill pink">Esperando as sócias</span>{% endif %}
+      <br><small class="muted">{{ r.requested_by.first_name|default:r.requested_by.email|default:"—" }} · {{ r.requested_at|sp:"%d/%m/%Y" }}{% if r.approval.decision_note %} · sócias: “{{ r.approval.decision_note }}”{% endif %}</small></li>
+    {% empty %}<li class="empty">Nenhum pedido.</li>{% endfor %}</ul>
+  </section>
+  <section class="card" id="cq-indique"><h2>Fora do Indique e ganhe</h2>
+    {% if cq.partner %}<p><small>Fica de fora por ser do grupo {{ c.partner_group.name }}. Não precisa marcar.</small></p>
+    {% else %}
+    <p>{% if cq.exclusion.active %}<span class="pill pink">Fora</span> desde {{ cq.exclusion.changed_at|sp:"%d/%m/%Y" }} · motivo: {{ cq.exclusion.reason }}{% else %}<span class="pill cyan">Participa</span>{% if cq.exclusion %} <small>(voltou em {{ cq.exclusion.changed_at|sp:"%d/%m/%Y" }}: {{ cq.exclusion.reason }})</small>{% endif %}{% endif %}</p>
+    {% if is_admin %}<form method="post" action="{% url 'g_creator_action' c.pk %}" class="row" style="gap:6px;flex-wrap:wrap">{% csrf_token %}<input type="hidden" name="a" value="cq_exclusion"><input type="hidden" name="next" value="?tab=conquistas">
+      <input type="hidden" name="active" value="{% if cq.exclusion.active %}0{% else %}1{% endif %}">
+      <input type="text" name="reason" maxlength="240" required placeholder="Motivo (obrigatório)" style="flex:1;min-width:200px">
+      <button class="btn btn-sm {% if not cq.exclusion.active %}btn-purple{% endif %}">{% if cq.exclusion.active %}Voltar para o Indique e ganhe{% else %}Marcar fora do Indique e ganhe{% endif %}</button></form>{% endif %}
+    <p><small>Só as sócias ligam ou desligam, com motivo. Ligada: some para o criador a área Indique e ganhe e a trilha Indicações; nenhuma conquista ou prêmio dessa trilha é gerado. Os selos já conquistados continuam. O criador não vê a marcação.</small></p>
+    {% endif %}
+  </section>
+</div></div>
+<script>
+function cqPreview() {
+  return {
+    num: "", lab: "",
+    paint(el) {
+      var n = el.querySelector(".cq-num"), l = el.querySelector(".cq-lab");
+      var nv = (this.num || "★").slice(0, 3), lv = (this.lab || "ESPECIAL").toUpperCase().slice(0, 12);
+      n.textContent = nv; n.style.fontSize = nv.length <= 2 ? "42px" : "34px";
+      l.textContent = lv; var k = lv.length;
+      l.style.fontSize = k <= 6 ? "9px" : k <= 10 ? "8px" : "7px";
+      l.style.letterSpacing = k <= 6 ? "2.5px" : k <= 10 ? "1.5px" : "1px";
+    }
+  };
+}
+</script>
 
 {% elif tab == 'saida' %}
 <div class="cols"><div>

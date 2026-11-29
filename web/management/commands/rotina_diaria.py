@@ -49,6 +49,9 @@ class Command(BaseCommand):
                     from crm.models import PixInfo
 
                     PixInfo.objects.filter(creator=c).delete()  # dados do Pix (passo 4.7) saem na anonimização
+                    from crm.models import ShippingAddress
+
+                    ShippingAddress.objects.filter(creator=c).delete()  # endereço do troféu e da placa (passo 5.3)
                     c.notes.all().delete()
                     plan_rules.forget(c)  # Meu plano: dias e objetivos escritos pelo criador
                     from engage.models import FirstLiveCheckin
@@ -103,9 +106,10 @@ class Command(BaseCommand):
 
                 compute_referrals(ag)
                 # Conquistas (passo 5.3): só a partir da data da estreia em Configurações; nunca apaga nenhuma
-                from engage import achievements
+                from engage import achievement_admin, achievements
 
                 achievements.daily(ag)
+                achievement_admin.ensure_prizes(ag)  # troféu, placa e prêmio de Indicações: pedido às sócias
                 fresh = data_freshness(ag)
                 if fresh is None or (timezone.now() - fresh).days >= st.stale_data_days:
                     for m in Membership.objects.filter(agency=ag, role__in=["admin", "gestora"], active=True):

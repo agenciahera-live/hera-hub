@@ -7,8 +7,8 @@ situação da entrega. Entra no app num cartão do Meu progresso e num link do P
 - A tela só existe a partir da data da estreia em Configurações (`enabled`); antes disso, nem o cartão aparece.
 - O criador só lê as conquistas e os prêmios dele (RLS em web/migrations/0018 e 0019). O prêmio que espera as sócias,
   ou que não foi aprovado, não aparece. Nada de ranking, comparação, sequência ou contagem do que falta.
-- Nas Próximas, troféu e placa aparecem junto com o marco (`PRIZE_HINTS`, provisório até os prêmios por conquista irem
-  para Configurações na etapa e); prêmio da trilha Indicações e da Conquista especial nunca aparece antes.
+- Nas Próximas, troféu e placa aparecem junto com o marco (a mesma regra dos prêmios, engage/achievement_admin.py:
+  prize_for); prêmio da trilha Indicações e da Conquista especial nunca aparece antes.
 """
 import datetime as dt
 import re
@@ -22,10 +22,6 @@ TRACK_ORDER = ["comeco", "niveis", "mes", "casa", "ind", "esp"]
 MAX_UPCOMING = 3
 STARTERS = ["primeira-live", "cinco-dias-validos", "contagem-14-dias"]
 EXCLUSIVE = {"graduacao", "graduacao-nivel-ouro", "oitenta-mil-no-mes"}
-# Prêmio físico que aparece nas Próximas junto com o marco (plano de 26/11: "os criadores já conhecem esses prêmios").
-# Provisório: na etapa e, os prêmios por conquista vão para Configurações.
-PLAQUE_MARKS = (250_000, 500_000, 1_000_000, 3_000_000)
-TROPHIES = {"graduacao": "Troféu de graduação", "graduacao-nivel-ouro": "Troféu Ouro"}
 
 _LEVEL = re.compile(r"^nivel-(\d+)$")
 _DOMAIN = re.compile(r"^dominio-nivel-(\d+)$")
@@ -59,6 +55,7 @@ def _from_row(a, groups, gender):
     if a.source == "especial":
         c = AC.card("conquista-especial", state=state, num=a.num, lab=a.lab, crop=crop)
         c["name"] = a.title or "Conquista especial Hera"
+        c["text"] = a.text
     else:
         c = card_for(a.code, groups, state=state, crop=crop, num=a.num or None, gender=gender)
     c["a"] = a
@@ -114,21 +111,12 @@ def _sort_key(a):
 
 
 # ------------------------------------------------------------------ Próximas
-def _prize_hint(code, rules, groups, merge):
-    if code in TROPHIES:
-        return TROPHIES[code]
-    m = _LEVEL.match(code)
-    if m:
-        tier = int(m.group(1))
-        if tier == next((g.tier_min for g in groups if AC._norm(g.name) == "ouro"), 4):
-            return "Troféu Ouro"
-        start = next((r.min_diamonds for r in rules if r.tier == tier), None)
-        return "Placa" if merge and start in PLAQUE_MARKS else ""
-    m = re.match(r"^melhor-mes-", code)
-    if m:
-        marks = {A.best_month_code(t): t for t in PLAQUE_MARKS}
-        return "Placa" if code in marks else ""
-    return ""
+def _prize_hint(code, st, rules, groups):
+    """Troféu ou placa do marco, para as Próximas (Pix de Indicações nunca aparece antes)."""
+    from .achievement_admin import prize_for
+
+    p = prize_for(code, st, rules, groups)
+    return p[1] if p and p[0] in ("trofeu", "placa") else ""
 
 
 def upcoming(creator, have, st, rules, groups, start, today):
@@ -204,7 +192,7 @@ def upcoming(creator, have, st, rules, groups, start, today):
         if code:
             out.append(("ind", code))
 
-    return [(track, code, _prize_hint(code, rules, groups, merge) if track != "ind" else "") for track, code in out[:MAX_UPCOMING]]
+    return [(track, code, _prize_hint(code, st, rules, groups) if track != "ind" else "") for track, code in out[:MAX_UPCOMING]]
 
 
 # ------------------------------------------------------------------ a tela
@@ -238,9 +226,11 @@ def for_creator(creator, today=None):
 
     prizes = []
     for aw in (Award.objects.filter(creator=creator, approved_on__isnull=False)
-               .only("title", "campaign_name", "kind", "diamonds", "value", "won_on", "delivered_on")
+               .only("title", "campaign_name", "kind", "diamonds", "value", "won_on", "delivered_on", "achievement_id")
                .order_by("-won_on", "-pk")):
-        prizes.append({"what": aw.title, "where": aw.campaign_name, "prize": aw.prize_label, "won_on": aw.won_on,
+        # prêmio de conquista: "Conquista Nível 4"; de campanha: "1º lugar · Cruzeiro"
+        what, where = (aw.campaign_name, "") if aw.achievement_id else (aw.title, aw.campaign_name)
+        prizes.append({"what": what, "where": where, "prize": aw.prize_label, "won_on": aw.won_on,
                        "status": f"Entregue em {aw.delivered_on:%d/%m/%Y}" if aw.delivered_on else "A Hera vai entregar",
                        "delivered": bool(aw.delivered_on)})
 

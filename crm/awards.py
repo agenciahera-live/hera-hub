@@ -106,6 +106,39 @@ def has_pix(creator_ids):
         return set(PixInfo.objects.filter(creator_id__in=creator_ids).values_list("creator_id", flat=True))
 
 
+# ------------------------------------------------------------------ endereço do troféu e da placa (passo 5.3)
+UFS = {"AC", "AL", "AP", "AM", "BA", "CE", "DF", "ES", "GO", "MA", "MT", "MS", "MG", "PA", "PB", "PR", "PE", "PI", "RJ",
+       "RN", "RS", "RO", "RR", "SC", "SP", "SE", "TO"}
+
+
+def physical_to_receive(creator):
+    """O criador tem troféu ou placa aprovado e ainda não entregue (só então o Perfil pede o endereço)."""
+    return Award.objects.filter(creator=creator, kind__in=Award.PHYSICAL, approved_on__isnull=False,
+                                delivered_on__isnull=True).exists()
+
+
+def save_address(creator, data):
+    """O próprio criador guarda o endereço (decisão 1 de 26/11). Leem só ele, as sócias e o financeiro."""
+    import re
+
+    from .models import ShippingAddress
+
+    d = {k: (data.get(k) or "").strip() for k in ("recipient", "cep", "street", "number", "complement", "district", "city", "state")}
+    d["cep"] = re.sub(r"\D", "", d["cep"])
+    d["state"] = d["state"].upper()
+    if not all(d[k] for k in ("recipient", "street", "number", "district", "city")):
+        raise AwardError("Preencha quem recebe, rua, número, bairro e cidade.")
+    if len(d["cep"]) != 8:
+        raise AwardError("O CEP tem 8 números.")
+    if d["state"] not in UFS:
+        raise AwardError("Escreva o estado com a sigla (ex.: SP).")
+    limits = {"recipient": 160, "street": 160, "number": 20, "complement": 80, "district": 80, "city": 80}
+    for k, n in limits.items():
+        d[k] = d[k][:n]
+    obj, _ = ShippingAddress.objects.update_or_create(creator=creator, defaults=d)
+    return obj
+
+
 # ------------------------------------------------------------------ fila do dia
 def _sent_since(contacts, code, date):
     return any(x.template_code == code and timezone.localtime(x.sent_at).date() >= date for x in contacts)
@@ -149,7 +182,8 @@ def cost_by_campaign(agency, since):
     """Prêmios aprovados desde `since`, por campanha: Pix em R$ e diamantes em quantidade (sem converter em reais:
     a compra de moedas ficou fora do app, decisão de 19/11/2026)."""
     out = {}
-    for a in Award.objects.filter(agency=agency, approval__decision="aprovar", won_on__gte=since).select_related("campaign"):
+    for a in Award.objects.filter(agency=agency, approval__decision="aprovar", won_on__gte=since,
+                                  achievement__isnull=True).select_related("campaign"):  # prêmio de conquista fica fora
         d = out.setdefault(a.where, {"name": a.where, "pix": Decimal(0), "diamonds": 0, "n": 0})
         d["n"] += 1
         if a.kind == "pix":

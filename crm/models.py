@@ -514,9 +514,12 @@ class ApprovalRequest(models.Model):
     Neste passo: manter ou encerrar um criador, pedido pela gestora a partir da fila. Campanha nova e premiação
     entram nos passos 4.5 e 4.6 (por isso o criador pode ficar vazio). Só as sócias decidem; nada é apagado."""
 
-    KINDS = [("manter_encerrar", "Manter ou encerrar"), ("campanha", "Campanha nova"), ("premiacao", "Premiação")]
+    KINDS = [("manter_encerrar", "Manter ou encerrar"), ("campanha", "Campanha nova"), ("premiacao", "Premiação"),
+             ("conquista", "Conquista")]
     DECISIONS = {"manter_encerrar": [("manter", "Manter"), ("encerrar", "Encerrar")],
-                 "premiacao": [("aprovar", "Aprovar"), ("recusar", "Não aprovar")]}
+                 "premiacao": [("aprovar", "Aprovar"), ("recusar", "Não aprovar")],
+                 # passo 5.3: conquista especial e marco antigo de Melhor mês (engage/achievement_admin.py)
+                 "conquista": [("aprovar", "Aprovar"), ("recusar", "Não aprovar")]}
     agency = models.ForeignKey(Agency, on_delete=models.CASCADE, related_name="approvals")
     creator = models.ForeignKey(Creator, null=True, blank=True, on_delete=models.CASCADE, related_name="approvals")
     kind = models.CharField(max_length=20, choices=KINDS, default="manter_encerrar")
@@ -671,13 +674,18 @@ class Award(models.Model):
     O criador lê só os dele já aprovados pelas sócias (`approved_on`; RLS em web/migrations/0016 e 0019)."""
 
     KINDS = [("diamantes", "Diamantes na LIVE"), ("pix", "Pix")]
+    # Troféu e placa só nascem das conquistas (passo 5.3, engage/achievement_admin.py), nunca do formulário da ficha.
+    ALL_KINDS = KINDS + [("trofeu", "Troféu"), ("placa", "Placa")]
+    PHYSICAL = ("trofeu", "placa")
     agency = models.ForeignKey(Agency, on_delete=models.CASCADE, related_name="awards")
     creator = models.ForeignKey(Creator, on_delete=models.CASCADE, related_name="awards")
     campaign = models.ForeignKey("engage.Campaign", null=True, blank=True, on_delete=models.SET_NULL, related_name="awards")
     campaign_name = models.CharField("campanha (texto)", max_length=120, blank=True,
                                      help_text="Preenchido com o nome da campanha escolhida, ou escrito quando ela não está no app.")
     title = models.CharField("o que ganhou", max_length=160, help_text="Ex.: 1º lugar, faixa de 50 mil diamantes")
-    kind = models.CharField("tipo", max_length=10, choices=KINDS)
+    kind = models.CharField("tipo", max_length=10, choices=ALL_KINDS)
+    # Prêmio de conquista (troféu, placa, Pix de Indicações, diamantes da Conquista especial): a conquista que o gerou
+    achievement = models.ForeignKey("engage.Achievement", null=True, blank=True, on_delete=models.SET_NULL, related_name="awards")
     diamonds = models.PositiveIntegerField("diamantes", null=True, blank=True)
     value = models.DecimalField("valor (R$)", max_digits=10, decimal_places=2, null=True, blank=True)
     won_on = models.DateField("ganhou em")
@@ -713,6 +721,8 @@ class Award(models.Model):
 
     @property
     def prize_label(self):
+        if self.kind in self.PHYSICAL:
+            return self.title  # "Troféu Ouro", "Placa de 1 milhão"...
         if self.kind == "pix":
             return f"Pix de R$ {self.value:.2f}".replace(".", ",") if self.value is not None else "Pix"
         return f"{self.diamonds:,} diamantes na LIVE".replace(",", ".") if self.diamonds else "Diamantes na LIVE"
@@ -720,6 +730,43 @@ class Award(models.Model):
     @property
     def where(self):
         return self.campaign.name if self.campaign_id else self.campaign_name
+
+
+class ShippingAddress(models.Model):
+    """Endereço para receber troféu e placa (passo 5.3; decisão da Mariana de 26/11/2026, item 1). O próprio criador
+    preenche no Perfil quando tem prêmio físico a receber; leem só ele, as sócias e o financeiro (a gestora nunca).
+    Mesmas regras do Pix (RLS em web/migrations/0020). Apagado na anonimização (LGPD)."""
+
+    creator = models.OneToOneField(Creator, on_delete=models.CASCADE, related_name="shipping")
+    recipient = models.CharField("quem recebe", max_length=160)
+    cep = models.CharField("CEP (só números)", max_length=8)
+    street = models.CharField("rua", max_length=160)
+    number = models.CharField("número", max_length=20)
+    complement = models.CharField("complemento", max_length=80, blank=True)
+    district = models.CharField("bairro", max_length=80)
+    city = models.CharField("cidade", max_length=80)
+    state = models.CharField("estado (UF)", max_length=2)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    @property
+    def one_line(self):
+        comp = f", {self.complement}" if self.complement else ""
+        cep = f"{self.cep[:5]}-{self.cep[5:]}" if len(self.cep) == 8 else self.cep
+        return f"{self.recipient} · {self.street}, {self.number}{comp} · {self.district} · {self.city}/{self.state} · CEP {cep}"
+
+
+class ReferralExclusion(models.Model):
+    """"Fora do Indique e ganhe" (passo 5.3; plano de 26/11/2026). Só as sócias ligam ou desligam, sempre com o motivo
+    (ex.: contrato diferenciado). Ligada: some para o criador a área Indique e ganhe, a trilha Indicações e as Próximas
+    dela; nenhuma conquista ou prêmio dessa trilha é gerado; os selos já conquistados continuam. O criador não vê a
+    marcação. Grupo parceiro (Lunow, Impulse) já fica de fora sem marcação (crm/referrals.py:eligible).
+    RLS em web/migrations/0020: quem vê o criador lê; só as sócias gravam."""
+
+    creator = models.OneToOneField(Creator, on_delete=models.CASCADE, related_name="referral_exclusion")
+    active = models.BooleanField("fora do Indique e ganhe", default=True)
+    reason = models.CharField("motivo", max_length=240)
+    changed_by = models.ForeignKey(User, null=True, on_delete=models.SET_NULL, related_name="+")
+    changed_at = models.DateTimeField(default=timezone.now)
 
 
 class PixInfo(models.Model):

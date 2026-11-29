@@ -650,6 +650,7 @@ class Achievement(models.Model):
     num = models.CharField("número da carta (especial e recorde)", max_length=4, blank=True)
     lab = models.CharField("legenda da carta (especial)", max_length=12, blank=True)
     title = models.CharField("nome (conquista especial)", max_length=80, blank=True)
+    text = models.CharField("texto (conquista especial)", max_length=240, blank=True)
     crop_x = models.SmallIntegerField(default=0)
     crop_y = models.SmallIntegerField(default=0)
     source = models.CharField(max_length=10, choices=SOURCES, default="dados")
@@ -664,6 +665,40 @@ class Achievement(models.Model):
 
     def __str__(self):
         return f"{self.code} · {self.creator_id}"
+
+
+class AchievementRequest(models.Model):
+    """Pedido de conquista às sócias (passo 5.3, etapa e; plano de 26/11/2026). Dois tipos:
+
+    - **especial**: a gestão propõe na ficha a "Conquista especial Hera", com nome, texto, número (até 3 caracteres) e
+      legenda (até 12); pode ter prêmio em diamantes na LIVE. Aparece só na tela do próprio criador.
+    - **marco**: marco de Melhor mês (ou Graduação) de antes de outubro de 2026, que não está nos dados. A gestão
+      registra o mês, guarda o print do Backstage no drive dela (o print não vem para o app, como no 1:1) e diz se o
+      troféu ou a placa já foi entregue.
+
+    As sócias decidem no Painel (ApprovalRequest "conquista"); aprovado, a conquista é gravada pelo sistema
+    (engage/achievement_admin.py:on_decided). O criador nunca lê esta tabela (RLS em web/migrations/0020)."""
+
+    KINDS = [("especial", "Conquista especial"), ("marco", "Marco antigo")]
+    creator = models.ForeignKey(Creator, on_delete=models.CASCADE, related_name="achievement_requests")
+    kind = models.CharField(max_length=10, choices=KINDS)
+    code = models.CharField("conquista (marco antigo)", max_length=40, blank=True)
+    month = models.DateField("mês do marco", null=True, blank=True)
+    title = models.CharField("nome", max_length=80, blank=True)
+    text = models.CharField("texto", max_length=240, blank=True)
+    num = models.CharField("número da carta", max_length=3, blank=True)
+    lab = models.CharField("legenda da carta", max_length=12, blank=True)
+    diamonds = models.PositiveIntegerField("prêmio em diamantes na LIVE", null=True, blank=True)
+    delivered_on = models.DateField("troféu ou placa já entregue em", null=True, blank=True)
+    print_saved = models.BooleanField("guardei o print do Backstage no meu drive", default=False)
+    approval = models.OneToOneField("crm.ApprovalRequest", null=True, blank=True, on_delete=models.SET_NULL,
+                                    related_name="achievement_request")
+    achievement = models.ForeignKey(Achievement, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    requested_by = models.ForeignKey(User, null=True, on_delete=models.SET_NULL, related_name="+")
+    requested_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        ordering = ["-requested_at"]
 
 
 class FirstLiveCheckin(models.Model):

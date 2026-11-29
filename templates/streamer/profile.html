@@ -25,6 +25,21 @@
   {% endif %}
   <button class="btn btn-primary btn-block" style="margin-top:12px">Salvar</button>
 </form>
+{% if physical or address %}
+<form method="post" class="card" id="endereco">{% csrf_token %}<input type="hidden" name="a" value="address">
+  <h2>Endereço para o seu prêmio</h2>
+  {% if physical %}<p style="margin-top:0"><small>Você tem um troféu ou uma placa para receber 🏆 A Hera usa este endereço só para enviar o prêmio.</small></p>{% endif %}
+  <label for="ad-r">Quem recebe</label><input id="ad-r" type="text" name="recipient" maxlength="160" value="{{ address.recipient }}" autocomplete="name">
+  <label for="ad-c">CEP</label><input id="ad-c" type="text" name="cep" inputmode="numeric" maxlength="9" value="{{ address.cep }}" autocomplete="postal-code">
+  <label for="ad-s">Rua</label><input id="ad-s" type="text" name="street" maxlength="160" value="{{ address.street }}" autocomplete="address-line1">
+  <div class="row" style="gap:8px"><div style="flex:1"><label for="ad-n">Número</label><input id="ad-n" type="text" name="number" maxlength="20" value="{{ address.number }}"></div>
+    <div style="flex:2"><label for="ad-o">Complemento</label><input id="ad-o" type="text" name="complement" maxlength="80" value="{{ address.complement }}" autocomplete="address-line2"></div></div>
+  <label for="ad-b">Bairro</label><input id="ad-b" type="text" name="district" maxlength="80" value="{{ address.district }}">
+  <div class="row" style="gap:8px"><div style="flex:3"><label for="ad-ci">Cidade</label><input id="ad-ci" type="text" name="city" maxlength="80" value="{{ address.city }}" autocomplete="address-level2"></div>
+    <div style="flex:1"><label for="ad-uf">UF</label><input id="ad-uf" type="text" name="state" maxlength="2" value="{{ address.state }}" autocomplete="address-level1"></div></div>
+  <button class="btn btn-primary btn-block" style="margin-top:12px">Guardar endereço</button>
+</form>
+{% endif %}
 <section class="card">
   <h2>Atalhos</h2>
   <ul class="list">

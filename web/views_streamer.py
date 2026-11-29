@@ -190,9 +190,18 @@ def profile(request):
     c = request.creator
     priv, _ = CreatorPrivate.objects.get_or_create(creator=c)
     prof = getattr(c, "community", None)
+    from crm import awards
+    from crm.models import ShippingAddress
     from crm.referrals import eligible
     from engage import achievement_screen
 
+    if request.method == "POST" and request.POST.get("a") == "address":  # troféu e placa (passo 5.3, decisão 1)
+        try:
+            awards.save_address(c, request.POST)
+            messages.success(request, "Endereço guardado. A Hera usa só para enviar o seu prêmio. 💜")
+        except awards.AwardError as e:
+            messages.error(request, str(e))
+        return redirect(reverse("profile") + "#endereco")
     if request.method == "POST":
         priv.whatsapp = request.POST.get("whatsapp", "")[:30]
         if "godparent" in request.POST:  # carta de Indicações (passo 5.3): Padrinho, Madrinha ou os dois (vazio)
@@ -210,7 +219,9 @@ def profile(request):
                                                       "group": creator_facts(c)["group"], "history": c.group_history.all()[:6],
                                                       "manager": c.current_manager(), "achievements_on": show_cq,
                                                       "godparent_on": show_cq and eligible(c),
-                                                      "godparent_choices": CreatorPrivate.GODPARENT})
+                                                      "godparent_choices": CreatorPrivate.GODPARENT,
+                                                      "address": ShippingAddress.objects.filter(creator=c).first(),
+                                                      "physical": awards.physical_to_receive(c)})
 
 
 @streamer_required

@@ -1,6 +1,7 @@
 """Painel da gestão (desktop). Toda consulta de creator passa por scoped_creators (1ª camada) e RLS (2ª)."""
 import csv
 import datetime as dt
+import re
 from functools import wraps
 
 from django.contrib import messages
@@ -307,7 +308,8 @@ def creator_detail(request, pk):
         ctx["risk"] = month_items.risk_for(c, ctx["week"], ctx["tier"], diamond_min_tier(c.agency), snaps)
         ctx["risk_kinds"] = C.RiskSignal.KINDS
         # premiações (passo 4.6): o que ganhou, a aprovação das sócias e a entrega
-        ctx["awards"] = list(c.awards.select_related("approval", "campaign", "delivered_by"))
+        # (os prêmios das conquistas ficam na aba Conquistas)
+        ctx["awards"] = list(c.awards.filter(achievement__isnull=True).select_related("approval", "campaign", "delivered_by"))
         ctx["award_kinds"] = C.Award.KINDS
         ctx["award_campaigns"] = M.Campaign.objects.filter(agency=c.agency, end__gte=today - dt.timedelta(days=60)).order_by("-end")[:40]
         # resumo do mês no app: o que o criador vê e a dica da Hera escrita pela gestora
@@ -343,6 +345,14 @@ def creator_detail(request, pk):
         ctx["niche_guide"] = next((n for n in playbook.NICHE_GUIDE if n["code"] == c.niche), None)
         ctx["track_label"] = dict(C.TRACKS)[creator_track(c)]
         ctx["track_defined"] = bool(c.track)
+    elif tab == "conquistas":  # passo 5.3, etapa e (regras em engage/achievement_admin.py)
+        from engage import achievement_admin
+        from engage import achievement_cards as AC
+
+        ctx["cq"] = achievement_admin.board(c, today)
+        ctx["is_admin"] = Role.ADMIN in request.roles
+        ctx["today"] = timezone.localdate()
+        ctx["special_preview"] = AC.card("conquista-especial", num="★", lab="ESPECIAL")
     elif tab == "batalhas":
         ctx["records"] = c.battle_records.select_related("author")[:50]
         ctx["requests"] = c.battle_requests.all()[:20]
@@ -439,6 +449,37 @@ def _save_profile(request, c):
     if changes:
         C.Note.objects.create(creator=c, author=request.user, body="Cadastro alterado. " + "; ".join(changes) + ".")
         messages.success(request, "Cadastro salvo.")
+
+
+def _achievement_action(request, c, a):
+    """Aba Conquistas da ficha (passo 5.3, etapa e): conquista especial, marco antigo, entrega antiga do troféu ou da
+    placa (quem edita o criador) e "Fora do Indique e ganhe" (só as sócias). Regras em engage/achievement_admin.py."""
+    from engage import achievement_admin as AA
+
+    P = request.POST
+    try:
+        if a == "cq_special":
+            AA.propose_special(c, request.user, P.get("title", ""), P.get("text", ""), P.get("num", ""), P.get("lab", ""),
+                               _int(P.get("diamonds")))
+            messages.success(request, "Conquista especial enviada às sócias. Ela aparece no app depois da aprovação.")
+        elif a == "cq_milestone":
+            month = None
+            raw = P.get("month", "")
+            if re.fullmatch(r"\d{4}-\d{2}", raw):
+                month = dt.date(int(raw[:4]), int(raw[5:]), 1)
+            AA.register_milestone(c, request.user, P.get("code", ""), month, _date(P.get("delivered_on")), bool(P.get("print_saved")))
+            messages.success(request, "Marco antigo enviado às sócias.")
+        elif a == "cq_old_delivery":
+            aw = get_object_or_404(C.Award, pk=_int(P.get("award")) or 0, creator=c, achievement__isnull=False)
+            AA.mark_old_delivery(aw, request.user, _date(P.get("on")))
+            messages.success(request, "Entrega antiga registrada. As sócias veem no pedido; aprovado, o criador vê “Entregue em …”.")
+        elif a == "cq_exclusion":
+            if Role.ADMIN not in request.roles:
+                raise PermissionDenied
+            AA.set_exclusion(c, request.user, P.get("active") == "1", P.get("reason", ""))
+            messages.success(request, "Marcação do Indique e ganhe atualizada.")
+    except AA.AchievementAdminError as e:
+        messages.error(request, str(e))
 
 
 def _campaign_pick(request, c):
@@ -611,6 +652,8 @@ def creator_action(request, pk):
         except awards.AwardError as e:
             messages.error(request, str(e))
         back = reverse("g_creator", args=[c.pk]) + "#premios"
+    elif a in ("cq_special", "cq_milestone", "cq_old_delivery", "cq_exclusion"):  # conquistas (passo 5.3, etapa e)
+        _achievement_action(request, c, a)
     elif a == "reminder_add":
         due, text = _date(request.POST.get("due_date")), request.POST.get("text", "").strip()[:240]
         if due and text:
@@ -1559,8 +1602,19 @@ def awards_view(request):
     if request.method == "POST":
         if not sees_money:
             raise PermissionDenied
-        aw = get_object_or_404(C.Award, pk=_int(request.POST.get("award")) or 0, agency=ag, kind="pix")
         on = _date(request.POST.get("on")) or timezone.localdate()
+        if request.POST.get("a") == "sent":  # troféu ou placa enviado (passo 5.3): sócias ou financeiro
+            from engage import achievement_admin
+
+            aw = get_object_or_404(C.Award, pk=_int(request.POST.get("award")) or 0, agency=ag, kind__in=C.Award.PHYSICAL)
+            try:
+                achievement_admin.deliver_physical(aw, request.user, on)
+                AuditLog.objects.create(agency=ag, actor=request.user, action="premiacao_enviado", target=str(aw.pk))
+                messages.success(request, "Envio registrado. O criador vê “Entregue” no app.")
+            except (awards.AwardError, achievement_admin.AchievementAdminError) as e:
+                messages.error(request, str(e))
+            return redirect(reverse("g_awards") + f"#a{aw.pk}")
+        aw = get_object_or_404(C.Award, pk=_int(request.POST.get("award")) or 0, agency=ag, kind="pix")
         try:
             if request.POST.get("a") == "paid":
                 awards.deliver(aw, request.user, on)
@@ -1573,11 +1627,14 @@ def awards_view(request):
             messages.error(request, str(e))
         return redirect(reverse("g_awards") + f"#a{aw.pk}")
     rows = list(C.Award.objects.filter(agency=ag).select_related("creator", "approval", "campaign")[:300])
-    pix = {}
-    if sees_money:
+    pix, addr = {}, {}
+    if sees_money:  # Pix e endereço: só sócias e financeiro (também no banco)
         pix = {p.creator_id: p for p in C.PixInfo.objects.filter(creator_id__in={a.creator_id for a in rows if a.kind == "pix"})}
+        addr = {s.creator_id: s for s in C.ShippingAddress.objects.filter(
+            creator_id__in={a.creator_id for a in rows if a.kind in C.Award.PHYSICAL})}
     for a in rows:
         a.pix = pix.get(a.creator_id)
+        a.address = addr.get(a.creator_id)
     since = E.month_start(timezone.localdate())
     return render(request, "gestao/awards.html", {
         "nav": "awards", "sees_money": sees_money, "today": timezone.localdate(),

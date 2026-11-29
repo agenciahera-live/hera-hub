@@ -591,7 +591,7 @@ Lembrete: quase tudo aparece no app do criador, e o teste do app (passo 3.7) ain
 | --- | --- | --- |
 | 5.1 Marco da primeira LIVE | Cartão no Meu progresso (duração e dia válido), 3 perguntas de um toque, respostas na ficha e na fila, aviso à gestora | ✅ 23/11, enviado ao GitHub (commit `ac6a5b9`; detalhes abaixo) |
 | 5.2 Calculadora "Onde posso chegar" | Dias escolhidos pelo criador, faixa de diamantes e nível, 3 referências fixas | ✅ 23/11, aprovada em 26/11 (detalhes abaixo) |
-| 5.3 Conquistas e prêmios | Plano de 26/11 (`HERA\creator-hub\conquistas\`): 6 trilhas em cartas colecionáveis, Próximas, prêmios com a situação da entrega, gestão | Em andamento desde 26/11: etapas a (cartas), b (cálculo) e c (quem entrou antes do app e rotina diária, 29/11) e d (tela do criador, 29/11) feitas (detalhes abaixo) |
+| 5.3 Conquistas e prêmios | Plano de 26/11 (`HERA\creator-hub\conquistas\`): 6 trilhas em cartas colecionáveis, Próximas, prêmios com a situação da entrega, gestão | Em andamento desde 26/11: etapas a (cartas), b (cálculo) e c (quem entrou antes do app e rotina diária, 29/11) d (tela do criador, 29/11) e e (gestão, 30/11) feitas; falta a f (sininho) (detalhes abaixo) |
 | 5.4 Cursos extras | Liberação para vários de uma vez e seção na Hera Academy | A fazer |
 | 5.5 IA nos rascunhos | Trecho da mensagem, resumo antes do 1:1, anotações em plano de ação; só na gestão, nunca envia | A fazer |
 
@@ -695,6 +695,29 @@ Etapas: a carta; b cálculo e gravação; c concessão inicial dos antigos; d te
 **Conferência de 29/11:** 383 testes passando e 2 pulados (os mesmos). No Chrome, com 3 criadores de demonstração (estreia ligada só para a conferência e desfeita no fim): tela, Próximas, Prêmios vazio e cartão do Meu progresso. Prêmio aprovado só conferido pelos testes (os criadores de demonstração não têm prêmio).
 
 **Como testar a etapa d:** `tests/test_conquistas_tela.py` (7 testes) e `tests/test_isolation.py` (prêmios do criador).
+
+**Etapa e (gestão), 29 e 30/11** (regras em `engage/achievement_admin.py`):
+- **Prêmio de cada conquista** (`prize_for`): Troféu de graduação; Troféu Ouro (Graduação no Nível Ouro ou o primeiro nível do grupo Ouro, **um só por criador**); placa nos marcos de Configurações (`achievements_plaque_marks`, padrão 250 mil, 500 mil, 1 milhão e 3 milhões; o marco que juntou com um nível dá a placa na carta do nível); Pix nos marcos de Indicações com valor em Configurações (`achievements_referral_prizes`, **vazio até as sócias decidirem**).
+- **Rotina diária** (`ensure_prizes`, depois do cálculo): para cada conquista com prêmio que ainda não tem, abre o pedido "premiacao" às sócias (decisão 3) e avisa as sócias uma vez com o total. Vale também para quem recebeu "antes do app" (decisão 5): o pedido diz que o prêmio pode já ter sido entregue.
+- **Prêmios de conquista reaproveitam as Premiações do passo 4.6** (`crm.Award` com `achievement` e os tipos novos `trofeu` e `placa`): mesma aprovação no Painel, mesma tela Premiações, a fila traz a entrega dos diamantes e o Pix (PIX-01/PIX-02). Troféu e placa: as sócias ou o financeiro marcam "Entregue" em Premiações, que mostra o **endereço** (só para eles). O custo por campanha deixa os prêmios de conquista de fora.
+- **Endereço** (`crm.ShippingAddress`, decisão 1): o criador preenche no Perfil, que só mostra o formulário quando há troféu ou placa aprovado e não entregue. RLS igual à do Pix: só ele grava; leem ele, sócias e financeiro. Apagado na anonimização.
+- **Aba "Conquistas" na ficha**: as cartas (só leitura), os prêmios das conquistas com a situação e, para troféu e placa esperando as sócias, "Já foi entregue antes do app, em …" (`mark_old_delivery`; aprovado, o criador vê "Entregue em …"); **Propor conquista especial** (nome, texto, número até 3, legenda até 12, prêmio opcional em diamantes; a carta muda ao vivo enquanto digita; passa pelo verificador de tom); **Registrar marco antigo** (Melhor mês ou Graduação de antes do início dos dados, mês, entrega antiga opcional, "guardei o print no meu drive" obrigatório); **Pedidos às sócias**; **Fora do Indique e ganhe**.
+- **Conquista especial e marco antigo** (`engage.AchievementRequest`, pedido "conquista" no Painel): aprovado, `on_decided` grava a conquista como sistema (especial: trilha Especial, com o texto embaixo do nome no app; marco: com a data do fim do mês, e o marco que juntou com um nível vira a carta do nível) e o prêmio já aprovado (diamantes da especial; placa ou troféu do marco, já "Entregue" quando a gestão informou a data).
+- **Fora do Indique e ganhe** (`crm.ReferralExclusion`): só as sócias, sempre com motivo; nota na linha do tempo e AuditLog. `crm/referrals.py:eligible` passa a considerar a marcação: some para o criador a área Indique e ganhe, o atalho do Meu progresso, a escolha Padrinho/Madrinha e a trilha Indicações (nem conquista nem prêmio novo). Grupo parceiro continua de fora sem marcação.
+- **Banco** (`web/migrations/0020`): endereço como o Pix; a marcação lida por quem vê o criador (o próprio criador também, para o app esconder a área; a tela não mostra) e gravada só pelas sócias; os pedidos de conquista lidos pela gestão que vê o criador, propostos por quem edita e mudados só pelas sócias e pelo sistema; o criador nunca lê.
+
+| Decisão pequena | Por quê |
+| --- | --- |
+| O print do marco antigo fica no drive da gestora (o app só marca "guardei o print") | O mesmo da decisão do 1:1 de 19/11: não existe envio de arquivo no app |
+| Prêmio de conquista dentro das Premiações do 4.6 | Mesma aprovação, entrega, fila e tela; nada novo para as sócias aprenderem |
+| "Fora do Indique e ganhe" não mexe no bônus já calculado das indicações antigas | O plano fala da área, da trilha e dos prêmios dela; bônus do regulamento é outra decisão |
+| Prêmio de Indicações em Pix, vazio até as sócias preencherem | O plano diz "valores decididos pelas sócias" e não dá número |
+| Troféu Ouro um só por criador | Plano: "Graduação no Nível Ouro: só o Troféu Ouro (não envia os dois)" |
+| Reconhecimento de 1 ano em diante sem nada no app por enquanto | Não é prêmio com valor; pode entrar com o sininho (etapa f) |
+
+**Conferência de 30/11:** 392 testes passando e 2 pulados (os mesmos). No Chrome (sessão da gestão já aberta no computador da Hera, só leitura): aba Conquistas da ficha com as cartas, os quadros e a carta da conquista especial mudando ao vivo ("2" e "ANOS DE 1:1"); o campo do mês do marco estava estreito e foi corrigido. Estreia ligada só para a conferência e desfeita no fim.
+
+**Como testar a etapa e:** `tests/test_conquistas_gestao.py` (9 testes).
 
 ### Ajustes de 23/11: mensagem editada e campanha nova avaliada pela gestora
 
