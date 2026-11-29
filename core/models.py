@@ -95,9 +95,9 @@ class AgencySettings(models.Model):
         "conquistas: marcos de Melhor mês (diamantes em um mês, separados por vírgula)", max_length=120,
         default="250000,500000,750000,1000000,2000000,3000000")
     achievements_merge_levels = models.BooleanField(
-        "conquistas: juntar marco de Melhor mês que coincide com o início de um nível", default=False,
-        help_text="Ligado, um marco igual ao início de um nível (ex.: 250 mil e o Nível 5) vira uma conquista só, a do nível. "
-                  "Decisão pendente da Mariana (26/11/2026): por enquanto desligado.")
+        "conquistas: juntar marco de Melhor mês que coincide com o início de um nível", default=True,
+        help_text="Ligado, um marco igual ao início de um nível (ex.: 250 mil e o Nível 5; 80 mil num mês e o Nível 3) "
+                  "vira uma conquista só, a do nível. Decisão da Mariana de 29/11/2026: ligado.")
     achievements_referrals = models.CharField(
         "conquistas: marcos de Indicações (indicações válidas na soma, separados por vírgula)", max_length=60,
         default="5,10,20,50,100")

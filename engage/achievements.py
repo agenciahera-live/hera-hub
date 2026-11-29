@@ -198,7 +198,10 @@ def facts_for(creator, today=None, settings_=None, rules=None, groups=None, star
                 add(Fact(code, "comeco", E.month_end(m.month), month=m.month))
                 graduated = True
                 break
-        if not graduated:
+        # Decisão da Mariana de 29/11/2026 (B): com a chave ligada, "80 mil num mês" igual ao início de um nível
+        # (o Nível 3) vira só a conquista do nível. A Graduação continua: é regra do TikTok, não um marco.
+        merged_80 = settings_.achievements_merge_levels and grad in {r.min_diamonds for r in rules}
+        if not graduated and not merged_80:
             m = next((m for m in months if m.diamonds >= grad and m.month > window_end), None)
             if m:
                 add(Fact("oitenta-mil-no-mes", "comeco", E.month_end(m.month), month=m.month))

@@ -91,8 +91,20 @@ class CalculoTests(TestCase):
         self._mes(antigo, dt.date(2026, 11, 1), 85_000, tier=3)
         A.compute(antigo, today=dt.date(2026, 12, 2))
         got = self._codes(antigo)
-        self.assertEqual(got["oitenta-mil-no-mes"].achieved_on, dt.date(2026, 11, 30))
+        # Decisão de 29/11 (B): 80 mil = início do Nível 3, então fica só a conquista do nível
+        self.assertNotIn("oitenta-mil-no-mes", got)
+        self.assertIn("nivel-3", got)
         self.assertNotIn("graduacao", got)
+
+        st = AgencySettings.objects.get(agency=self.ag)
+        st.achievements_merge_levels = False  # chave desligada: as duas cartas, separadas
+        st.save()
+        separado = self._novato(joined=dt.date(2026, 3, 1))
+        self._mes(separado, dt.date(2026, 11, 1), 85_000, tier=3)
+        A.compute(separado, today=dt.date(2026, 12, 2))
+        got = self._codes(separado)
+        self.assertEqual(got["oitenta-mil-no-mes"].achieved_on, dt.date(2026, 11, 30))
+        self.assertIn("nivel-3", got)
 
     # ------------------------------------------------------------ Níveis e Domínio
     def test_niveis_subir_dois_de_uma_vez_conta_os_dois_e_dominio_com_3_meses(self):
@@ -125,7 +137,7 @@ class CalculoTests(TestCase):
             self._mes(c, dt.date(2026, month, 1), d, tier=9)
         A.compute(c, today=dt.date(2026, 11, 3))
         got = self._codes(c)
-        self.assertEqual(got["melhor-mes-250-mil"].achieved_on, dt.date(2026, 7, 31))
+        self.assertNotIn("melhor-mes-250-mil", got)  # juntou com o Nível 5 (decisão de 29/11, B)
         self.assertEqual(got["melhor-mes-1-milhao"].achieved_on, dt.date(2026, 8, 31))
         self.assertEqual(got["melhor-mes-750-mil"].achieved_on, dt.date(2026, 8, 31))
         self.assertNotIn("melhor-mes-2-milhoes", got)
@@ -152,9 +164,8 @@ class CalculoTests(TestCase):
         self.assertEqual(self._codes(novato)["recorde-pessoal"].value, 20_000)
 
     def test_marcos_de_melhor_mes_vem_de_configuracoes_e_podem_juntar_com_o_nivel(self):
-        st = AgencySettings.objects.get(agency=self.ag)
-        st.achievements_merge_levels = True  # 250 mil = início do Nível 5: vira só a conquista do nível
-        st.save()
+        # Ligado por padrão (decisão de 29/11, B): 250 mil = início do Nível 5 vira só a conquista do nível
+        self.assertTrue(AgencySettings.objects.get(agency=self.ag).achievements_merge_levels)
         c = self._novato(joined=dt.date(2025, 1, 10))
         self._mes(c, dt.date(2026, 10, 1), 760_000, tier=7)
         A.compute(c, today=dt.date(2026, 11, 3))
@@ -162,6 +173,14 @@ class CalculoTests(TestCase):
         self.assertFalse({"melhor-mes-250-mil", "melhor-mes-500-mil"} & got)
         self.assertIn("melhor-mes-750-mil", got)
         self.assertIn("nivel-7", got)
+
+        st = AgencySettings.objects.get(agency=self.ag)
+        st.achievements_merge_levels = False  # chave desligada: os marcos voltam separados
+        st.save()
+        outro = self._novato(joined=dt.date(2025, 1, 10))
+        self._mes(outro, dt.date(2026, 10, 1), 760_000, tier=7)
+        A.compute(outro, today=dt.date(2026, 11, 3))
+        self.assertTrue({"melhor-mes-250-mil", "melhor-mes-500-mil"} <= set(self._codes(outro)))
 
     # ------------------------------------------------------------ Tempo de casa
     def test_tempo_de_casa_pela_data_de_entrada(self):
@@ -224,5 +243,5 @@ class CalculoTests(TestCase):
         self.assertEqual(A.compute(c, today=dt.date(2026, 11, 4)), [])  # nada novo
         got = self._codes(c)
         self.assertEqual(got["nivel-5"].achieved_on, dt.date(2026, 10, 31))
-        self.assertIn("melhor-mes-250-mil", got)
+        self.assertIn("nivel-4", got)
         self.assertEqual(A.compute(c, today=dt.date(2026, 11, 5)), [])  # rodar de novo não duplica
