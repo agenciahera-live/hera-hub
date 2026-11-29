@@ -1061,6 +1061,13 @@ _MES = [
 MESSAGES += [{"code": code, "variant": "", "stage": "Itens do mês", "title": title, "body": body, "tracks": [], "battles": "",
               "source": "provisorio"} for code, title, body in _MES]
 
+# Conquista nova (passo 5.3, etapa f, 30/11/2026): entra no rodízio dos 4 dias (plano de 26/11). Provisório, vai para a
+# revisão da Mariana ("Textos das conquistas - passo 5.3"). {conquista} = a conquista “X” ou as conquistas “X” e “Y”.
+MESSAGES += [{"code": "CONQ-NOVA", "variant": "", "stage": "Rodízio · 4 dias sem contato", "title": "Conquista nova · parabéns",
+              "body": "{nome}, parabéns! 🏅 Você ganhou {conquista} na Hera. Já está no app, em “Conquistas e prêmios”. "
+                      "Como você está se sentindo com isso? 💜",
+              "tracks": [], "battles": "", "source": "provisorio"}]
+
 # Modelos que saíram da biblioteca (resumo de números pelo WhatsApp e provisórios trocados pelos textos do Playbook)
 RETIRED = ["REL-MES", "LEMBRETE-SEMANA", "ONB-NL-D3"]
 

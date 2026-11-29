@@ -299,7 +299,8 @@ def apply(creator, facts, before_app_codes=()):
                 if f.repeat and ((f.count or 0) > a.count or (f.value or 0) > (a.value or 0)):
                     a.count, a.value, a.num = max(a.count, f.count or 1), max(a.value or 0, f.value or 0) or None, f.num
                     a.achieved_on, a.month = f.on, f.month
-                    a.save(update_fields=["count", "value", "num", "achieved_on", "month", "updated_at"])
+                    a.notified_at = None  # recorde novo ou mais um mês de 1 milhão: avisa de novo (etapa f)
+                    a.save(update_fields=["count", "value", "num", "achieved_on", "month", "updated_at", "notified_at"])
                 continue
             if f.code in exclusive:
                 if has_exclusive:

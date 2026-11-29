@@ -214,6 +214,25 @@ class FilaDoDiaTests(TestCase):
         self._contato(c, "ROD-APP", dt.date(2026, 9, 21))
         self.assertEqual(next(i for i in self._fila(c) if i.code == "rodizio").template, "ROD-PERG")  # não repete o último modelo
 
+    def test_conquista_nova_vem_primeiro_no_rodizio(self):
+        """Passo 5.3, etapa f: a conquista nova entra no rodízio dos 4 dias, com o parabéns (CONQ-NOVA), até o "Enviei"."""
+        from core.models import AgencySettings
+        from engage.models import Achievement
+
+        u = F.user()
+        c = self._criador(streamer_user=u)
+        with system_context():
+            AgencySettings.objects.filter(agency=self.ag).update(achievements_launch=dt.date(2026, 9, 1))
+            Achievement.objects.create(creator=c, code="nivel-5", track="niveis", achieved_on=timezone.localdate())
+        item = next(i for i in self._fila(c) if i.code == "rodizio")
+        self.assertEqual((item.block, item.template, item.title), (4, "CONQ-NOVA", "Conquista nova 🏅"))
+        self.assertIn("a conquista “Nível 5”", item.text)
+        from engage.achievement_admin import fresh_for_message
+
+        with system_context():  # depois do "Enviei" do parabéns, a conquista sai do rodízio
+            Contact.objects.create(creator=c, user=self.g, template_code="CONQ-NOVA", body="x")
+            self.assertEqual(fresh_for_message(c), "")
+
     def test_novato_e_quem_esta_sem_live_nao_entram_no_rodizio(self):
         novato = self._criador(False, dias=5)
         parado = self._criador(dict(diamonds=(5000, 5000, 0, 0), hours=(10, 10, 0, 0), days=(5, 5, 0, 0)))

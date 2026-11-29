@@ -157,7 +157,7 @@ ITEM_TYPES = {
     "modulo_concluido": (3, "Módulo da Hera Academy concluído (passo 4.3)"),
     "risco_diamante": (3, "Diamante com dois sinais de risco ou mais: conversa em até 48 horas (passo 4.3)"),
     # bloco 4
-    "rodizio": (4, "Rodízio: dias sem mensagem individual"),
+    "rodizio": (4, "Rodízio: dias sem mensagem individual (conquista nova vem primeiro, passo 5.3)"),
 }
 
 
@@ -293,7 +293,13 @@ def _birthday_delta(private, today):
 
 
 def _pick_rotation(creator, last_code):
-    """Mensagem do rodízio, pelo que há de novo para o criador, sem repetir o modelo da última vez."""
+    """Mensagem do rodízio, pelo que há de novo para o criador, sem repetir o modelo da última vez.
+    Conquista nova ainda sem parabéns vem primeiro (passo 5.3, etapa f: "entra no rodízio dos 4 dias")."""
+    from engage.achievement_admin import fresh_for_message
+
+    conquest = fresh_for_message(creator)
+    if conquest:
+        return "CONQ-NOVA", {"conquista": conquest}
     facts = creator_facts(creator)
     options = []
     if creator.user_id:
@@ -804,6 +810,9 @@ def action_queue(creators, agency, today=None, now=None, raw=False):
         if i.template == "ROD":
             i.template, extra = _pick_rotation(i.creator, i.vars.pop("_last_code", ""))
             i.vars.update(extra)
+            if i.template == "CONQ-NOVA":  # conquista nova (passo 5.3): o rodízio vira o parabéns
+                i.detail = f"Rodízio ({i.title.lower()}). Novidade: {extra['conquista']}, já no app em Conquistas e prêmios."
+                i.title = "Conquista nova 🏅"
         out.append(i)
     out.sort(key=key)
     return out

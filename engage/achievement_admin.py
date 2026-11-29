@@ -369,6 +369,76 @@ def _grant_milestone(req, ap, user):
     return a
 
 
+# ------------------------------------------------------------------ sininho e fila (etapa f)
+FRESH_DAYS = 30  # a conquista nova fica oferecida no rodízio por até 30 dias, até o parabéns ser enviado
+
+
+def _new_since_launch(qs, launch):
+    """Só as conquistas a partir da estreia (as de antes aparecem na tela sem aviso, plano de 26/11)."""
+    return qs.filter(before_app=False, achieved_on__gte=launch)
+
+
+def _names(rows, groups):
+    names = [f"“{name_for(a, groups)}”" for a in rows]
+    if len(names) == 1:
+        return names[0]
+    return ", ".join(names[:-1]) + " e " + names[-1]
+
+
+def notify_new(agency, today=None):
+    """Rotina diária: aviso no sininho do criador para cada conquista nova a partir da estreia (várias do mesmo dia
+    viram um aviso só). Marca `notified_at` para não repetir. Roda como sistema. Devolve quantos criadores avisou."""
+    from crm.models import CreatorStatus
+
+    from .achievement_screen import enabled
+    from .models import Achievement
+    from .services import notify
+
+    st, _, groups = _ctx(agency)
+    if not enabled(agency, today or E.tiktok_today(), st):
+        return 0
+    rows = list(_new_since_launch(Achievement.objects.filter(creator__agency=agency, notified_at__isnull=True), st.achievements_launch)
+                .exclude(creator__status__in=[CreatorStatus.SAIU, CreatorStatus.ANONIMIZADO])
+                .select_related("creator").order_by("creator_id", "achieved_on", "pk"))
+    by_creator = {}
+    for a in rows:
+        by_creator.setdefault(a.creator, []).append(a)
+    told = 0
+    for c, mine in by_creator.items():
+        if c.user_id:
+            if len(mine) == 1:
+                title, body = f"Conquista nova: {name_for(mine[0], groups)} 🏅", "Já está na sua coleção, em Conquistas e prêmios."
+            else:
+                title, body = f"{len(mine)} conquistas novas 🏅", f"{_names(mine, groups)}. Já estão na sua coleção, em Conquistas e prêmios."
+            notify(user_id=c.user_id, kind="conquista", url="/conquistas/", title=title[:160], body=body)
+            told += 1
+    Achievement.objects.filter(pk__in=[a.pk for a in rows]).update(notified_at=timezone.now())
+    return told
+
+
+def fresh_for_message(creator, today=None):
+    """Conquistas novas (a partir da estreia, dos últimos 30 dias) que ainda não ganharam o parabéns da gestão
+    (mensagem CONQ-NOVA). Usado pelo rodízio da fila (web/services.py:_pick_rotation). Devolve o texto para a
+    mensagem ("a conquista “X”" ou "as conquistas “X” e “Y”") ou "" sem nenhuma."""
+    from crm.models import Contact
+
+    from .models import Achievement
+
+    st, _, groups = _ctx(creator.agency)
+    if not st.achievements_launch:
+        return ""
+    today = today or E.tiktok_today()
+    since = max(st.achievements_launch, today - dt.timedelta(days=FRESH_DAYS))
+    qs = _new_since_launch(Achievement.objects.filter(creator=creator, achieved_on__gte=since), st.achievements_launch)
+    last = Contact.objects.filter(creator=creator, template_code="CONQ-NOVA").order_by("-sent_at").first()
+    if last:
+        qs = qs.filter(updated_at__gt=last.sent_at)
+    rows = list(qs.order_by("achieved_on", "pk"))
+    if not rows:
+        return ""
+    return ("a conquista " if len(rows) == 1 else "as conquistas ") + _names(rows, groups)
+
+
 # ------------------------------------------------------------------ Fora do Indique e ganhe
 def is_excluded(creator):
     from crm.models import ReferralExclusion

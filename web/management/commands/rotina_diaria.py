@@ -110,6 +110,7 @@ class Command(BaseCommand):
 
                 achievements.daily(ag)
                 achievement_admin.ensure_prizes(ag)  # troféu, placa e prêmio de Indicações: pedido às sócias
+                achievement_admin.notify_new(ag)  # sininho do criador: só conquistas a partir da estreia
                 fresh = data_freshness(ag)
                 if fresh is None or (timezone.now() - fresh).days >= st.stale_data_days:
                     for m in Membership.objects.filter(agency=ag, role__in=["admin", "gestora"], active=True):
