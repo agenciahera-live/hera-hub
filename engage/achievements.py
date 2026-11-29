@@ -12,8 +12,11 @@ Regras que valem para todas:
 - Valores nunca fixos no código: graduação, 14 dias e níveis vêm de Configurações e dos Tiers; marcos de Melhor mês e
   de Indicações também (AgencySettings.achievements_*).
 
-Quem entrou antes do app (etapa c) e o aviso no sininho (etapa f) ficam fora desta etapa: `compute` ainda não é
-chamado pela rotina diária. Tudo roda como sistema (core.rls.system_context), como a rotina.
+Quem entrou antes do app (etapa c): quem entrou antes do início dos dados (outubro de 2026) recebe os níveis e o
+tempo de casa conquistados antes da estreia sem data, com o selo "antes do app" (`before_app_codes`). Os marcos do
+começo não valem para essas pessoas (`entry_covered`); Melhor mês dos meses que estão nos dados fica com a data.
+A rotina diária chama `daily`, que só calcula depois da data da estreia em Configurações. O aviso no sininho e o item
+na fila ficam para a etapa f. Tudo roda como sistema (core.rls.system_context), como a rotina.
 """
 import datetime as dt
 from dataclasses import dataclass
@@ -29,6 +32,7 @@ DOMAIN_MONTHS = 3  # Domínio do Nível: 3 meses fechados no nível ou acima, se
 DOMAIN_FROM_LEVEL = 2  # o Nível 1 vale para todo mês fechado (seria igual ao tempo de casa): domínio a partir do 2
 RECORD_MIN_MONTHS_BEFORE_APP = 3  # recorde de quem entrou antes do app: só depois de 3 meses fechados no app (26/11, 4)
 TENURE_MONTHS = [1, 3, 6, 12, 18, 24]  # depois de 2 anos, um por ano
+BEFORE_APP_TRACKS = {"niveis", "casa"}  # o que quem entrou antes do app recebe sem data na estreia (plano de 26/11)
 
 
 @dataclass
@@ -313,10 +317,27 @@ def apply(creator, facts, before_app_codes=()):
         return created
 
 
-def compute(creator, today=None, **kw):
+def before_app_codes(creator, facts, settings_, start):
+    """As conquistas que entram sem data, com o selo "antes do app" (etapa c).
+
+    Só para quem entrou antes do início dos dados (não dá para saber quando chegou a cada nível) e só para os
+    níveis (até o mais alto dos meses fechados antes da estreia, com o Domínio) e o tempo de casa conquistados antes
+    da data da estreia. O que vem depois da estreia entra com a data, como para todo mundo."""
+    launch = settings_.achievements_launch
+    if not launch or entry_covered(creator, start):
+        return set()
+    return {f.code for f in facts.values() if f.track in BEFORE_APP_TRACKS and f.on < launch}
+
+
+def compute(creator, today=None, settings_=None, start=None, **kw):
     """Calcula e grava as conquistas de um criador. Devolve as criadas agora (nunca apaga nenhuma).
     Para vários criadores, use `compute_agency` (o início dos dados é buscado uma vez só)."""
-    return apply(creator, facts_for(creator, today=today, **kw))
+    from core.models import AgencySettings
+
+    settings_ = settings_ or AgencySettings.objects.get(agency=creator.agency)
+    start = start if start is not None else data_start(creator.agency)
+    facts = facts_for(creator, today=today, settings_=settings_, start=start, **kw)
+    return apply(creator, facts, before_app_codes(creator, facts, settings_, start))
 
 
 def compute_agency(agency, today=None, creators=None):
@@ -337,3 +358,15 @@ def compute_agency(agency, today=None, creators=None):
         if created:
             out[c] = created
     return out
+
+
+def daily(agency, today=None):
+    """Rotina diária (etapa c): calcula as conquistas da agência só a partir da data da estreia em Configurações.
+    Vazia, ou ainda no futuro, não grava nada. Devolve {criador: [criadas agora]}."""
+    from core.models import AgencySettings
+
+    today = today or E.tiktok_today()
+    launch = AgencySettings.objects.get(agency=agency).achievements_launch
+    if not launch or today < launch:
+        return {}
+    return compute_agency(agency, today=today)

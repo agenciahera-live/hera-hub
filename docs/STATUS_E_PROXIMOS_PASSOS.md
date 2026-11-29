@@ -591,7 +591,7 @@ Lembrete: quase tudo aparece no app do criador, e o teste do app (passo 3.7) ain
 | --- | --- | --- |
 | 5.1 Marco da primeira LIVE | Cartão no Meu progresso (duração e dia válido), 3 perguntas de um toque, respostas na ficha e na fila, aviso à gestora | ✅ 23/11, enviado ao GitHub (commit `ac6a5b9`; detalhes abaixo) |
 | 5.2 Calculadora "Onde posso chegar" | Dias escolhidos pelo criador, faixa de diamantes e nível, 3 referências fixas | ✅ 23/11, aprovada em 26/11 (detalhes abaixo) |
-| 5.3 Conquistas e prêmios | Plano de 26/11 (`HERA\creator-hub\conquistas\`): 6 trilhas em cartas colecionáveis, Próximas, prêmios com a situação da entrega, gestão | Em andamento desde 26/11: etapas a (cartas) e b (cálculo) feitas (detalhes abaixo) |
+| 5.3 Conquistas e prêmios | Plano de 26/11 (`HERA\creator-hub\conquistas\`): 6 trilhas em cartas colecionáveis, Próximas, prêmios com a situação da entrega, gestão | Em andamento desde 26/11: etapas a (cartas), b (cálculo) e c (quem entrou antes do app e rotina diária, 29/11) feitas (detalhes abaixo) |
 | 5.4 Cursos extras | Liberação para vários de uma vez e seção na Hera Academy | A fazer |
 | 5.5 IA nos rascunhos | Trecho da mensagem, resumo antes do 1:1, anotações em plano de ação; só na gestão, nunca envia | A fazer |
 
@@ -655,6 +655,24 @@ Etapas: a carta; b cálculo e gravação; c concessão inicial dos antigos; d te
 | Subir dois níveis de uma vez dá as duas conquistas | O criador passou pelo nível de baixo no caminho |
 
 **Como testar a etapa b:** `tests/test_conquistas_calculo.py` (13 testes) e o teste novo de isolamento em `tests/test_isolation.py`. Conferência no banco de demonstração, só lendo: 442 criadores em 5,6 s, sem erro.
+
+**Etapa c (quem entrou antes do app e rotina diária), 29/11:**
+- **Quem entrou antes do início dos dados (outubro de 2026)** recebe, sem data e com o selo "antes do app", os níveis e o tempo de casa conquistados antes da data da estreia (`engage/achievements.py:before_app_codes`). Os níveis vão até o mais alto dos meses fechados antes da estreia (subir dois de uma vez conta os dois, então os de baixo entram juntos). Os três marcos do começo não valem para essas pessoas (já era assim na etapa b).
+- **Depois da estreia, todo mundo ganha com a data**, inclusive quem entrou antes do app (ex.: o Nível 8 fechado em dezembro, "1 ano de Hera" no dia certo).
+- **Quem entrou depois do início dos dados** tem tudo com a data, mesmo o que conquistou antes da estreia.
+- **Rotina diária** (`rotina_diaria`, 6h): chama `achievements.daily`, que **só calcula a partir da data da estreia em Configurações** (campo "conquistas: data da estreia"; vazio ou no futuro = nada é gravado). Roda depois do Indique e ganhe, porque a trilha Indicações usa as indicações validadas.
+- Selo e data gravados não mudam depois (nunca apaga nem reescreve).
+- **Fica para depois:** o aviso no sininho e o item na fila (etapa f; o que for anterior à estreia não avisa); os troféus e placas já entregues antes do app e os marcos antigos de Melhor mês com print, que a gestão registra na ficha ("Registrar marco antigo", etapa e).
+
+| Decisão pequena | Por quê |
+| --- | --- |
+| "Até o nível atual" = o nível mais alto dos meses fechados antes da estreia | Quem caiu de nível em novembro já chegou ao nível de outubro: a conquista nunca some |
+| Melhor mês dos meses nos dados (outubro em diante) fica com a data, mesmo para quem entrou antes do app | O plano põe no selo só níveis e tempo de casa; o mês está nos dados e a data é certa |
+| Domínio do Nível entra no selo quando é anterior à estreia | É da trilha Níveis |
+
+**Simulação da estreia no banco de demonstração (29/11, desfeita no fim, nada gravado):** Agência Hera, 360 criadores com 1.434 conquistas, 1.111 com o selo "antes do app" (297 criadores), 9,1 s; Semana real, 81 criadores com 292 conquistas, 206 com o selo, 2,6 s.
+
+**Como testar a etapa c:** `tests/test_conquistas_antes_do_app.py` (6 testes).
 
 ### Ajustes de 23/11: mensagem editada e campanha nova avaliada pela gestora
 

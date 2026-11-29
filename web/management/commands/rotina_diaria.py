@@ -8,7 +8,8 @@
 - anonimiza dados pessoais de quem saiu há mais tempo que o configurado (LGPD);
 - avisa as sócias (admin) e a gestão quando a importação diária está atrasada;
 - cria os lembretes que cada criador ligou no Meu plano (engage/plan.py);
-- tira o retrato da fila de cada gestora e, na segunda, sorteia 5 "Enviei" para as sócias (web/panel.py).
+- tira o retrato da fila de cada gestora e, na segunda, sorteia 5 "Enviei" para as sócias (web/panel.py);
+- calcula as conquistas, a partir da data da estreia em Configurações (engage/achievements.py).
 """
 from django.core.management.base import BaseCommand
 from django.utils import timezone
@@ -101,6 +102,10 @@ class Command(BaseCommand):
                 from crm.referrals import compute as compute_referrals
 
                 compute_referrals(ag)
+                # Conquistas (passo 5.3): só a partir da data da estreia em Configurações; nunca apaga nenhuma
+                from engage import achievements
+
+                achievements.daily(ag)
                 fresh = data_freshness(ag)
                 if fresh is None or (timezone.now() - fresh).days >= st.stale_data_days:
                     for m in Membership.objects.filter(agency=ag, role__in=["admin", "gestora"], active=True):
