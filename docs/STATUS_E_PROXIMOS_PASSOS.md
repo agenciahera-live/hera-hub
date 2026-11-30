@@ -593,7 +593,7 @@ Lembrete: quase tudo aparece no app do criador, e o teste do app (passo 3.7) ain
 | 5.2 Calculadora "Onde posso chegar" | Dias escolhidos pelo criador, faixa de diamantes e nível, 3 referências fixas | ✅ 23/11, aprovada em 26/11 (detalhes abaixo) |
 | 5.3 Conquistas e prêmios | Plano de 26/11 (`HERA\creator-hub\conquistas\`): 6 trilhas em cartas colecionáveis, Próximas, prêmios com a situação da entrega, gestão | Em andamento desde 26/11: etapas a (cartas), b (cálculo) e c (quem entrou antes do app e rotina diária, 29/11) d (tela do criador, 29/11), e (gestão, 30/11) e f (sininho e fila, 30/11) feitas: passo completo, não publicado (detalhes abaixo) |
 | 5.4 Cursos extras | Liberação para vários de uma vez e seção na Hera Academy | ✅ 30/11, não publicado (detalhes abaixo) |
-| 5.5 IA nos rascunhos | Trecho da mensagem, resumo antes do 1:1, anotações em plano de ação; só na gestão, nunca envia | A fazer |
+| 5.5 IA nos rascunhos | Trecho da mensagem, resumo antes do 1:1, anotações em plano de ação; só na gestão, nunca envia | Pulado por enquanto (decisão da Mariana de 30/11); volta só com pedido dela |
 
 ### Passo 5.1, o que mudou (Marco da primeira LIVE)
 
