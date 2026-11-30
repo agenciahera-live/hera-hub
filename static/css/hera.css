@@ -1,4 +1,4 @@
-﻿/* Hera Creator Hub — identidade: roxo #5c019b, rosa #fb4fa5, ciano #5de9f3, dourado #f4af55/#ecbb58 */
+/* Hera Creator Hub — identidade: roxo #5c019b, rosa #fb4fa5, ciano #5de9f3, dourado #f4af55/#ecbb58 */
 :root {
   --purple: #5c019b; --purple-600: #4a017d; --purple-100: #f1e6f8;
   --pink: #fb4fa5; --pink-600: #e03a8f; --cyan: #5de9f3; --cyan-ink: #0b7c86;
@@ -297,3 +297,262 @@ pre.qmsg { white-space: pre-wrap; font-family: inherit; font-size: 14px; line-he
   .qfoot .btn, .qfoot details.qmore, .qfoot details.qmore > summary { width: 100%; }
   .qpop { left: 0; right: auto; width: 100%; box-sizing: border-box; }
 }
+
+/* =====================================================================
+   Tema Hera Agency — igual ao rascunho do Canva (Aline, nov/2026)
+   Fica no fim do arquivo e só troca aparência: fundo de ondas, menu
+   claro, cartões translúcidos, cores e fontes da marca.
+   Para voltar ao tema anterior, basta apagar este bloco.
+   ===================================================================== */
+@font-face { font-family: "Montserrat"; src: url("../fonts/Montserrat.woff") format("woff"); font-weight: 100 900; font-display: swap; }
+@font-face { font-family: "DM Sans"; src: url("../fonts/DMSans.woff") format("woff"); font-weight: 100 1000; font-display: swap; }
+@font-face { font-family: "Anton"; src: url("../fonts/Anton.woff") format("woff"); font-weight: 400; font-display: swap; }
+@font-face { font-family: "Anonymous Pro"; src: url("../fonts/AnonymousPro.woff") format("woff"); font-weight: 400; font-display: swap; }
+
+:root {
+  --purple: #8f6519; --purple-600: #74510f; --purple-100: #f6ead0;
+  --pink: #ef4f9b; --pink-600: #b03a74; --cyan: #2bc4c4; --cyan-ink: #1b6466;
+  --gold: #e3b23c; --gold-2: #e9d3a1; --gold-ink: #8f6519;
+  --teal: #17736e; --teal-600: #115c58; --brown: #553a2d; --sand: #e9d3a1; --cream: #fffaf1; --num: #b8862b;
+  --bg: #e9ecfb; --surface: rgba(255,255,255,.72); --surface-2: #fffaf1; --border: rgba(138,112,98,.14);
+  --text: #553a2d; --muted: #8a7062; --good: #17736e; --warn: #c06a1b; --bad: #c4405a;
+  --radius: 22px; --radius-sm: 14px; --shadow: none;
+  --font: "DM Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+  --font-title: "Montserrat", "DM Sans", sans-serif;
+  --font-fun: "Anton", "Montserrat", sans-serif;
+  --font-mono: "Anonymous Pro", ui-monospace, monospace;
+  color-scheme: light;
+}
+/* o Canva é claro: por enquanto o tema escuro do celular não muda o visual */
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #e9ecfb; --surface: rgba(255,255,255,.72); --surface-2: #fffaf1; --border: rgba(138,112,98,.14);
+    --text: #553a2d; --muted: #8a7062; --purple-100: #f6ead0; --cyan-ink: #1b6466; --gold-ink: #8f6519; color-scheme: light; }
+  a, .brand, .g-side .brand, .pill, .nav-bottom a.on, details.ask summary { color: inherit; }
+}
+
+/* fundo de ondas do Canva (static/img/ondas.jpg) */
+html { background: #e9ecfb url("../img/ondas.jpg") center / cover fixed no-repeat; min-height: 100%; }
+body { background: transparent; color: var(--text); font-family: var(--font); }
+a { color: var(--purple); }
+h1, h2, h3, .kpi b, .tile .value, .big { font-family: var(--font-title); color: var(--brown); }
+h1 { font-weight: 500; font-size: 2.6rem; text-transform: uppercase; letter-spacing: .01em; }
+h2 { font-weight: 500; font-size: 1.35rem; }
+h3 { font-weight: 600; }
+
+/* cartões brancos translúcidos */
+.card, .kpi, .tile, .shortcut { background: var(--surface); border: 0; border-radius: var(--radius); box-shadow: none; }
+.card { padding: 22px 24px; }
+.kpis { gap: 14px; margin: 14px 0 18px; }
+.kpi { padding: 20px 22px; }
+.kpi b { font-size: 2.3rem; font-weight: 600; color: var(--brown); line-height: 1.1; }
+.kpi span { font-size: .8rem; }
+.kpi:last-child b { color: var(--num); }
+.card-hero, .tile.hero { background: var(--surface); color: var(--text); border: 0; }
+.card-hero .muted, .card-hero small, .tile.hero .label, .tile.hero .sub { color: var(--muted); }
+.card-hero b, .card-hero h2, .card-hero h3 { color: var(--brown); }
+.tile.hero .value, .card-hero .big { color: var(--num); }
+.tile.hero::after, .tile::after { color: var(--num); }
+.card-hero .stat, .card:not(.card-hero) .stat, .kv > div { background: var(--cream); }
+.pill.seal { background: #fde0c2; color: #b8641b; }
+
+/* marca */
+.brand { font-family: var(--font-title); font-weight: 500; letter-spacing: .3em; text-transform: uppercase; font-size: .8rem; color: #9a6b3f; display: flex; align-items: center; gap: 8px; }
+.brand-logo { display: block; width: auto; height: 34px; }
+.brand-dot { display: none; }
+
+/* botões pequenos e arredondados: branco, verde-água (WhatsApp) e dourado (Enviei / principal) */
+.btn { border-radius: 999px; border: 1px solid rgba(138,112,98,.25); background: #fff; color: var(--brown); font-family: var(--font); font-weight: 600; }
+.btn-sm { padding: 5px 12px; font-size: .78rem; }
+.btn-primary { background: var(--purple); border-color: var(--purple); color: #fff; }
+.btn-primary:hover { background: var(--purple-600); }
+.btn-purple { background: #c9a03d; border-color: #c9a03d; color: #fff; }
+.btn-purple:hover { background: var(--purple); }
+.btn-wa { background: #2bb3a8; border-color: #2bb3a8; color: #fff; }
+input[type=text], input[type=email], input[type=password], input[type=number], input[type=date], input[type=time], input[type=url], input[type=search], select, textarea { border-radius: 14px; background: rgba(255,255,255,.9); border-color: rgba(138,112,98,.2); }
+input:focus, select:focus, textarea:focus { outline-color: var(--purple); }
+
+/* etiquetas do Canva */
+.pill { background: #e6d9fb; color: #6b45b8; font-weight: 600; }
+.pill.gold { background: #fde0c2; color: #b8641b; }
+.pill.cyan { background: #cdeff0; color: #1b6466; }
+.pill.pink { background: #fbd3e6; color: #b03a74; }
+.pill.gray { background: #efe8e1; color: #5e4a3e; }
+.status.ok { background: #cdeff0; color: #1b6466; }
+.status.go { background: #fde0c2; color: #b8641b; }
+
+/* barras finas nas cores das ondas */
+.bar, .weeks .wbar, .months .wbar { background: #efe6dc; height: 8px; }
+.bar > i { background: #9b5cf0; }
+.bar.cyan > i { background: #2bc4c4; }
+.bar.gold > i, .months li.best .wbar i, .bars-chart .col.best i { background: #e3b23c; }
+.weeks li.weak .wbar i { background: #f28c28; }
+.weeks .wbar i, .months .wbar i, .bars-chart .col i { background: #9b5cf0; }
+.bars-chart .col.cur i { background: #ef4f9b; }
+.card-hero .bar, .tile.hero .bar { background: #efe6dc; }
+.card-hero .bar > i, .tile.hero .bar > i { background: #e3b23c; }
+.tier-bars .bar:nth-of-type(10n+2) > i { background: #9b5cf0; }
+.tier-bars .bar:nth-of-type(10n+4) > i { background: #f28c28; }
+.tier-bars .bar:nth-of-type(10n+6) > i { background: #e3b23c; }
+.tier-bars .bar:nth-of-type(10n+8) > i { background: #2bc4c4; }
+.tier-bars .bar:nth-of-type(10n+10) > i { background: #ef4f9b; }
+.bar-label { font-size: .85rem; margin: 14px 0 6px; }
+
+/* tabelas comuns */
+table.t th { background: transparent; color: var(--muted); border-bottom: 1px solid var(--border); }
+table.t td { border-bottom: 1px solid var(--border); }
+table.t tr:hover td { background: rgba(255,250,241,.7); }
+.tabs a.on { color: var(--brown); border-color: var(--purple); }
+pre.msg { background: var(--cream); border-radius: 14px; }
+.messages li { background: rgba(255,255,255,.8); border-radius: 16px; }
+.freshness { font-size: .75rem; }
+.freshness .dot { background: var(--teal); }
+
+/* fila do dia em cartõezinhos creme, como no Canva */
+table.queue, table.queue tbody { display: block; }
+table.queue tr { display: block; background: var(--cream); border-radius: 18px; padding: 14px 16px; margin: 0 0 12px; border: 0; }
+table.queue tr:hover td { background: transparent; }
+table.queue td { display: block; border: 0; padding: 0; }
+table.queue td + td { margin-top: 6px; }
+table.queue td:last-child { white-space: normal !important; margin-top: 10px; display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; align-items: flex-start; }
+table.queue td:last-child > span { display: contents; }
+table.queue tr.q-block { background: transparent; padding: 6px 2px 4px; margin: 0; }
+table.queue tr.q-block b { font-size: .75rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--num); }
+table.queue .q-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+table.queue .q-head a { color: var(--brown); }
+table.queue .q-tag { font-size: .72rem; }
+table.queue .prio-1 .q-tag, table.queue tr.prio-1 .q-tag { background: #fbd3e6; color: #b03a74; }
+table.queue tr.prio-2 .q-tag { background: #fde0c2; color: #b8641b; }
+table.queue tr.prio-3 .q-tag { background: #e6d9fb; color: #6b45b8; }
+.prio-1, .prio-2, .prio-3 { border-left: 0; }
+
+/* ---------- gestão: menu claro e translúcido ---------- */
+.g-side { background: rgba(255,255,255,.6); color: var(--brown); }
+.g-side .brand { color: #9a6b3f; flex-direction: column; gap: 10px; margin: 10px 0 30px; text-align: center; letter-spacing: .32em; font-size: .78rem; }
+.g-side .brand-logo { height: 58px; }
+.g-side nav a { color: var(--brown); font-family: var(--font); font-weight: 500; font-size: .92rem; padding: 7px 14px; border-radius: 12px; }
+.g-side nav a:hover { background: rgba(233,211,161,.4); color: var(--brown); }
+.g-side nav a.on { background: #e9d3a1; color: var(--brown); font-weight: 600; }
+.g-side .who { color: var(--muted); font-size: .78rem; margin-top: 24px; }
+@media (min-width: 900px) {
+  .g-layout { grid-template-columns: 236px 1fr; }
+  .g-side { margin: 18px 0 18px 18px; height: calc(100vh - 36px); top: 18px; border-radius: 28px; padding: 22px 18px; }
+  .g-main { padding: 26px 32px 48px 26px; }
+}
+
+/* ---------- app do criador ---------- */
+.topbar { background: transparent; }
+.icon-btn { border-radius: 50%; background: var(--surface); border: 0; }
+.avatar { background: linear-gradient(135deg, #e9c46a, #b8862b); font-family: var(--font-title); }
+.avatar.on { outline-color: var(--pink); }
+.nav-bottom { background: rgba(255,255,255,.82); border-top: 0; }
+.nav-bottom a.on { color: var(--purple); }
+@media (min-width: 560px) { .nav-bottom { border: 0; border-radius: 24px 24px 0 0; } }
+.hello h1 { text-transform: none; font-size: 1.5rem; font-weight: 600; }
+.seg { background: rgba(255,255,255,.55); border-radius: 999px; }
+.seg a { border-radius: 999px; }
+.seg a.on { background: #fff; color: var(--brown); box-shadow: none; }
+.tip { border-left-color: var(--sand); }
+
+/* ---------- caixinha divertida (incentivos e campanhas internas) ----------
+   Uso: <section class="fun-box"><div class="fun-box-bar"><span>Título</span><i>✕ ☐ —</i></div><div class="fun-box-body">...</div></section> */
+.fun-box { background: #fff; border: 4px solid #2b2220; border-radius: 18px; box-shadow: 6px 6px 0 #2b2220; margin-bottom: 16px; overflow: hidden; color: #2b2220; }
+.fun-box-bar { background: #f7a8d0; border-bottom: 4px solid #2b2220; display: flex; justify-content: space-between; align-items: center; padding: 8px 14px; font-family: var(--font-fun); font-size: 1.15rem; letter-spacing: .04em; text-transform: uppercase; }
+.fun-box-bar i { font-style: normal; font-family: var(--font-mono); font-weight: 700; letter-spacing: .2em; }
+.fun-box-body { padding: 14px 16px; font-family: var(--font-mono); font-size: 1rem; }
+.fun-box-body .fun-big { font-family: var(--font-fun); font-size: 2.2rem; line-height: 1; color: #ef4f9b; }
+table.queue tr.q-block td { display: block; text-align: left; }
+.kpi b { font-size: clamp(1.4rem, 2vw, 2.3rem); white-space: nowrap; }
+
+/* ficha do criador: abas em pílula, selo de Tier dourado, cartões internos creme */
+.tabs { display: inline-flex; flex-wrap: wrap; gap: 4px; background: rgba(255,255,255,.72); border: 0; border-radius: 999px; padding: 5px; margin: 6px 0 18px; max-width: 100%; }
+.tabs a { padding: 7px 16px; border-radius: 999px; border: 0; color: var(--brown); font-size: .85rem; font-weight: 500; }
+.tabs a.on { background: var(--brown); color: #fff; }
+.tier-badge { background: linear-gradient(135deg, #e9c46a, #b8862b); color: #fff; border-radius: 18px; font-family: var(--font-title); }
+.tier-badge small { color: rgba(255,255,255,.85); }
+.card .kpi { background: var(--cream); }
+.card .kpi b { font-size: 1.7rem; }
+.card h2 small { color: var(--muted); font-family: var(--font); font-size: .8rem; font-weight: 400; }
+.card .list > li { border-top-color: var(--border); }
+.card label { color: var(--brown); font-weight: 600; font-size: .82rem; }
+.chips .btn-purple { background: var(--brown); border-color: var(--brown); }
+.card .kpi:last-child b { color: var(--brown); }
+
+/* fila do dia no layout novo da Mari (cards .qcard, 19/11) com o visual do Canva */
+table.t.queue tr.qcard { background: var(--cream); border: 0; border-radius: 18px; padding: 14px 18px; }
+table.t.queue tr.qcard > td { display: block !important; margin-top: 0; white-space: normal !important; padding: 0; }
+.qcard .qname { color: var(--brown); font-family: var(--font-title); font-weight: 600; }
+.qcard .qtag { background: #efe8e1; color: #5e4a3e; }
+.qcard .qtag.red { background: #fbd3e6; color: #b03a74; }
+.qcard .qtag.green { background: #cdeff0; color: #1b6466; }
+.qcard .qtag.amber { background: #fde0c2; color: #b8641b; }
+.qcard.prio-1 .qtag:nth-of-type(1) { box-shadow: inset 0 0 0 1px rgba(176,58,116,.25); }
+.qcard .qicon { background: #fff; border: 1px solid rgba(138,112,98,.2); border-radius: 50%; color: var(--brown); }
+.qcard .qicon:hover { background: #f6ead0; }
+.qcard pre.qmsg { background: rgba(255,255,255,.8); border-radius: 14px; color: var(--text); }
+.qcard .qreason { color: var(--muted); }
+.qcard .qfoot .qsent { background: #c9a03d; border-color: #c9a03d; color: #fff; }
+.qcard .qfoot .qsent:hover { background: var(--purple); }
+
+/* ---------- telas Criadores, Onboarding, Graduação e Campanhas (Canva, 29/11) ---------- */
+.page-head { align-items: flex-start; gap: 16px; }
+.page-head h1 { margin-bottom: 2px; }
+.page-sub { margin: 0 0 16px; color: var(--muted); font-size: .85rem; }
+.card h2 small { display: block; margin-top: 4px; }
+
+/* filtros num cartão claro, campos em pílula */
+.filters.card { padding: 14px 16px; gap: 8px; align-items: center; }
+.filters.card input, .filters.card select { border-radius: 999px; padding: 7px 14px; font-size: .85rem; min-width: 120px; }
+.filters.card input[type=search] { flex: 1 1 220px; }
+
+/* tabelas dentro de cartão branco, linhas com respiro */
+.list-card { padding: 8px 10px; }
+.list-card table.t th { font-size: .72rem; letter-spacing: .06em; text-transform: uppercase; font-weight: 600; padding: 12px 10px; }
+.list-card table.t td { padding: 12px 10px; vertical-align: middle; }
+.list-card table.t td a b { color: var(--brown); font-family: var(--font-title); font-weight: 600; }
+.list-card table.t tr:last-child td { border-bottom: 0; }
+.list-card table.t td.num { color: var(--brown); font-weight: 600; }
+.grad-table tr.prio-1 td:first-child { box-shadow: inset 4px 0 0 #ef4f9b; border-radius: 0; }
+
+/* Onboarding: trilha dos novatos em cartõezinhos creme */
+.trail { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.trail-row { display: grid; grid-template-columns: minmax(150px, 1.2fr) minmax(140px, 1.3fr) minmax(120px, .9fr) minmax(160px, 1.6fr) auto; gap: 16px; align-items: center; background: var(--cream); border-radius: 18px; padding: 14px 18px; }
+.trail-who b { color: var(--brown); font-family: var(--font-title); font-weight: 600; }
+.trail-who small { display: block; color: var(--muted); }
+.trail-day small { color: var(--muted); display: block; margin-bottom: 6px; }
+.trail-day .bar > i { background: #9b5cf0; }
+.trail-nums small, .trail-next small { color: var(--text); line-height: 1.45; }
+.trail-tag { text-align: right; }
+.trail-tag .pill { min-width: 92px; text-align: center; }
+@media (max-width: 1100px) { .trail-row { grid-template-columns: 1fr 1fr; } .trail-tag { text-align: left; } }
+.ob-grid td.on { background: rgba(23,115,110,.12); }
+.ob-grid td.auto { background: #cdeff0; }
+.ob-grid td .btn-sm { background: transparent; border: 0; padding: 2px 6px; }
+
+/* Campanhas: caixinha divertida em destaque + colunas como no Canva */
+.camp-top { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; align-items: start; margin-bottom: 18px; }
+.camp-col { display: flex; flex-direction: column; gap: 18px; }
+.camp-col .card { margin: 0; }
+@media (max-width: 1000px) { .camp-top { grid-template-columns: 1fr; } }
+.camp-hero { margin: 0; }
+.camp-hero .fun-box-bar { justify-content: flex-start; }
+.camp-hero .fun-box-body { text-align: center; padding: 22px 22px 18px; }
+.fun-hey { font-family: var(--font-fun); font-size: 2.6rem; line-height: .95; text-transform: uppercase; margin: 4px 0 12px; color: #2b2220; }
+.fun-title { font-family: var(--font-fun); font-size: 2rem; line-height: 1; text-transform: uppercase; margin: 10px 0 8px; color: #2b2220; }
+.fun-sub { margin: 4px 0; }
+.fun-actions { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin: 14px 0 12px; }
+.fun-actions .btn { font-family: var(--font); }
+.fun-actions .btn-purple { background: #17736e; border-color: #17736e; }
+.fun-scroll { height: 14px; border: 3px solid #2b2220; border-radius: 999px; background: #fff; overflow: hidden; }
+.fun-scroll i { display: block; height: 100%; background: #e2554a; border-radius: 999px; }
+.kpis.mini { grid-template-columns: repeat(3, 1fr); margin: 16px 0 0; }
+.kpis.mini .kpi { background: var(--cream); text-align: center; padding: 16px 10px; }
+.kpis.mini .kpi b { font-size: 1.3rem; color: var(--num); white-space: normal; }
+.cream-list > li { background: var(--cream); border-radius: 14px; padding: 10px 14px; margin: 0 0 8px; border: 0 !important; }
+.follow-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; }
+.follow-grid .card { margin: 0; }
+.follow-grid .list > li { background: var(--cream); border-radius: 14px; padding: 10px 12px; margin-bottom: 8px; border: 0; }
+.filters.card .btn { padding: 7px 22px; font-size: .85rem; min-width: 0; }
+
+/* app do criador (celular): título das páginas no tamanho do "Oi, ..." da tela inicial; o título grande em
+   maiúsculas do Canva fica para a gestão (ajuste de 30/11, "MINHAS BATALHAS" quebrava em 375px) */
+.app h1, .login-wrap h1 { text-transform: none; font-size: 1.5rem; font-weight: 600; letter-spacing: 0; }

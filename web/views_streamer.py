@@ -644,7 +644,7 @@ def manifest(request):
 
     return JsonResponse({
         "name": "Hera Creator Hub", "short_name": "Hera", "start_url": "/", "display": "standalone",
-        "background_color": "#f7f6f9", "theme_color": "#5c019b", "lang": "pt-BR",
+        "background_color": "#fbf3ea", "theme_color": "#fbf3ea", "lang": "pt-BR",
         "icons": [{"src": "/static/img/icon-192.png", "sizes": "192x192", "type": "image/png"},
                   {"src": "/static/img/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable"}],
     })

@@ -897,7 +897,27 @@ def onboarding(request):
         rows.append({"c": c, "ob": E.onboarding_status(c, snaps, st), "done": done, "pct": n_done / len(items) if items else 0, "next": nxt.get(c.pk),
                      "cells": [done.get(it.pk) for it in items], "can_edit": can_edit_creator(request.user, c)})
     rows.sort(key=lambda r: (not (r["ob"] and r["ob"]["at_risk"]), r["c"].joined_at))
-    return render(request, "gestao/onboarding.html", {"nav": "onb", "rows": rows, "items": items})
+    # visual do Canva (só apresentação): etiqueta de cada novato, barra "Dia X de 15" e os quatro números do topo
+    span = st.onboarding_window_days + 1
+    for r in rows:
+        ob, c = r["ob"], r["c"]
+        r["day_pct"] = min((ob["day"] if ob else 0) / span, 1)
+        if ob and ob["met"]:
+            r["tag"] = ("Cumpriu", "cyan")
+        elif ob and ob["failed"]:
+            r["tag"] = ("Não cumpriu", "gray")
+        elif not c.first_live_at:
+            r["tag"] = ("Sem LIVE", "gray")
+        elif ob and ob["day"] == st.onboarding_window_days:
+            r["tag"] = ("Prazo hoje", "pink")
+        elif ob and ob["at_risk"]:
+            r["tag"] = ("Em risco", "gold")
+        else:
+            r["tag"] = ("No caminho", "")
+    counts = {"total": len(rows), "met": sum(1 for r in rows if r["ob"] and r["ob"]["met"]),
+              "risk": sum(1 for r in rows if r["ob"] and r["ob"]["at_risk"]),
+              "no_live": sum(1 for r in rows if not r["c"].first_live_at)}
+    return render(request, "gestao/onboarding.html", {"nav": "onb", "rows": rows, "items": items, "counts": counts, "span": span, "st": st})
 
 
 # ================================================================== carteiras
@@ -1495,10 +1515,18 @@ def campaigns(request):
         if c.active and not c.do_not_offer and not c.blocked:
             covered |= set(int(t) for t in c.audience_tiers) if c.audience_tiers else set(range(1, 11))
     last_read = max((c.read_at for c in read), default=None)
+    # visual do Canva (só apresentação): a campanha interna ativa vira a caixinha do topo; as relâmpago ficam ao lado
+    internal = [c for c in others if c.source == "interna" and c.active]
+    flash = [c for c in others if c.source == "relampago" and c.active]
+    for c in internal:
+        c.days_total = (c.end - c.start).days + 1
+        c.days_gone = min(max((today - c.start).days + 1, 0), c.days_total)
+        c.days_pct = c.days_gone / c.days_total if c.days_total else 0
+        c.participants_total = M.CampaignParticipant.objects.filter(campaign=c).count()
     from engage.campaigns import NEAR_PRIZE_POSITIONS, follow_lists
 
     return render(request, "gestao/campaigns.html", {
-        "nav": "camp", "read": read, "others": others, "today": today, "can_edit": can_edit, "last_read": last_read,
+        "nav": "camp", "read": read, "others": others, "internal": internal, "flash": flash, "today": today, "can_edit": can_edit, "last_read": last_read,
         "mechanics": M.Campaign.MECHANICS, "uncovered": [t for t in range(1, 11) if t not in covered],
         "lists": follow_lists(request.agency, mine, today),
         "follow_titles": [("inscricao", "Pode se inscrever e não se inscreveu", "Envie o link e o resumo da regra antes de a campanha fechar."),

@@ -2,7 +2,7 @@
 {% block title %}@{{ c.username }} · Hera{% endblock %}
 {% block extra_head %}{% if tab == 'conquistas' %}<link rel="stylesheet" href="{% static 'css/conquistas.css' %}">{% endif %}{% endblock %}
 {% block content %}
-<a href="{% url 'g_creators' %}"><small>← Creators</small></a>
+<a href="{% url 'g_creators' %}"><small>← Criadores</small></a>
 <div class="row between" style="flex-wrap:wrap;margin:6px 0 12px">
   <div class="row"><div class="tier-badge"><div>{{ tier }}<small>TIER</small></div></div>
     <div><h1 style="margin:0">@{{ c.username }}</h1><small>{{ c.display_name }} · {{ facts.group }} · {{ c.get_status_display }} · {{ c.partner_group.name|default:"" }} · ID {{ c.tiktok_id }}</small></div></div>

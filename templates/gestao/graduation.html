@@ -1,8 +1,9 @@
 {% extends "gestao/base.html" %}{% load hera %}
-{% block title %}Radar de graduação · Hera{% endblock %}
+{% block title %}Graduação · Hera{% endblock %}
 {% block content %}
-<h1>Radar de graduação</h1>
-<p><small>Regra do TikTok: {{ settings.graduation_diamonds|intbr }} diamantes em um mês, dentro dos primeiros {{ settings.graduation_window_days }} dias de casa. Cada mês com a marca vale uma graduação. O radar usa os diamantes do mês corrente, pela última leitura do Backstage, e atualiza a cada importação.</small></p>
+<h1>Graduação</h1>
+<p class="page-sub">Radar de graduação · regra do TikTok: {{ settings.graduation_diamonds|intbr }} diamantes em um mês, dentro dos primeiros {{ settings.graduation_window_days }} dias de casa</p>
+<p><small class="muted">Cada mês com a marca vale uma graduação. O radar usa os diamantes do mês corrente, pela última leitura do Backstage, e atualiza a cada importação.</small></p>
 <div class="kpis">
   <div class="kpi"><b class="num">{{ rows|length }}</b><span>na janela de graduação</span></div>
   <div class="kpi"><b class="num">{{ counts.graduou }}</b><span>bateram a marca neste mês</span></div>
@@ -10,8 +11,8 @@
   <div class="kpi"><b class="num">{{ counts.conferir }}</b><span>para conferir no Backstage</span></div>
   <div class="kpi"><b class="num">{{ last_month_n }}</b><span>no último mês da janela</span></div>
 </div>
-<div class="card table-wrap" style="padding:0"><table class="t">
-<thead><tr><th>Creator</th><th>Situação</th><th>Mês: 💎</th><th>Falta</th><th>Ritmo/dia</th><th>Precisa/dia</th><th>Projeção</th><th>Janela</th><th>Mensagens</th><th>1:1</th></tr></thead>
+<div class="card table-wrap list-card"><table class="t grad-table">
+<thead><tr><th>Creator</th><th>Situação</th><th>Diamantes no mês</th><th>Falta</th><th>Ritmo/dia</th><th>Precisa/dia</th><th>Projeção</th><th>Janela</th><th>Mensagens</th><th>1:1</th></tr></thead>
 <tbody>
 {% for r in rows %}
 <tr class="{% if r.last_month and r.status != 'graduou' %}prio-1{% endif %}">

@@ -1,7 +1,7 @@
 {% extends "gestao/base.html" %}{% load hera %}
-{% block title %}Dashboard · Hera{% endblock %}
+{% block title %}Painel · Hera{% endblock %}
 {% block content %}
-<div class="row between" style="flex-wrap:wrap"><h1>Dashboard</h1>
+<div class="row between" style="flex-wrap:wrap"><h1>Painel</h1>
 <p class="freshness {% if not n.import.done_today %}stale{% endif %}" style="margin:0"><span class="dot"></span>{% if n.import.last %}Backstage importado {% if n.import.done_today %}hoje às {{ n.import.last.committed_at|sp:"%H:%M" }}{% else %}em {{ n.import.last.committed_at|sp }}{% endif %}{% if n.import.last.via == 'porta' %} pela leitura automática{% endif %} (dados até {{ n.end_ref|date:"d/m" }}){% else %}Nenhuma importação ainda{% endif %}</p></div>
 {% if not n.import.done_today %}
 <ul class="messages"><li>
@@ -60,7 +60,7 @@
     <div class="table-wrap"><table class="t queue">
       <tbody>
       {% for i in queue %}
-      {% ifchanged i.block %}<tr><td colspan="3"><b>{{ i.block }}. {{ i.block_label }}</b></td></tr>{% endifchanged %}
+      {% ifchanged i.block %}<tr class="q-block"><td colspan="3"><b>{{ i.block }}. {{ i.block_label }}</b></td></tr>{% endifchanged %}
       {% include "gestao/_queue_row.html" with i=i p="q" n=forloop.counter can_defer=True %}
       {% empty %}<tr><td class="empty">Nada na fila agora. 🎉</td></tr>{% endfor %}
       </tbody></table></div>
@@ -68,10 +68,12 @@
   </section>
   <section class="card">
     <h2>Distribuição por Tier</h2><p><small>Mês fechado anterior (Tier oficial).</small></p>
+    <div class="tier-bars">
     {% for t in n.tier_dist %}
     <div class="bar-label"><span>Tier {{ t.tier }}</span><span class="num">{{ t.n }}</span></div>
     <div class="bar gold"><i style="width:{{ t.pct|width }}"></i></div>
     {% endfor %}
+    </div>
   </section>
 </div>
 {% endblock %}

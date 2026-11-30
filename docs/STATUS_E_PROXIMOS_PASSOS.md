@@ -602,6 +602,13 @@ Lembrete: quase tudo aparece no app do criador, e o teste do app (passo 3.7) ain
 - **Onde ficam os links:** Configurações (`AgencySettings.academy_english_group_url` e `academy_spanish_group_url`, migração `core/0019`). Vazio = o botão não aparece. O app não mostra dias nem horário das aulas (palavra vetada na tela do criador); isso fica no grupo. O app não registra quem tocou no botão.
 - **Como testar:** preencher um dos links em Configurações e abrir a Hera Academy como criador. Teste: `tests/test_academy.py:test_aulas_de_idiomas_ao_vivo`.
 
+### Tema visual Hera Agency (Canva), aplicado em 30/11/2026
+
+- **De onde veio:** pacote `creator-hub\hera-hub-so-arte-30-11.zip` (CSS, fontes, logo, fundo de ondas, 9 páginas e 2 arquivos de código). O pacote foi montado antes do passo 5.4 e dos botões de idiomas: **os dois arquivos de código não foram copiados inteiros** (apagariam os Cursos extras e os idiomas); entrou só a parte de apresentação (etiquetas e números do Onboarding, caixinha da campanha interna e pontuações relâmpago em Campanhas, cores do app instalado). O link "Cursos extras" voltou ao menu da gestão.
+- **O que mudou:** gestão com menu claro sem emojis ("Dashboard" virou "Painel", "Creators" virou "Criadores", marca "Hera Agency"), telas Criadores, Onboarding (trilha dos novatos com "Dia X de 15" e etiqueta), Graduação e Campanhas no layout do Canva; app do criador com o mesmo tema. Só tema claro.
+- **Ajustes meus:** título das páginas do criador pequeno e sem maiúsculas no celular (`.app h1`, também na entrada e no primeiro acesso); logo novo na entrada, no primeiro acesso e nas boas-vindas (o "H" antigo sumia com o tema).
+- **Para a Mariana decidir:** (1) "Painel" e "Painel das sócias" ficaram com nomes parecidos no menu; (2) texto branco nos botões turquesa (WhatsApp) e dourado ("Enviei", botão principal) tem pouco contraste e pode ficar difícil de ler no sol; (3) o tema escuro do celular foi desligado.
+
 ### Passo 5.1, o que mudou (Marco da primeira LIVE)
 
 - **Meu progresso:** no topo, o cartão "Sua primeira LIVE 🎉" com "Sua primeira LIVE com a Hera durou 1h20 e contou (ou ainda não contou) como dia válido, pela regra do TikTok". Sai da leitura diária (o primeiro intervalo com LIVE, `data.engine.intervals`); com leitura de vários dias juntos, o cartão comemora sem número. Regras em `engage/first_live.py`.

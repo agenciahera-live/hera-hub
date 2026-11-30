@@ -1,8 +1,8 @@
-{% extends "base.html" %}
+{% extends "base.html" %}{% load static %}
 {% block body %}
 <div class="app">
   <header class="topbar">
-    <a class="brand" href="/"><span class="brand-dot">H</span>Hera</a>
+    <a class="brand" href="/"><img class="brand-logo" src="{% static 'img/logo-hera.png' %}" alt="">Hera</a>
     <div class="top-actions">
       <a class="icon-btn" href="{% url 'notifications' %}" aria-label="Notificações">🔔{% if unread_notifications %}<span class="badge">{{ unread_notifications }}</span>{% endif %}</a>
       <a class="avatar {% if nav == 'profile' %}on{% endif %}" href="{% url 'profile' %}" aria-label="Meu perfil">{{ user.first_name|default:user.email|slice:":1"|upper }}</a>

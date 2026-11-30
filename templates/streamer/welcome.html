@@ -1,8 +1,8 @@
-{% extends "base.html" %}
+{% extends "base.html" %}{% load static %}
 {% block title %}Boas-vindas · Hera{% endblock %}
 {% block body %}
 <div class="app" style="padding-top:24px">
-  <a class="brand" href="#"><span class="brand-dot">H</span>Hera Creator Hub</a>
+  <a class="brand" href="#"><img class="brand-logo" src="{% static 'img/logo-hera.png' %}" alt="">Hera Creator Hub</a>
   {% if step == "1" %}
   <form method="post" class="card" style="margin-top:16px">{% csrf_token %}<input type="hidden" name="action" value="consent">
     <h1>Oi, {{ c.first_name|title }}! 💜</h1>
