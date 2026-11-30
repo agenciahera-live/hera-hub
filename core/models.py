@@ -52,6 +52,14 @@ class AgencySettings(models.Model):
     academy_all_open_level = models.PositiveSmallIntegerField(
         "Hera Academy: nível que abre todos os módulos", default=3,
         help_text="Quem chega a este nível (inclusive quem vem de outra agência) abre todos os módulos de uma vez. Cursos extras continuam só com liberação da gestão.")
+    # Aulas de idiomas ao vivo (pedido de 30/11/2026): botões na Hera Academy para todos os criadores do app, desde o
+    # primeiro acesso. Vazio = o botão não aparece.
+    academy_english_group_url = models.URLField(
+        "Hera Academy: link do grupo de Inglês (WhatsApp)", blank=True,
+        help_text="Link de convite do grupo das aulas ao vivo de Inglês. Vazio = o botão não aparece no app.")
+    academy_spanish_group_url = models.URLField(
+        "Hera Academy: link do grupo de Espanhol (WhatsApp)", blank=True,
+        help_text="Link de convite do grupo das aulas ao vivo de Espanhol. Vazio = o botão não aparece no app.")
     battle_notice_days = models.PositiveSmallIntegerField(
         "batalha oficial: antecedência mínima do pedido (dias)", default=7,
         help_text="O criador escolhe datas a partir de hoje + este número de dias. É o tempo de a Hera achar o oponente e os dois lados divulgarem.")

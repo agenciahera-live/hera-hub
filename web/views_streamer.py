@@ -165,8 +165,12 @@ def academy(request):
     rec = academy_rules.recommended(c, mods=mods)
     # cursos extras (passo 5.4): seção própria, só os liberados para o criador (academy.modules já esconde os outros)
     extras = [m for m in mods if m.course.opens_on == "gestao"]
+    # aulas de idiomas ao vivo (30/11/2026): todos os criadores do app, desde o primeiro acesso; link vazio = sem botão
+    st = AgencySettings.objects.get(agency=c.agency)
+    languages = [(flag, name, url) for flag, name, url in (("🇺🇸", "Inglês", st.academy_english_group_url),
+                                                            ("🇪🇸", "Espanhol", st.academy_spanish_group_url)) if url]
     return render(request, "streamer/academy.html", {"nav": "academy", "modules": [m for m in mods if m.course.opens_on != "gestao"],
-                                                      "extras": extras, "done": done, "rec": rec,
+                                                      "extras": extras, "done": done, "rec": rec, "languages": languages,
                                                       "total": len(opened), "n_done": sum(1 for l in opened if l.pk in done)})
 
 

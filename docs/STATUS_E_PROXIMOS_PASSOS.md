@@ -595,6 +595,13 @@ Lembrete: quase tudo aparece no app do criador, e o teste do app (passo 3.7) ain
 | 5.4 Cursos extras | Liberação para vários de uma vez e seção na Hera Academy | ✅ 30/11, não publicado (detalhes abaixo) |
 | 5.5 IA nos rascunhos | Trecho da mensagem, resumo antes do 1:1, anotações em plano de ação; só na gestão, nunca envia | Pulado por enquanto (decisão da Mariana de 30/11); volta só com pedido dela |
 
+### Aulas de idiomas ao vivo na Hera Academy (pedido de 30/11/2026)
+
+- **O que é:** a Hera tem dois grupos de WhatsApp com aulas ao vivo (Inglês e Espanhol), não gravadas. Na Hera Academy, logo abaixo da aula em destaque, entra o cartão "Aulas de idiomas ao vivo" com um botão por idioma ("🇺🇸 Inglês · entrar no grupo", "🇪🇸 Espanhol · entrar no grupo"), que abre o convite do grupo.
+- **Decisões da Mariana (30/11):** 1-B todos os criadores que usam o app veem (inclusive grupos parceiros com acesso ao app); 2-A desde o primeiro acesso.
+- **Onde ficam os links:** Configurações (`AgencySettings.academy_english_group_url` e `academy_spanish_group_url`, migração `core/0019`). Vazio = o botão não aparece. O app não mostra dias nem horário das aulas (palavra vetada na tela do criador); isso fica no grupo. O app não registra quem tocou no botão.
+- **Como testar:** preencher um dos links em Configurações e abrir a Hera Academy como criador. Teste: `tests/test_academy.py:test_aulas_de_idiomas_ao_vivo`.
+
 ### Passo 5.1, o que mudou (Marco da primeira LIVE)
 
 - **Meu progresso:** no topo, o cartão "Sua primeira LIVE 🎉" com "Sua primeira LIVE com a Hera durou 1h20 e contou (ou ainda não contou) como dia válido, pela regra do TikTok". Sai da leitura diária (o primeiro intervalo com LIVE, `data.engine.intervals`); com leitura de vários dias juntos, o cartão comemora sem número. Regras em `engage/first_live.py`.

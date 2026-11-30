@@ -14,6 +14,17 @@
 <div class="card compact-card"><b>✅ Você assistiu a todas as aulas abertas.</b><br><small>Os próximos módulos abrem conforme você avança.</small></div>
 {% endif %}
 
+{# Aulas de idiomas ao vivo (30/11/2026): links em Configurações; vazio = sem botão #}
+{% if languages %}
+<section class="card compact-card" id="idiomas" style="margin-top:10px">
+  <b>Aulas de idiomas ao vivo</b>
+  <p style="margin:2px 0 8px"><small class="muted">As aulas acontecem no grupo do WhatsApp. É só entrar.</small></p>
+  <div class="stack">{% for flag, name, url in languages %}
+    <a class="btn btn-wa btn-block" href="{{ url }}" target="_blank" rel="noopener">{{ flag }} {{ name }} · entrar no grupo</a>{% endfor %}
+  </div>
+</section>
+{% endif %}
+
 <h3 style="margin:14px 0 8px">Módulos</h3>
 <div class="stack">
 {% for m in modules %}

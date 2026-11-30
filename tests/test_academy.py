@@ -135,6 +135,27 @@ class HeraAcademyTests(TestCase):
         self.client.force_login(self.u_vet)
         self.assertContains(self.client.get(reverse("battle_new")), "Entenda a batalha oficial")
 
+    def test_aulas_de_idiomas_ao_vivo(self):
+        """Pedido de 30/11/2026: botões dos grupos de Inglês e Espanhol para todos, desde o primeiro acesso; vazio = sem botão."""
+        from core.models import AgencySettings
+
+        self.client.force_login(self.u_novo)
+        self.assertNotContains(self.client.get(reverse("academy")), "Aulas de idiomas ao vivo")
+        AgencySettings.objects.filter(agency=self.novo.agency).update(
+            academy_english_group_url="https://chat.whatsapp.com/ingles-demo")
+        r = self.client.get(reverse("academy"))
+        self.assertContains(r, "Aulas de idiomas ao vivo")
+        self.assertContains(r, 'href="https://chat.whatsapp.com/ingles-demo"')
+        self.assertNotContains(r, "Espanhol")
+        AgencySettings.objects.filter(agency=self.novo.agency).update(
+            academy_spanish_group_url="https://chat.whatsapp.com/espanhol-demo")
+        for u in (self.u_novo, self.u_vet):  # recém-chegado e veterano veem igual
+            self.client.force_login(u)
+            r = self.client.get(reverse("academy"))
+            self.assertContains(r, "Inglês · entrar no grupo")
+            self.assertContains(r, "Espanhol · entrar no grupo")
+            self.assertEqual(verificar_tom(_texto(r)), [])
+
     # ------------------------------------------------------------ gestão
     def _acao(self, user, c, **data):
         self.client.force_login(user)
