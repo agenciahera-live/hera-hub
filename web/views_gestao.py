@@ -132,6 +132,7 @@ def dashboard(request):
             d[p["status"]] = d.get(p["status"], 0) + 1
         for c in waiting:
             c.mine = counts.get(c.pk, {})
+            c.missing = campaign_rules.missing_for_bulk(c)  # avaliação em grupo (30/11): proposta incompleta fica de fora
         ctx.update({"campaigns_waiting": waiting, "campaign_mechanics": M.Campaign.MECHANICS})
     return render(request, "gestao/dashboard.html", ctx)
 
@@ -994,12 +995,41 @@ def _decide_new_campaign(request):
     return camp
 
 
+def _decide_new_campaigns_bulk(request):
+    """Avaliação em grupo (pedido de 30/11/2026, decisão A): as campanhas marcadas recebem a mesma decisão, cada uma com o
+    que a leitura propôs; as de proposta incompleta ficam no quadro para a avaliação individual."""
+    P = request.POST
+    ids = [i for i in (_int(x) for x in P.getlist("campaigns")) if i]
+    if not ids:
+        raise ValueError("Marque pelo menos uma campanha.")
+    camps = list(M.Campaign.objects.filter(agency=request.agency, pk__in=ids).order_by("end", "name"))
+    decision = P.get("decision", "")
+    done, skipped = campaign_rules.approve_many(camps, request.user, decision)
+    for c in done:
+        AuditLog.objects.create(agency=request.agency, actor=request.user, target=c.name[:200],
+                                action=f"campanha_{c.approval}" + ("_foco" if decision == "aprovar_foco" else "") + "_grupo")
+    n = len(done)
+    if n:
+        s = "s" if n != 1 else ""
+        messages.success(request, {"recusar": f"{n} campanha{s} não será{'ão' if n != 1 else ''} oferecida{s} a ninguém.",
+                                   "aprovar_foco": f"{n} campanha{s} aprovada{s} e já no foco. Aparece{'m' if n != 1 else ''} no app para quem participa.",
+                                   "aprovar": f"{n} campanha{s} aprovada{s}. Para oferecer no app, marque Foco em Campanhas."}[decision])
+    if skipped:
+        k = len(skipped)
+        messages.warning(request, f"{k} ficou{'aram' if k != 1 else ''} de fora e continua{'m' if k != 1 else ''} no quadro para avaliar "
+                                  "uma por uma: " + "; ".join(f"“{c.name}”: {why}" for c, why in skipped) + ".")
+
+
 @require_POST
 @staff_required(Role.ADMIN, Role.GESTORA)
 def campaign_decide(request):
-    """A gestora avalia a campanha nova no Dashboard, na leitura da manhã (decisão da Mariana de 23/11, 2-A)."""
+    """A gestora avalia a campanha nova no Dashboard, na leitura da manhã (decisão da Mariana de 23/11, 2-A).
+    Com `a=campaign_bulk`, avalia as marcadas de uma vez (30/11)."""
     try:
-        _decide_new_campaign(request)
+        if request.POST.get("a") == "campaign_bulk":
+            _decide_new_campaigns_bulk(request)
+        else:
+            _decide_new_campaign(request)
     except ValueError as e:
         messages.error(request, str(e))
     return redirect(reverse("g_dashboard") + "#campanhas-novas")
@@ -1024,6 +1054,8 @@ def partners_panel(request):
                 messages.success(request, "Conferência registrada.")
             elif a == "campaign":  # passo 4.5: campanha nova do TikTok
                 _decide_new_campaign(request)
+            elif a == "campaign_bulk":  # 30/11: as marcadas de uma vez
+                _decide_new_campaigns_bulk(request)
             elif a == "campaign_reopen":  # 23/11: a sócia reabre o que a gestora (ou outra sócia) avaliou
                 camp = get_object_or_404(M.Campaign, pk=_int(request.POST.get("campaign")) or 0, agency=ag)
                 campaign_rules.reopen(camp)
@@ -1031,7 +1063,8 @@ def partners_panel(request):
                 messages.success(request, f"“{camp.name}” voltou para avaliação. Até lá, não aparece no app nem no foco.")
         except (panel.PanelError, ValueError) as e:
             messages.error(request, str(e))
-        anchor = {"decide": "#aprovacoes", "check": "#sorteio", "campaign": "#aprovacoes", "campaign_reopen": "#aprovacoes"}.get(a, "")
+        anchor = {"decide": "#aprovacoes", "check": "#sorteio", "campaign": "#aprovacoes", "campaign_bulk": "#aprovacoes",
+                  "campaign_reopen": "#aprovacoes"}.get(a, "")
         return redirect(reverse("g_panel") + anchor)
     ctx = panel.overview(ag)
     ctx.update({"nav": "panel", "decisions": dict(C.ApprovalRequest.DECISIONS), "results_choices": C.SentCheck.RESULTS[1:],

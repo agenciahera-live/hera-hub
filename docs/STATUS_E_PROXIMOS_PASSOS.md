@@ -602,6 +602,12 @@ Lembrete: quase tudo aparece no app do criador, e o teste do app (passo 3.7) ain
 - **Onde ficam os links:** Configurações (`AgencySettings.academy_english_group_url` e `academy_spanish_group_url`, migração `core/0019`). Vazio = o botão não aparece. O app não mostra dias nem horário das aulas (palavra vetada na tela do criador); isso fica no grupo. O app não registra quem tocou no botão.
 - **Como testar:** preencher um dos links em Configurações e abrir a Hera Academy como criador. Teste: `tests/test_academy.py:test_aulas_de_idiomas_ao_vivo`.
 
+### Campanhas novas: avaliação em grupo (pedido de 30/11/2026)
+
+- **O que é:** no quadro "Campanhas novas para avaliar" (Painel da gestora e Painel das sócias), com duas campanhas ou mais esperando, cada uma ganha uma caixinha, mais "Selecionar todas" e os botões "Com as selecionadas: Aprovar e pôr no foco / Aprovar sem foco / Não oferecer". A avaliação individual continua igual.
+- **Regra (decisão A da Mariana):** cada campanha fica com o que a leitura propôs. Aprovar em grupo deixa de fora a que tem algum dos quatro campos vazio (mecânica, até que posição premia, prêmios, nível recomendado); ela continua no quadro, com a etiqueta "falta ...", para completar e aprovar sozinha. "Não oferecer" vale sempre. A que outra pessoa avaliou no meio do caminho também fica de fora (vale quem avaliou primeiro). O resumo para o criador não é obrigatório.
+- **Onde:** `engage/campaigns.py` (`missing_for_bulk`, `approve_many`), `web/views_gestao.py` (`_decide_new_campaigns_bulk`, ação `campaign_bulk` no Painel e no Painel das sócias), `templates/gestao/_new_campaigns_bulk.html`. Registro no histórico com o sufixo `_grupo`. Testes em `tests/test_editada_e_avaliacao.py`.
+
 ### Tema visual Hera Agency (Canva), aplicado em 30/11/2026
 
 - **De onde veio:** pacote `creator-hub\hera-hub-so-arte-30-11.zip` (CSS, fontes, logo, fundo de ondas, 9 páginas e 2 arquivos de código). O pacote foi montado antes do passo 5.4 e dos botões de idiomas: **os dois arquivos de código não foram copiados inteiros** (apagariam os Cursos extras e os idiomas); entrou só a parte de apresentação (etiquetas e números do Onboarding, caixinha da campanha interna e pontuações relâmpago em Campanhas, cores do app instalado). O link "Cursos extras" voltou ao menu da gestão.

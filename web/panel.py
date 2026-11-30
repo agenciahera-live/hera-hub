@@ -518,9 +518,12 @@ def _referrals(agency, today):
 
 def _campaigns_waiting(agency):
     """Campanhas novas do TikTok esperando avaliação (passo 4.5; desde 23/11, a gestora ou uma sócia)."""
-    from engage.campaigns import waiting_approval
+    from engage.campaigns import missing_for_bulk, waiting_approval
 
-    return waiting_approval(agency)
+    rows = waiting_approval(agency)
+    for c in rows:
+        c.missing = missing_for_bulk(c)  # avaliação em grupo (30/11): proposta incompleta fica de fora
+    return rows
 
 
 def _campaigns_decided(agency):

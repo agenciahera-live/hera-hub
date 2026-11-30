@@ -26,7 +26,7 @@
   <h2>Campanhas novas para avaliar <span class="pill pink">{{ campaigns_waiting|length }}</span></h2>
   <p><small>Chegaram pela leitura do Backstage. Confira o que o Claude propôs (mecânica, até que posição premia, prêmios e nível) e decida. Vale a decisão de quem avaliar primeiro: você ou uma sócia. As sócias acompanham pelo Painel e podem reabrir. Até a avaliação, a campanha não aparece no app, na ficha, na sugestão nem na fila.</small></p>
   {% url 'g_campaign_decide' as decide_url %}
-  {% for c in campaigns_waiting %}{% include "gestao/_new_campaign.html" with c=c action=decide_url mechanics=campaign_mechanics show_mine=True %}{% endfor %}
+  {% include "gestao/_new_campaigns_bulk.html" with campaigns=campaigns_waiting action=decide_url mechanics=campaign_mechanics show_mine=True fid="camp-grupo" %}
 </section>
 {% endif %}
 {% for b in coverage %}{% with bn=forloop.counter|stringformat:"s" %}{% with p="c"|add:bn|add:"x" %}

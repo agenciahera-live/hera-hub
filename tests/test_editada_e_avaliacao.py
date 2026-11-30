@@ -170,6 +170,45 @@ class AvaliacaoDaCampanhaTests(TestCase):
             outra = Campaign.objects.get(pk=outra.pk)
         self.assertEqual((outra.approval, outra.do_not_offer, outra.approved_by_id), ("recusada", True, self.gx.pk))
 
+    def _grupo(self, decision, *camps, url=None):
+        dados = {"a": "campaign_bulk", "decision": decision, "campaigns": [c.pk for c in camps]}
+        return self.client.post(url or reverse("g_campaign_decide"), dados, follow=True)
+
+    def test_avaliacao_em_grupo(self):
+        """Pedido de 30/11/2026 (decisão A): aprovar várias de uma vez com o que a leitura propôs; a de proposta
+        incompleta fica de fora e continua esperando; não oferecer vale sempre."""
+        with system_context():
+            completa = Campaign.objects.create(agency=self.ag, name="Completa Demo", rules="-", start=self.hoje, end=self.hoje,
+                                               approval="aguardando", mechanic="horas", prize_until=10, prizes="Diamantes",
+                                               recommended_level="nível 2", what_to_do="Faça LIVE.")
+            incompleta = Campaign.objects.create(agency=self.ag, name="Incompleta Demo", rules="-", start=self.hoje,
+                                                 end=self.hoje, approval="aguardando", mechanic="", prize_until=5)
+        self.client.force_login(self.gx)
+        tela = self.client.get(reverse("g_dashboard"))
+        for trecho in ["Selecionar todas", "Com as selecionadas:", 'form="camp-grupo"', "falta a mecânica, os prêmios, o nível recomendado"]:
+            self.assertContains(tela, trecho)
+        r = self._grupo("aprovar_foco", completa, incompleta)
+        self.assertContains(r, "1 campanha aprovada e já no foco")
+        self.assertContains(r, "“Incompleta Demo”: falta a mecânica, os prêmios e o nível recomendado")
+        with system_context():
+            completa, incompleta = Campaign.objects.get(pk=completa.pk), Campaign.objects.get(pk=incompleta.pk)
+        self.assertEqual((completa.approval, completa.featured, completa.mechanic, completa.prizes, completa.approved_by_id),
+                         ("aprovada", True, "horas", "Diamantes", self.gx.pk))
+        self.assertEqual(incompleta.approval, "aguardando")
+        # não oferecer em grupo vale mesmo incompleta; a já avaliada fica de fora
+        self.client.force_login(self.admin)
+        r = self._grupo("recusar", incompleta, completa, url=reverse("g_panel"))
+        self.assertContains(r, "1 campanha não será oferecida a ninguém")
+        self.assertContains(r, "“Completa Demo”: já foi avaliada")
+        with system_context():
+            self.assertEqual(Campaign.objects.get(pk=incompleta.pk).approval, "recusada")
+            self.assertEqual(Campaign.objects.get(pk=completa.pk).approval, "aprovada")
+
+    def test_avaliacao_em_grupo_so_gestora_e_socia(self):
+        self.client.force_login(self.fin)
+        self.assertEqual(self._grupo("aprovar", self.nova).status_code, 403)
+        self.assertEqual(self._camp().approval, "aguardando")
+
     def test_so_gestora_e_socia_avaliam(self):
         self.client.force_login(self.fin)
         self.assertEqual(self._decidir("aprovar").status_code, 403)

@@ -460,6 +460,48 @@ def approve(campaign, user, decision, mechanic="", prize_until=None, prizes="", 
     return campaign
 
 
+def missing_for_bulk(campaign):
+    """O que falta na proposta da leitura para aprovar em grupo (decisão da Mariana de 30/11, A): os quatro campos da
+    visão. Faltando algum, a campanha fica para a avaliação individual."""
+    missing = []
+    if not campaign.mechanic:
+        missing.append("a mecânica")
+    if not campaign.prize_until:
+        missing.append("até que posição premia")
+    if not (campaign.prizes or "").strip():
+        missing.append("os prêmios")
+    if not (campaign.recommended_level or "").strip():
+        missing.append("o nível recomendado")
+    return missing
+
+
+def approve_many(campaigns, user, decision):
+    """Avaliação em grupo (pedido de 30/11/2026): "aprovar_foco", "aprovar" ou "recusar" para várias campanhas de uma vez,
+    cada uma com o que a leitura já trouxe. Aprovar pula quem está com a proposta incompleta (`missing_for_bulk`); não
+    oferecer vale sempre. Quem já foi avaliada no meio do caminho também fica de fora (vale quem avaliou primeiro).
+    Devolve (feitas, puladas), puladas = [(campanha, motivo)]. Quem chama confere que é gestora ou sócia."""
+    if decision not in ("aprovar_foco", "aprovar", "recusar"):
+        raise ApprovalError("Escolha aprovar ou não oferecer.")
+    done, skipped = [], []
+    for c in campaigns:
+        if c.approval != "aguardando":
+            skipped.append((c, "já foi avaliada"))
+            continue
+        if decision != "recusar":
+            missing = missing_for_bulk(c)
+            if missing:
+                skipped.append((c, "falta " + _join(missing)))
+                continue
+        approve(c, user, "recusar" if decision == "recusar" else "aprovar", mechanic=c.mechanic, prize_until=c.prize_until,
+                prizes=c.prizes, recommended_level=c.recommended_level, what_to_do=c.what_to_do, focus=decision == "aprovar_foco")
+        done.append(c)
+    return done, skipped
+
+
+def _join(parts):
+    return parts[0] if len(parts) == 1 else ", ".join(parts[:-1]) + " e " + parts[-1]
+
+
 def reopen(campaign):
     """Uma sócia reabre a avaliação: a campanha volta para "aguardando" (sai do app e do foco até nova avaliação)."""
     if campaign.approval not in ("aprovada", "recusada"):

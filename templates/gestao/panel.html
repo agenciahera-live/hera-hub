@@ -25,8 +25,8 @@
 
   <h3 style="margin-top:14px">Campanhas novas do TikTok {% if campaigns_waiting %}<span class="pill pink">{{ campaigns_waiting|length }} esperando</span>{% endif %}</h3>
   <p><small>Chegam pela leitura do Backstage. Confira o que o Claude propôs lendo as regras (mecânica principal, até que posição premia, prêmios e nível recomendado) e aprove. Até a avaliação, a campanha não aparece no app, na ficha, na sugestão nem na fila. “Não oferecer” vale para todos. Desde 23/11 a gestora também avalia, no Dashboard, na leitura da manhã: vale quem avaliar primeiro.</small></p>
-  {% for c in campaigns_waiting %}{% include "gestao/_new_campaign.html" with c=c action="" mechanics=campaign_mechanics show_mine=False %}
-  {% empty %}<p class="empty">Nenhuma campanha esperando.</p>{% endfor %}
+  {% if campaigns_waiting %}{% include "gestao/_new_campaigns_bulk.html" with campaigns=campaigns_waiting action="" mechanics=campaign_mechanics show_mine=False fid="camp-grupo" %}
+  {% else %}<p class="empty">Nenhuma campanha esperando.</p>{% endif %}
   {% if campaigns_decided %}<details><summary><small>Avaliadas nos últimos 14 dias ({{ campaigns_decided|length }})</small></summary><ul class="list">{% for c in campaigns_decided %}
     <li class="row between" style="gap:8px;flex-wrap:wrap"><small><b>{{ c.name }}</b> · {% if c.approval == 'recusada' %}não oferecer{% elif c.featured %}aprovada, no foco{% else %}aprovada{% endif %} · {{ c.approved_at|sp:"%d/%m às %H:%M" }} por {{ c.approved_by.first_name|default:c.approved_by.email|default:"—" }}</small>
       <form method="post" style="display:inline">{% csrf_token %}<input type="hidden" name="a" value="campaign_reopen"><input type="hidden" name="campaign" value="{{ c.pk }}"><button class="btn btn-sm" title="A campanha sai do app e do foco e volta para avaliação">Reabrir</button></form></li>{% endfor %}</ul></details>{% endif %}
