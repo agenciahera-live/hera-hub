@@ -16,6 +16,7 @@
       <a href="{% url 'g_awards' %}" class="{% if nav == 'awards' %}on{% endif %}">🏅 Premiações</a>
       <a href="{% url 'g_referrals' %}" class="{% if nav == 'referrals' %}on{% endif %}">🎁 Indicações</a>
       <a href="/gestao/admin/engage/course/">🎓 Hera Academy</a>
+      {% if 'admin' in hera_roles or 'gestora' in hera_roles %}<a href="{% url 'g_extra_courses' %}" class="{% if nav == 'extras' %}on{% endif %}">📚 Cursos extras</a>{% endif %}
       <a href="{% url 'g_content' %}" class="{% if nav == 'content' %}on{% endif %}">📣 Conteúdos</a>
       <a href="{% url 'g_messages' %}" class="{% if nav == 'msgs' %}on{% endif %}">💬 Mensagens</a>
       <a href="{% url 'g_battles' %}" class="{% if nav == 'battles' %}on{% endif %}">⚔️ Batalhas</a>

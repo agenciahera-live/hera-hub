@@ -1668,6 +1668,46 @@ def content(request):
     return render(request, "gestao/content.html", {"nav": "content", "gaps": gaps, "faq_bad": faq_bad, "surveys": surveys, "offers": offers, "anns": anns})
 
 
+@staff_required(Role.ADMIN, Role.GESTORA)
+def extra_courses_view(request):
+    """Cursos extras (passo 5.4): liberar um curso extra para vários criadores de uma vez, pelos filtros nível, grupo,
+    trilha e nicho, ver quem recebe antes, e o histórico dos lotes (com "Desfazer"). A sócia vê a agência inteira; a
+    gestora, só a carteira dela. Regras em engage/extra_courses.py."""
+    from engage import extra_courses as X
+
+    ag = request.agency
+    courses = X.extra_courses(ag)
+    is_admin = Role.ADMIN in request.roles
+    if request.method == "POST":
+        a = request.POST.get("a")
+        try:
+            if a == "release":
+                course = get_object_or_404(M.Course, pk=_int(request.POST.get("course")) or 0, agency=ag, opens_on="gestao")
+                f = X.clean_filters(request.POST)
+                batch = X.release(course, X.matching(scoped_creators(request.user), f), request.user, f)
+                messages.success(request, f"“{course.title}” liberado para {batch.count} criador{'es' if batch.count != 1 else ''}. "
+                                          "Cada um recebeu um aviso no app.")
+            elif a == "undo":
+                batch = get_object_or_404(M.ExtraReleaseBatch, pk=_int(request.POST.get("batch")) or 0, agency=ag)
+                if not (is_admin or batch.created_by_id == request.user.pk):
+                    raise PermissionDenied
+                n = X.undo(batch, request.user)
+                messages.success(request, f"Lote desfeito: o curso saiu do app de {n} criador{'es' if n != 1 else ''}. As aulas assistidas ficam.")
+        except X.ExtraCourseError as e:
+            messages.error(request, str(e))
+        return redirect("g_extra_courses")
+    ctx = {"nav": "extras", "courses": courses, "is_admin": is_admin, "groups": X.GROUPS, "tracks": C.TRACKS, "niches": C.NICHES,
+           "levels": range(1, (max((r.tier for r in E.tier_rules(ag)), default=10)) + 1),
+           "batches": M.ExtraReleaseBatch.objects.filter(agency=ag).select_related("course", "created_by", "undone_by")[:30]}
+    g = request.GET
+    course = next((c for c in courses if str(c.pk) == g.get("course")), None)
+    if course:
+        f = X.clean_filters(g)
+        new, had = X.preview(course, X.matching(scoped_creators(request.user), f))
+        ctx.update({"course": course, "f": f, "f_text": X.describe(f), "new": new, "had": had})
+    return render(request, "gestao/extra_courses.html", ctx)
+
+
 @staff_required()
 def survey_results(request, pk):
     sv = get_object_or_404(M.Survey, pk=pk, agency=request.agency)

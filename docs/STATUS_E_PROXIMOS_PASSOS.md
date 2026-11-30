@@ -592,7 +592,7 @@ Lembrete: quase tudo aparece no app do criador, e o teste do app (passo 3.7) ain
 | 5.1 Marco da primeira LIVE | Cartão no Meu progresso (duração e dia válido), 3 perguntas de um toque, respostas na ficha e na fila, aviso à gestora | ✅ 23/11, enviado ao GitHub (commit `ac6a5b9`; detalhes abaixo) |
 | 5.2 Calculadora "Onde posso chegar" | Dias escolhidos pelo criador, faixa de diamantes e nível, 3 referências fixas | ✅ 23/11, aprovada em 26/11 (detalhes abaixo) |
 | 5.3 Conquistas e prêmios | Plano de 26/11 (`HERA\creator-hub\conquistas\`): 6 trilhas em cartas colecionáveis, Próximas, prêmios com a situação da entrega, gestão | Em andamento desde 26/11: etapas a (cartas), b (cálculo) e c (quem entrou antes do app e rotina diária, 29/11) d (tela do criador, 29/11), e (gestão, 30/11) e f (sininho e fila, 30/11) feitas: passo completo, não publicado (detalhes abaixo) |
-| 5.4 Cursos extras | Liberação para vários de uma vez e seção na Hera Academy | A fazer |
+| 5.4 Cursos extras | Liberação para vários de uma vez e seção na Hera Academy | ✅ 30/11, não publicado (detalhes abaixo) |
 | 5.5 IA nos rascunhos | Trecho da mensagem, resumo antes do 1:1, anotações em plano de ação; só na gestão, nunca envia | A fazer |
 
 ### Passo 5.1, o que mudou (Marco da primeira LIVE)
@@ -733,6 +733,26 @@ Etapas: a carta; b cálculo e gravação; c concessão inicial dos antigos; d te
 **Como testar a etapa f:** `tests/test_conquistas_avisos.py` (5 testes) e `tests/test_fila_do_dia.py` (conquista nova no rodízio).
 
 **Passo 5.3 completo (etapas a a f) em 30/11, ainda não publicado.** Para estrear: publicar, conferir os textos provisórios (`HERA\creator-hub\Textos das conquistas - passo 5.3 (para revisar).txt`), decidir os prêmios de Indicações em Configurações e preencher "conquistas: data da estreia". Na primeira rotina depois da estreia, quem entrou antes do app recebe as cartas "antes do app" e as sócias recebem os pedidos de troféu e placa (na demonstração seriam ~1.100 cartas; os pedidos dependem de quem já está no Nível 4 ou acima).
+
+### Passo 5.4, o que mudou (Cursos extras)
+
+Pedido pela Mariana em 30/11 ("pode dar sequência na próxima etapa"), pela decisão 3A de 23/11. Regras em `engage/extra_courses.py`.
+- **Tela nova "Cursos extras"** (`/gestao/academy/cursos-extras/`, no menu logo abaixo de Hera Academy; sócias e gestoras): escolhe o curso extra (módulo com "Só com liberação da gestão") e os filtros **nível** (de/até, pelo Tier do último mês fechado), **grupo**, **trilha** e **nicho**; "Ver quem recebe" mostra quantos e quais @ recebem agora e quantos já tinham; "Liberar para N criadores" cria as liberações de uma vez. A sócia vê a agência inteira; a gestora, só a carteira dela (e o banco barra liberar fora dela).
+- **Lotes** (`engage.ExtraReleaseBatch`, `ModuleRelease.batch`): histórico com curso, filtros em texto, quantos, quem e quando; **Desfazer** (quem criou o lote ou uma sócia) tira o curso do app de quem recebeu naquele lote; as aulas assistidas ficam e a liberação feita na ficha não é tocada.
+- Quem recebe ganha o aviso "Um curso extra abriu para você na Hera Academy" e uma nota na linha do tempo, como na liberação pela ficha.
+- **App do criador:** seção própria **"Cursos extras"** ("Liberados pela Hera para você"), depois dos módulos. Sem liberação o curso continua sem aparecer (decisão de 18/11).
+- **Banco** (`web/migrations/0021`): o lote é lido e criado por sócias e gestoras da agência; desfeito só por quem criou ou por uma sócia; o criador não lê.
+
+| Decisão pequena | Por quê |
+| --- | --- |
+| Nicho entra nos filtros, além de nível, grupo e trilha | A visão diz "temas por nicho" |
+| A liberação vale para quem está no filtro no dia (não segue sozinha quem entrar depois) | É "liberar para vários de uma vez" (3A); uma regra permanente seria outra decisão |
+| Público do módulo (grupos, Tiers, parceiras em Hera Academy) não entra na conta de quem recebe | Os cursos extras são para quem a gestão escolhe; o filtro desta tela já faz esse papel |
+| Desfazer não avisa o criador | Tirar um curso sem explicação no app pareceria punição; a conversa fica com a gestora |
+
+**Conferência de 30/11:** no Chrome (sessão da sócia já aberta), a tela com o curso extra de demonstração e os grupos Ouro e Diamante mostrou 22 criadores; nada foi liberado.
+
+**Como testar:** `tests/test_cursos_extras.py` (4 testes).
 
 ### Ajustes de 23/11: mensagem editada e campanha nova avaliada pela gestora
 

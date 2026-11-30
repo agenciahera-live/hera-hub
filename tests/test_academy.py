@@ -157,7 +157,9 @@ class HeraAcademyTests(TestCase):
         self.client.force_login(self.u_vet)
         r = self.client.get(reverse("academy"))
         self.assertContains(r, "Curso extra")
-        self.assertContains(r, "liberado pela Hera")
+        # passo 5.4: o curso extra fica na seção própria, "Cursos extras"
+        self.assertContains(r, '<h3 style="margin:18px 0 4px" id="extras">Cursos extras</h3>', html=False)
+        self.assertContains(r, "Liberados pela Hera para você.")
 
     def test_gestora_de_outra_carteira_nao_libera(self):
         r = self._acao(self.outra, self.novo, a="module_release", course=self.batalhas.pk)

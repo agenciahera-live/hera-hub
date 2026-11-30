@@ -54,6 +54,7 @@ urlpatterns = [
     path("gestao/carteiras/", G.portfolios, name="g_portfolios"),
     path("gestao/teste-do-app/", G.app_test_view, name="g_app_test"),
     path("gestao/conquistas/cartas/", G.achievement_cards_view, name="g_achievement_cards"),
+    path("gestao/academy/cursos-extras/", G.extra_courses_view, name="g_extra_courses"),
     path("gestao/painel/", G.partners_panel, name="g_panel"),
     path("gestao/1a1/", G.one_on_ones, name="g_1a1_agenda"),
     path("gestao/creators/<int:pk>/pedir-decisao/<str:code>/", G.approval_request, name="g_approval_request"),

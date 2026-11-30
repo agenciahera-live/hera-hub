@@ -163,7 +163,10 @@ def academy(request):
     done = set(M.LessonProgress.objects.filter(creator=c).values_list("lesson_id", flat=True))
     opened = academy_rules.open_lessons(mods)
     rec = academy_rules.recommended(c, mods=mods)
-    return render(request, "streamer/academy.html", {"nav": "academy", "modules": mods, "done": done, "rec": rec,
+    # cursos extras (passo 5.4): seção própria, só os liberados para o criador (academy.modules já esconde os outros)
+    extras = [m for m in mods if m.course.opens_on == "gestao"]
+    return render(request, "streamer/academy.html", {"nav": "academy", "modules": [m for m in mods if m.course.opens_on != "gestao"],
+                                                      "extras": extras, "done": done, "rec": rec,
                                                       "total": len(opened), "n_done": sum(1 for l in opened if l.pk in done)})
 
 

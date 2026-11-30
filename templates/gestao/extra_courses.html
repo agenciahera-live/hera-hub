@@ -1,0 +1,53 @@
+{% extends "gestao/base.html" %}{% load hera %}
+{% block title %}Cursos extras · Hera{% endblock %}
+{% block content %}
+{# Passo 5.4. Regras em engage/extra_courses.py. #}
+<h1>Cursos extras</h1>
+<p><small>Temas por nicho e outros cursos que a Hera quiser oferecer (ex.: organização financeira). O curso extra só aparece no app para quem recebeu a liberação, numa seção própria da Hera Academy. Aqui você libera para vários criadores de uma vez; um por um continua na ficha (quadro Hera Academy). {% if is_admin %}Você vê a agência inteira.{% else %}Só entram criadores da sua carteira.{% endif %}</small></p>
+
+{% if not courses %}
+<section class="card"><p class="empty">Nenhum curso extra cadastrado. Cadastre em <a href="/gestao/admin/engage/course/">Hera Academy</a>, com “Quando abre: Só com liberação da gestão (cursos extras)”.</p></section>
+{% else %}
+<form method="get" class="card">
+  <h2>Quem recebe</h2>
+  <label>Curso extra</label>
+  <select name="course" required>{% for co in courses %}<option value="{{ co.pk }}"{% if course and course.pk == co.pk %} selected{% endif %}>{{ co.title }}</option>{% endfor %}</select>
+  <div class="row" style="gap:10px;flex-wrap:wrap;margin-top:8px">
+    <div><label>Nível de</label><select name="level_min"><option value="">—</option>{% for n in levels %}<option value="{{ n }}"{% if f.level_min == n %} selected{% endif %}>{{ n }}</option>{% endfor %}</select></div>
+    <div><label>até</label><select name="level_max"><option value="">—</option>{% for n in levels %}<option value="{{ n }}"{% if f.level_max == n %} selected{% endif %}>{{ n }}</option>{% endfor %}</select></div>
+  </div>
+  <p style="margin:4px 0 0"><small>Nível = o Tier do último mês fechado (sem mês fechado, Nível 1).</small></p>
+  <fieldset style="border:0;padding:0;margin:10px 0 0"><legend><b>Grupo</b></legend>
+    {% for g in groups %}<label class="row" style="gap:4px;display:inline-flex;margin-right:12px"><input type="checkbox" name="group" value="{{ g }}"{% if g in f.groups %} checked{% endif %}> {{ g }}</label>{% endfor %}</fieldset>
+  <fieldset style="border:0;padding:0;margin:10px 0 0"><legend><b>Trilha</b></legend>
+    {% for v, l in tracks %}<label class="row" style="gap:4px;display:inline-flex;margin-right:12px"><input type="checkbox" name="track" value="{{ v }}"{% if v in f.tracks %} checked{% endif %}> {{ l }}</label>{% endfor %}</fieldset>
+  <fieldset style="border:0;padding:0;margin:10px 0 0"><legend><b>Nicho</b></legend>
+    {% for v, l in niches %}<label class="row" style="gap:4px;display:inline-flex;margin-right:12px"><input type="checkbox" name="niche" value="{{ v }}"{% if v in f.niches %} checked{% endif %}> {{ l }}</label>{% endfor %}</fieldset>
+  <p style="margin:6px 0 0"><small>Sem marcar nada = todos. Marcar mais de um no mesmo quadro vale qualquer um deles; quadros diferentes valem juntos.</small></p>
+  <button class="btn btn-sm btn-purple" style="margin-top:10px">Ver quem recebe</button>
+</form>
+
+{% if course %}
+<section class="card">
+  <h2>“{{ course.title }}” · {{ f_text }}</h2>
+  <p><b>{{ new|length }}</b> criador{{ new|length|pluralize:"es" }} {% if new|length == 1 %}recebe{% else %}recebem{% endif %} agora{% if had %} · {{ had|length }} já {% if had|length == 1 %}tinha{% else %}tinham{% endif %} o curso liberado{% endif %}.</p>
+  {% if new %}
+  <p><small>{% for c in new|slice:":60" %}@{{ c.username }}{% if not forloop.last %}, {% endif %}{% endfor %}{% if new|length > 60 %} e mais {{ new|length|add:"-60" }}{% endif %}</small></p>
+  <form method="post">{% csrf_token %}<input type="hidden" name="a" value="release"><input type="hidden" name="course" value="{{ course.pk }}">
+    {% if f.level_min %}<input type="hidden" name="level_min" value="{{ f.level_min }}">{% endif %}{% if f.level_max %}<input type="hidden" name="level_max" value="{{ f.level_max }}">{% endif %}
+    {% for g in f.groups %}<input type="hidden" name="group" value="{{ g }}">{% endfor %}{% for t in f.tracks %}<input type="hidden" name="track" value="{{ t }}">{% endfor %}{% for n in f.niches %}<input type="hidden" name="niche" value="{{ n }}">{% endfor %}
+    <button class="btn btn-purple">Liberar para {{ new|length }} criador{{ new|length|pluralize:"es" }}</button></form>
+  <p style="margin-top:6px"><small>Cada um recebe um aviso no app e uma nota na linha do tempo. A liberação vale para quem está no filtro hoje; quem entrar no filtro depois precisa de outro lote.</small></p>
+  {% endif %}
+</section>
+{% endif %}
+{% endif %}
+
+<section class="card"><h2>Lotes liberados</h2>
+  <ul class="list">{% for b in batches %}<li class="row between" style="gap:8px;flex-wrap:wrap">
+    <span><b>{{ b.course.title }}</b> · {{ b.description }} · {{ b.count }} criador{{ b.count|pluralize:"es" }}
+      <br><small class="muted">{{ b.created_by.first_name|default:b.created_by.email|default:"—" }} · {{ b.created_at|sp:"%d/%m/%Y" }}{% if b.undone_at %} · desfeito em {{ b.undone_at|sp:"%d/%m/%Y" }} por {{ b.undone_by.first_name|default:b.undone_by.email }}{% endif %}</small></span>
+    {% if not b.undone_at and is_admin or not b.undone_at and b.created_by_id == user.pk %}<form method="post">{% csrf_token %}<input type="hidden" name="a" value="undo"><input type="hidden" name="batch" value="{{ b.pk }}"><button class="btn btn-sm" title="O curso sai do app de quem recebeu neste lote. As aulas assistidas ficam.">Desfazer</button></form>{% endif %}
+  </li>{% empty %}<li class="empty">Nenhum lote ainda.</li>{% endfor %}</ul>
+</section>
+{% endblock %}

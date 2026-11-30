@@ -255,11 +255,32 @@ class Lesson(models.Model):
         return self.title
 
 
+class ExtraReleaseBatch(models.Model):
+    """Curso extra liberado para vários criadores de uma vez (passo 5.4; decisão 3A da Mariana de 23/11/2026), pelos
+    filtros nível, grupo, trilha e nicho. Guarda quem liberou, os filtros e quantos receberam; o lote pode ser
+    desfeito (apaga as liberações dele; as aulas assistidas ficam). Regras em engage/extra_courses.py."""
+
+    agency = models.ForeignKey(Agency, on_delete=models.CASCADE, related_name="+")
+    course = models.ForeignKey(Course, on_delete=models.CASCADE, related_name="batches")
+    filters = models.JSONField("filtros", default=dict, blank=True)
+    description = models.CharField("filtros (texto)", max_length=240, blank=True)
+    count = models.PositiveIntegerField("criadores que receberam", default=0)
+    created_by = models.ForeignKey(User, null=True, on_delete=models.SET_NULL, related_name="+")
+    created_at = models.DateTimeField(default=timezone.now)
+    undone_by = models.ForeignKey(User, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    undone_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+
 class ModuleRelease(models.Model):
     """Módulo liberado antes da hora pela gestão para um criador (ou curso extra liberado)."""
 
     creator = models.ForeignKey(Creator, on_delete=models.CASCADE, related_name="module_releases")
     course = models.ForeignKey(Course, on_delete=models.CASCADE, related_name="releases")
+    batch = models.ForeignKey(ExtraReleaseBatch, null=True, blank=True, on_delete=models.SET_NULL, related_name="releases",
+                              help_text="Liberação em lote de curso extra (passo 5.4); vazio = liberado na ficha.")
     released_by = models.ForeignKey(User, null=True, on_delete=models.SET_NULL, related_name="+")
     released_at = models.DateTimeField(default=timezone.now)
 
