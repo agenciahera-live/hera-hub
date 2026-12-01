@@ -68,6 +68,13 @@ class AgencySettings(models.Model):
                                                          help_text="Os 3 primeiros meses de casa. Cada mês com o mínimo de diamantes dentro da janela vale uma graduação.")
     anonymize_after_days = models.PositiveIntegerField("anonimizar dados após saída (dias)", default=180)
     access_code_days = models.PositiveIntegerField("validade do código de acesso ao app (dias)", default=7)
+    # Carteira automática (decisão da Mariana de 01/12/2026): criador novo entra direto na carteira desta gestora.
+    default_manager = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+",
+        verbose_name="gestora padrão dos criadores novos",
+        help_text="Todo criador novo que a leitura do Backstage trouxer entra direto na carteira desta gestora, menos os "
+                  "dos grupos parceiros marcados com \"fica fora da carteira automática\". Ela também pode passar um "
+                  "criador da carteira dela para outra gestora, na ficha. Vazio = ninguém entra sozinho em carteira.")
     whatsapp_api_trigger = models.PositiveIntegerField(
         "gatilho para testar API do WhatsApp (mensagens em lote/semana)", null=True, blank=True
     )
@@ -133,6 +140,10 @@ class PartnerGroup(models.Model):
     name = models.CharField("nome no Backstage", max_length=120)
     is_direct = models.BooleanField("é a própria agência (sem grupo)", default=False)
     streamer_access_enabled = models.BooleanField("streamers deste grupo acessam o app", default=False)
+    outside_auto_portfolio = models.BooleanField(
+        "fica fora da carteira automática", default=False,
+        help_text="Marcado, os criadores novos deste grupo não entram sozinhos na carteira da gestora padrão "
+                  "(Configurações da agência). Decisão de 01/12/2026: Lunow e Impulse ficam fora.")
 
     class Meta:
         unique_together = [("agency", "name")]

@@ -45,6 +45,8 @@ Dicas: reenviar o mesmo arquivo não duplica nada, por nenhum dos dois caminhos.
 
 Menu **🗂️ Carteiras**. É onde as sócias dividem os criadores entre as gestoras.
 
+**Carteira automática:** todo criador novo da Hera que entrar pela leitura do Backstage vai direto para a carteira da **gestora padrão** (Configurações → Configurações da agência → "gestora padrão dos criadores novos"). Os grupos parceiros com a caixinha **"fica fora da carteira automática"** marcada (Configurações → Grupos parceiros; hoje Lunow e Impulse) não entram. Parceiro novo que também deva ficar de fora: marque a caixinha dele. A gestora padrão pode passar um criador da carteira dela para outra gestora, no quadro **Carteira** da ficha.
+
 **Passar criadores de uma carteira para outra:**
 
 1. Em **Criadores**, escolha a carteira no filtro (ou "Sem gestora") e clique em **Filtrar**.

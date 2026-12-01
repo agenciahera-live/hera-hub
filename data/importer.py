@@ -19,6 +19,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from core.bootstrap import REQUIRED_FIELDS
+from core.access import auto_assign_new
 from core.models import AgencySettings, PartnerGroup
 from crm.models import Creator, CreatorStatus, CreatorUsername, ExitRecord
 
@@ -359,6 +360,7 @@ def _commit(batch, recalc=True):
             row.previous = {"created_creator": True}
             row.creator = creator
             row.save(update_fields=["previous", "creator"])
+            auto_assign_new(creator, settings_)  # carteira automática (01/12/2026); "Desfazer" apaga junto com o criador
         else:
             changed = []
             pg = _partner_group(agency, p.get("group"))

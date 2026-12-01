@@ -158,10 +158,11 @@
   <section class="card"><h2>Carteira</h2>
     <p>Gestora atual: <b>{% if manager %}{{ manager.get_full_name|default:manager.email }}{% else %}nenhuma{% endif %}</b></p>
     {% if c.suggested_agent_email %}<p><small>Sugestão do Backstage (Agente): {{ c.suggested_agent_email }}</small></p>{% endif %}
-    {% if 'admin' in hera_roles %}<form method="post" action="{% url 'g_creator_action' c.pk %}" class="row" style="gap:8px">{% csrf_token %}<input type="hidden" name="a" value="assign">
+    {% if can_reassign %}<form method="post" action="{% url 'g_creator_action' c.pk %}" class="row" style="gap:8px">{% csrf_token %}<input type="hidden" name="a" value="assign">
       <select name="manager">{% for m in managers %}<option value="{{ m.pk }}" {% if manager and m.pk == manager.pk %}selected{% endif %}>{{ m.get_full_name|default:m.email }}</option>{% endfor %}</select><button class="btn btn-sm btn-purple">Atribuir</button></form>
-      <p><small>Para passar vários criadores de uma vez, use a tela <a href="{% url 'g_portfolios' %}">Carteiras</a>. O histórico do criador vai junto.</small></p>{% endif %}
-    <ul class="list" style="margin-top:8px">{% for a in assign_history %}<li><small>{{ a.manager.get_full_name|default:a.manager.email }} · {{ a.valid_from|date:"d/m/Y" }}{% if a.valid_to %} → {{ a.valid_to|date:"d/m/Y" }}{% else %} → hoje{% endif %}{% if a.assigned_by %} · por {{ a.assigned_by.first_name|default:a.assigned_by.email }}{% endif %}</small></li>{% endfor %}</ul>
+      {% if 'admin' in hera_roles %}<p><small>Para passar vários criadores de uma vez, use a tela <a href="{% url 'g_portfolios' %}">Carteiras</a>. O histórico do criador vai junto.</small></p>
+      {% else %}<p><small>Passar para outra gestora tira o criador da sua carteira: você deixa de ver a ficha. O histórico do criador vai junto.</small></p>{% endif %}{% endif %}
+    <ul class="list" style="margin-top:8px">{% for a in assign_history %}<li><small>{{ a.manager.get_full_name|default:a.manager.email }} · {{ a.valid_from|date:"d/m/Y" }}{% if a.valid_to %} → {{ a.valid_to|date:"d/m/Y" }}{% else %} → hoje{% endif %}{% if a.assigned_by %} · por {{ a.assigned_by.first_name|default:a.assigned_by.email }}{% elif a.automatic %} · automática (gestora padrão){% endif %}</small></li>{% endfor %}</ul>
   </section>
   {% if onboarding and onboarding.active %}<section class="card"><h2>Onboarding · Dia {{ onboarding.day }}</h2><p>{{ onboarding.valid_days }}/5 dias válidos · {{ onboarding.hours|hours }}/15h {% if onboarding.met %}<span class="pill cyan">meta cumprida</span>{% elif onboarding.at_risk %}<span class="pill pink">em risco</span>{% endif %}</p></section>{% endif %}
   <section class="card"><h2>Campanha do momento</h2>

@@ -167,7 +167,7 @@ class OnboardingItemAdmin(AgencyScopedAdmin):
 
 @admin.register(PartnerGroup)
 class PartnerGroupAdmin(AgencyScopedAdmin):
-    list_display = ("name", "is_direct", "streamer_access_enabled")
+    list_display = ("name", "is_direct", "streamer_access_enabled", "outside_auto_portfolio")
 
 
 @admin.register(ReferralBand)
@@ -182,6 +182,14 @@ class ReferralBandAdmin(AgencyScopedAdmin):
 class AgencySettingsAdmin(AgencyScopedAdmin):
     def has_add_permission(self, request):
         return False
+
+    def formfield_for_foreignkey(self, db_field, request, **kwargs):
+        if db_field.name == "default_manager":  # só gestoras ativas da agência (carteira automática, 01/12/2026)
+            from django.contrib.auth import get_user_model
+
+            kwargs["queryset"] = get_user_model().objects.filter(
+                memberships__agency=get_agency(request.user), memberships__role="gestora", memberships__active=True).distinct()
+        return super().formfield_for_foreignkey(db_field, request, **kwargs)
 
 
 @admin.register(Membership)

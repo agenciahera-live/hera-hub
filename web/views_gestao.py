@@ -16,7 +16,7 @@ from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
-from core.access import (assign_manager, can_contact_creator, can_edit_creator, covers_creator, get_agency, scoped_creators,
+from core.access import (assign_manager, can_contact_creator, can_edit_creator, can_reassign, covers_creator, get_agency, scoped_creators,
                          staff_roles, unassign_manager, visible_creators)
 from core.models import AgencySettings, AppEvent, AuditLog, Role
 from crm import absence, first_access, referrals
@@ -266,6 +266,7 @@ def creator_detail(request, pk):
             ctx["test_lock"] = settings_.app_test_only_testers and not c.app_tester  # passo 3.7
         ctx["assign_history"] = c.assignments.select_related("manager", "assigned_by").order_by("-valid_from")
         ctx["managers"] = _active_managers(c.agency)
+        ctx["can_reassign"] = can_reassign(request.user, c)
         ctx["onboarding"] = E.onboarding_status(c, snaps, settings_)
         ctx["timeline"] = timeline(c)
         ctx["reminders"] = c.reminders.filter(done_at__isnull=True)
@@ -570,12 +571,14 @@ def creator_action(request, pk):
         elif tag in dict(C.TAG_CHOICES):
             C.CreatorTag.objects.create(creator=c, tag=tag, set_by=request.user)
     elif a == "assign":
-        if Role.ADMIN not in request.roles:
+        if not can_reassign(request.user, c):  # sócias, ou a gestora padrão na carteira dela (01/12/2026)
             raise PermissionDenied
-        mgr = get_object_or_404(User, pk=request.POST.get("manager"), memberships__agency=c.agency, memberships__role=Role.GESTORA,
-                                memberships__active=True)
+        mgr = get_object_or_404(User.objects.distinct(), pk=request.POST.get("manager"), memberships__agency=c.agency,
+                                memberships__role=Role.GESTORA, memberships__active=True)
         assign_manager(c, mgr, by=request.user)
         messages.success(request, f"Carteira atualizada: {mgr.get_full_name() or mgr.email}. O histórico do criador foi junto.")
+        if Role.ADMIN not in request.roles and mgr.pk != request.user.pk:
+            return redirect("g_creators")  # a gestora que passou o criador deixa de ver a ficha
     elif a == "onboarding":
         co = get_object_or_404(C.CreatorOnboarding, pk=request.POST.get("item"), creator=c)
         co.done = not co.done

@@ -136,7 +136,8 @@ class CreatorUsername(models.Model):
 
 
 class PortfolioAssignment(models.Model):
-    """Carteira gestora ↔ creator, com histórico. Atribuição manual (decisão 29/09)."""
+    """Carteira gestora ↔ creator, com histórico. Atribuição pelas sócias (decisão 29/09); criador novo entra na
+    carteira da gestora padrão (`automatic`, decisão de 01/12/2026; ver core.access.auto_assign_new)."""
 
     creator = models.ForeignKey(Creator, on_delete=models.CASCADE, related_name="assignments")
     manager = models.ForeignKey(User, on_delete=models.CASCADE, related_name="portfolio")
@@ -144,6 +145,7 @@ class PortfolioAssignment(models.Model):
     valid_to = models.DateTimeField(null=True, blank=True)
     assigned_by = models.ForeignKey(User, null=True, blank=True, on_delete=models.SET_NULL, related_name="+",
                                     verbose_name="quem atribuiu")
+    automatic = models.BooleanField("carteira automática (gestora padrão)", default=False)
 
     class Meta:
         indexes = [models.Index(fields=["manager", "valid_to"])]

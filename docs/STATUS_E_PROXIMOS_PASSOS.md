@@ -595,6 +595,15 @@ Lembrete: quase tudo aparece no app do criador, e o teste do app (passo 3.7) ain
 | 5.4 Cursos extras | Liberação para vários de uma vez e seção na Hera Academy | ✅ 30/11, não publicado (detalhes abaixo) |
 | 5.5 IA nos rascunhos | Trecho da mensagem, resumo antes do 1:1, anotações em plano de ação; só na gestão, nunca envia | Pulado por enquanto (decisão da Mariana de 30/11); volta só com pedido dela |
 
+### Carteira automática (pedido de 01/12/2026)
+
+- **O que é:** todo criador novo da Hera que a leitura do Backstage trouxer (porta automática ou planilha) entra direto na carteira da **gestora padrão** (hoje a Ana). Muda a regra "carteira atribuída manualmente, pelas sócias" (CLAUDE.md, regra 9).
+- **Decisões da Mariana (01/12):** 1A só os criadores novos (quem já estava sem carteira continua sem; as sócias distribuem em Carteiras); 2A a gestora padrão pode passar um criador da carteira dela para outra gestora, na ficha (as outras gestoras não; a escolha da gestora padrão fica com as sócias); 3B ficam fora só Lunow e Impulse, e um grupo novo entra até alguém marcar a caixinha dele.
+- **Onde se configura:** Configurações → Configurações da agência → "gestora padrão dos criadores novos" (`AgencySettings.default_manager`; só gestoras ativas na lista; vazio = ninguém entra sozinho em carteira). Cada grupo parceiro tem "fica fora da carteira automática" (`PartnerGroup.outside_auto_portfolio`); a migração `core/0020` marca os grupos com "Lunow" ou "Impulse" no nome.
+- **Regras (`core/access.py`: `auto_assign_new`, `can_reassign`):** só na criação do criador pela importação (`data/importer.py`); nunca para quem já teve carteira; fica de fora quem chegou sem grupo na leitura (não dá para saber se é da Hera; caso raro da planilha Task). Gestora padrão desativada = ninguém recebe. A carteira automática fica marcada (`PortfolioAssignment.automatic`, migração `crm/0021`) e a ficha mostra "automática (gestora padrão)" no histórico. "Desfazer importação" apaga a carteira junto com o criador criado pelo lote. Quando a gestora padrão passa o criador para outra, ela volta para a lista de criadores (deixa de ver a ficha).
+- **Testes:** `tests/test_carteira_automatica.py` (13). 418 testes ok.
+- **Conferir depois de publicar:** em Configurações → Grupos parceiros, se a Lunow e a Impulse aparecem com a caixinha marcada (os nomes vêm do Backstage); e escolher a Ana em Configurações da agência.
+
 ### Aulas de idiomas ao vivo na Hera Academy (pedido de 30/11/2026)
 
 - **O que é:** a Hera tem dois grupos de WhatsApp com aulas ao vivo (Inglês e Espanhol), não gravadas. Na Hera Academy, logo abaixo da aula em destaque, entra o cartão "Aulas de idiomas ao vivo" com um botão por idioma ("🇺🇸 Inglês · entrar no grupo", "🇪🇸 Espanhol · entrar no grupo"), que abre o convite do grupo.

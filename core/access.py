@@ -120,7 +120,7 @@ def can_contact_creator(user, creator):
 
 
 # ------------------------------------------------------------------ carteira
-def assign_manager(creator, manager, by=None):
+def assign_manager(creator, manager, by=None, automatic=False):
     """Troca a gestora do creator mantendo o histórico. O histórico do criador (contatos, notas, 1:1) vai junto,
     porque pertence ao criador: a nova gestora passa a ver tudo, e a anterior deixa de ver."""
     from crm.models import PortfolioAssignment
@@ -130,9 +130,44 @@ def assign_manager(creator, manager, by=None):
     if current and current.manager_id == manager.id:
         return current
     creator.assignments.filter(valid_to__isnull=True).update(valid_to=now)
-    return PortfolioAssignment.objects.create(creator=creator, manager=manager, valid_from=now, assigned_by=by)
+    return PortfolioAssignment.objects.create(creator=creator, manager=manager, valid_from=now, assigned_by=by,
+                                              automatic=automatic)
 
 
 def unassign_manager(creator):
     """Tira o creator da carteira atual (fica sem gestora, só com as sócias). O histórico fica guardado."""
     return creator.assignments.filter(valid_to__isnull=True).update(valid_to=timezone.now())
+
+
+def default_manager(agency, settings_=None):
+    """A gestora padrão dos criadores novos (Configurações da agência), se ainda for gestora ativa da agência."""
+    from .models import AgencySettings
+
+    st = settings_ or AgencySettings.objects.filter(agency=agency).first()
+    if not st or not st.default_manager_id:
+        return None
+    ok = Membership.objects.filter(user_id=st.default_manager_id, agency=agency, role=Role.GESTORA, active=True).exists()
+    return st.default_manager if ok else None
+
+
+def auto_assign_new(creator, settings_=None):
+    """Carteira automática (decisão de 01/12/2026): o criador novo entra na carteira da gestora padrão.
+    Fica de fora quem vem de grupo marcado "fica fora da carteira automática" (Lunow, Impulse) e quem chegou sem
+    grupo na leitura (não dá para saber se é da Hera). Só para criador sem carteira nenhuma até hoje: nunca desfaz
+    uma escolha das sócias. Devolve a carteira criada ou None."""
+    pg = creator.partner_group
+    if pg is None or pg.outside_auto_portfolio or creator.assignments.exists():
+        return None
+    mgr = default_manager(creator.agency, settings_)
+    return assign_manager(creator, mgr, automatic=True) if mgr else None
+
+
+def can_reassign(user, creator):
+    """Quem pode passar o criador para outra carteira: as sócias, ou a gestora padrão para os criadores da carteira dela."""
+    roles = staff_roles(user)
+    if Role.ADMIN in roles:
+        return True
+    if Role.GESTORA not in roles:
+        return False
+    mgr = default_manager(creator.agency)
+    return bool(mgr and mgr.pk == user.pk and can_edit_creator(user, creator))
