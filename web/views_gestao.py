@@ -238,6 +238,63 @@ def creators(request):
     })
 
 
+def _header_alerts(c, ctx, settings_):
+    """Alertas do cabeçalho da ficha, com a cor pela gravidade (pedido de 01/12/2026). Só mostram o que já existe:
+    nenhuma regra nova. Vermelho: sem LIVE há 4 dias ou mais, caso de restrição ou banimento aberto. Amarelo: cadastro
+    pendente, não entrou no app, lembrete vencido ou para hoje."""
+    out = []
+    dwl = ctx.get("dias_sem_live")
+    if dwl is not None and dwl >= 4:
+        out.append(("red", f"Sem LIVE há {dwl} dias"))
+    case = ctx.get("open_case")
+    if case:
+        out.append(("red", f"{case.get_kind_display()} · caso aberto, dia {case.days_open()}"))
+    if c.status == C.CreatorStatus.PENDENTE:
+        out.append(("yellow", "Cadastro pendente"))
+    left = c.status in (C.CreatorStatus.SAIU, C.CreatorStatus.ANONIMIZADO)
+    no_app_group = c.partner_group_id and not c.partner_group.streamer_access_enabled
+    if not c.user_id and not left and not no_app_group:
+        out.append(("yellow", "Não entrou no app"))
+    today = timezone.localdate()
+    due = c.reminders.filter(done_at__isnull=True, due_date__lte=today).order_by("due_date").first()
+    if due:
+        out.append(("yellow", "Lembrete para hoje" if due.due_date == today else f"Lembrete vencido ({due.due_date:%d/%m})"))
+    return out
+
+
+def _weeks_for_screen(snaps):
+    """ "Semana a semana" da ficha: cada linha é uma semana de segunda a domingo (cortada na virada do mês), a mais
+    recente primeiro. Os números são os de data.engine.weekly_intervals, sem conta nova. Quando um período chegou numa
+    leitura só (ex.: o mês importado de uma vez), não dá para dividir por semana: a linha mostra o período de verdade
+    e diz que é acumulado, em vez de parecer uma semana (pedido de 01/12/2026, ficha do @thiagofranco020)."""
+    rows = []
+    for w in E.weekly_intervals(snaps):
+        mon = w.end - dt.timedelta(days=w.end.weekday())
+        start, end = max(mon, E.month_start(w.end)), min(mon + dt.timedelta(days=6), E.month_end(w.end))
+        # leitura que não cabe na semana (folga de 2 dias, a mesma de data.states.weeks_readable): mostra as datas reais;
+        # se passa de uma semana, é "acumulado"
+        real = w.start < start - dt.timedelta(days=2)
+        lumped = real and (w.end - w.start).days >= 8
+        rows.append({"iv": w, "start": w.start if real else start, "end": w.end if real else end,
+                     "lumped": lumped, "partial": not real and w.end < end, "until": w.end})
+    return list(reversed(rows))
+
+
+def _last_closed_month(c, today, months):
+    """O último mês fechado para o cartão "Mês atual" (dia 1 a 10, sem leitura do mês ainda). O mês fechado vem de
+    MonthlyResult; sem ele, a última leitura do mês passado ("até dd/mm")."""
+    prev = E.prev_month(today)
+    mr = next((m for m in months if m.month == prev), None)
+    if mr:
+        return {"month": prev, "closed": True, "diamonds": mr.diamonds, "hours": mr.live_seconds / 3600,
+                "valid_days": mr.valid_days, "tier": mr.tier}
+    s = E.latest_in_month(c, prev)
+    if s:
+        return {"month": prev, "closed": s.period_end >= E.month_end(prev), "until": s.period_end, "diamonds": s.diamonds,
+                "hours": s.live_seconds / 3600, "valid_days": s.valid_days, "tier": None}
+    return None
+
+
 @staff_required()
 def creator_detail(request, pk):
     c = _creator(request, pk)
@@ -254,12 +311,19 @@ def creator_detail(request, pk):
     ctx["can_contact"] = ctx["can_edit"] or ctx["covering"]
     ctx["tier"], _ = E.official_tier(c, today)
     ctx["phase"] = phases.phase_for(c, snaps, settings_, today)
+    ctx["dias_sem_live"] = E.days_without_live(snaps)
+    ctx["open_case"] = c.account_cases.filter(resolved_at__isnull=True).first()
+    ctx["header_alerts"] = _header_alerts(c, ctx, settings_)
     if tab == "visao":
         ctx["radar"] = phases.graduation_radar_row(c, snaps, settings_, today)
         ctx["week"] = states.week_state(c, snaps, today)
         ctx["paces"] = E.month_paces(c, snap) if snap else {}
         ctx["months"] = list(MonthlyResult.objects.filter(creator=c).order_by("-month")[:8])
-        ctx["intervals"] = list(reversed(E.weekly_intervals(snaps)))[:8]
+        ctx["intervals"] = _weeks_for_screen(snaps)[:8]
+        ctx["intervals_lumped"] = any(r["lumped"] for r in ctx["intervals"])
+        # dia 1 a 10 sem leitura do mês: o cartão "Mês atual" mostra o último mês fechado (pedido de 01/12/2026)
+        if not snap and today.day <= 10:
+            ctx["closed_month"] = _last_closed_month(c, today, ctx["months"])
         ctx["tags"] = list(c.tags.all())
         ctx["all_tags"] = C.TAG_CHOICES
         ctx["notes"] = c.notes.select_related("author")[:20]
@@ -273,11 +337,15 @@ def creator_detail(request, pk):
         ctx["assign_history"] = c.assignments.select_related("manager", "assigned_by").order_by("-valid_from")
         ctx["managers"] = _active_managers(c.agency)
         ctx["can_reassign"] = can_reassign(request.user, c)
-        ctx["onboarding"] = E.onboarding_status(c, snaps, settings_)
+        ob = E.onboarding_status(c, snaps, settings_)
+        ctx["onboarding"] = ob
+        if ob and ob["active"]:  # cartão no topo da coluna principal, com as barras (pedido de 01/12/2026)
+            ctx["ob_target_days"], ctx["ob_target_hours"] = settings_.onboarding_valid_days, settings_.onboarding_hours
+            ctx["ob_pct_days"] = ob["valid_days"] / settings_.onboarding_valid_days if settings_.onboarding_valid_days else 1
+            ctx["ob_pct_hours"] = ob["hours"] / settings_.onboarding_hours if settings_.onboarding_hours else 1
         ctx["timeline"] = timeline(c)
         ctx["reminders"] = c.reminders.filter(done_at__isnull=True)
         ctx["last_stop"] = c.stop_reasons.first()
-        ctx["open_case"] = c.account_cases.filter(resolved_at__isnull=True).first()
         ctx["case_kinds"], ctx["visit_scores"] = C.AccountCase.KINDS, C.Visit.SCORES
         ctx["visits"] = c.visits.select_related("author")[:5]
         ctx["escalate_days"] = settings_.restriction_escalate_days
@@ -305,7 +373,6 @@ def creator_detail(request, pk):
         visible = campaign_rules.creator_campaigns(c, facts, today, pick=ctx["campaign_pick"] or False)
         ctx["campaign_auto"] = campaign_rules.suggest(visible, campaign_rules.profile(snaps))
         ctx["campaign_options"] = campaign_rules.creator_campaigns(c, facts, today, pick=False, include_unfocused=True)
-        ctx["dias_sem_live"] = E.days_without_live(snaps)
         # Meu plano (passo 3.6): a gestão lê o que o criador escolheu, sem editar
         from engage import plan as plan_rules
 
@@ -327,6 +394,12 @@ def creator_detail(request, pk):
 
         ctx["summary_month"] = E.prev_month(today)
         ctx["month_summary"] = month_summary.for_month(c, ctx["summary_month"], month_summary.extra_for(c, today))
+        # cartões vazios viram uma linha só (pedido de 01/12/2026); com conteúdo, o cartão volta normal
+        ctx["empty"] = {"campaigns": not ctx["campaigns"], "awards": not ctx["awards"],
+                        "plan": not ctx["creator_plan"]["has_plan"], "academy": not ctx["academy_sum"].total}
+        ctx["empty_line"] = [txt for key, txt in (("campaigns", "sem campanhas"), ("awards", "sem prêmios"),
+                                                  ("plan", "plano não montado"), ("academy", "Academy sem aulas abertas"))
+                             if ctx["empty"][key]]
     elif tab == "1a1":
         from crm import one_on_one
 

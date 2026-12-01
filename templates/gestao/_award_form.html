@@ -1,0 +1,12 @@
+{# Registrar prêmio de campanha na ficha (passo 4.6). Usado no cartão Prêmios e na linha de cartões vazios. #}
+<details style="margin-top:8px"><summary><small>Registrar prêmio que o criador ganhou</small></summary>
+  <form method="post" action="{% url 'g_creator_action' c.pk %}" style="margin-top:6px" x-data="{k: 'diamantes'}">{% csrf_token %}<input type="hidden" name="a" value="award_add">
+    <label>Campanha</label><select name="campaign"><option value="">— outra (escreva abaixo) —</option>{% for cp in award_campaigns %}<option value="{{ cp.pk }}">{{ cp.name }} ({{ cp.start|date:"d/m" }}–{{ cp.end|date:"d/m" }})</option>{% endfor %}</select>
+    <input type="text" name="campaign_name" maxlength="120" placeholder="Nome da campanha, se não está na lista" style="margin-top:4px">
+    <label>O que ganhou</label><input type="text" name="title" maxlength="160" placeholder="Ex.: 1º lugar">
+    <label>Tipo</label><select name="kind" x-model="k">{% for v, l in award_kinds %}<option value="{{ v }}">{{ l }}</option>{% endfor %}</select>
+    <div x-show="k === 'diamantes'"><label>Diamantes</label><input type="number" name="diamonds" min="1"></div>
+    <div x-show="k === 'pix'" x-cloak><label>Valor do Pix (R$)</label><input type="text" name="value" inputmode="decimal" placeholder="200,00"></div>
+    <label>Ganhou em</label><input type="date" name="won_on" value="{{ today|date:'Y-m-d' }}">
+    <label>Observação (opcional)</label><input type="text" name="note" maxlength="240">
+    <button class="btn btn-sm btn-purple" style="margin-top:6px">Registrar e pedir aprovação das sócias</button></form></details>

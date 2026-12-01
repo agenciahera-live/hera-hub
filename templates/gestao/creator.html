@@ -3,21 +3,22 @@
 {% block extra_head %}{% if tab == 'conquistas' %}<link rel="stylesheet" href="{% static 'css/conquistas.css' %}">{% endif %}{% endblock %}
 {% block content %}
 <a href="{% url 'g_creators' %}"><small>← Criadores</small></a>
-<div class="row between" style="flex-wrap:wrap;margin:6px 0 12px">
-  <div class="row"><div class="tier-badge"><div>{{ tier }}<small>TIER</small></div></div>
-    <div><h1 style="margin:0">@{{ c.username }}</h1><small>{{ c.display_name }} · {{ facts.group }} · {{ c.get_status_display }} · {{ c.partner_group.name|default:"" }} · ID {{ c.tiktok_id }}</small></div></div>
+{# Cabeçalho (ajustes de 01/12/2026): @ menor e sem caixa alta; alertas com a cor pela gravidade #}
+<div class="row between creator-head">
+  <div class="row" style="gap:12px;align-items:center"><div class="tier-badge sm"><div>{{ tier }}<small>TIER</small></div></div>
+    <div><h1 class="creator-handle">@{{ c.username|lower }}</h1><small>{{ c.display_name }} · {{ facts.group }} · {{ c.get_status_display }}{% if c.partner_group.name %} · {{ c.partner_group.name }}{% endif %} · ID {{ c.tiktok_id }}</small></div></div>
   <div class="row" style="gap:8px">
     {% if phone %}<a class="btn btn-wa btn-sm" href="https://wa.me/{{ phone|cut:' '|cut:'+'|cut:'-'|cut:'('|cut:')' }}" target="_blank" rel="noopener">WhatsApp</a>{% endif %}
   </div>
 </div>
-<p style="margin:0 0 12px"><span class="pill {% if phase.code == 'pausa' %}pink{% elif phase.code == 'saida' %}gray{% else %}cyan{% endif %}">Fase: {{ phase.label }}</span>
-  {% if phase.code == 'pausa' %}<span class="pill gray">antes: {{ phase.base_label }}</span>{% endif %}
-  {% if c.track %}<span class="pill">{{ c.get_track_display }}</span>{% endif %}{% if c.niche %} <span class="pill">{{ c.get_niche_display }}</span>{% endif %}{% if c.does_battles == 'nao' %} <span class="pill">não faz batalha</span>{% endif %}
-  {% if phase.detail %}<small style="margin-left:6px">{{ phase.detail }}</small>{% endif %}</p>
-{% if week %}<p style="margin:0 0 12px"><span class="pill {% if week.state == 'queda' or week.state == 'sem_live' or week.state == 'inativo' %}pink{% elif week.state == 'subindo' %}cyan{% else %}gray{% endif %}">Semana: {{ week.label }}</span>
-  <span class="pill gray">Segmento: {{ week.segment_label }}</span> <span class="pill {% if week.priority == 1 %}pink{% else %}gray{% endif %}">Prioridade {{ week.priority }}</span>
-  {% for s in week.signals %}<span class="pill gold">{{ s }}</span> {% endfor %}
-  <small style="margin-left:6px">Semana de {{ week.week.start|date:"d/m" }} a {{ week.week.end|date:"d/m" }}: {{ week.week.diamonds|intbr }} 💎{% if week.pct is not None %} ({% if week.pct >= 0 %}+{% endif %}{{ week.pct }}% contra o normal de {{ week.base|intbr }}){% endif %}, {{ week.week.hours|hours }}h, {{ week.week.valid_days }} dias válidos.</small></p>{% endif %}
+{% if header_alerts or week.signals %}<div class="chips-row">{% for color, txt in header_alerts %}<span class="chip {{ color }}">{% if color == 'red' %}⚠️ {% endif %}{{ txt }}</span>{% endfor %}
+  {% for s in week.signals %}<span class="chip yellow">{{ s }}</span>{% endfor %}</div>{% endif %}
+<div class="chips-row"><span class="chip gray">Fase: {{ phase.label }}</span>
+  {% if phase.code == 'pausa' %}<span class="chip gray">antes: {{ phase.base_label }}</span>{% endif %}
+  {% if week %}<span class="chip gray">Semana: {{ week.label }}</span><span class="chip gray">Segmento: {{ week.segment_label }}</span><span class="chip gray">Prioridade {{ week.priority }}</span>{% endif %}
+  {% if c.track %}<span class="chip gray">{{ c.get_track_display }}</span>{% endif %}{% if c.niche %}<span class="chip gray">{{ c.get_niche_display }}</span>{% endif %}{% if c.does_battles == 'nao' %}<span class="chip gray">não faz batalha</span>{% endif %}</div>
+{% with sem_live=phase.detail|slice:":8" %}{% if phase.detail and sem_live != "Sem LIVE" or week %}<p class="head-notes"><small>{% if phase.detail and sem_live != "Sem LIVE" %}{{ phase.detail }} {% endif %}
+  {% if week %}Semana de {{ week.week.start|date:"d/m" }} a {{ week.week.end|date:"d/m" }}: {{ week.week.diamonds|intbr }} 💎{% if week.pct is not None %} ({% if week.pct >= 0 %}+{% endif %}{{ week.pct }}% contra o normal de {{ week.base|intbr }}){% endif %}, {{ week.week.hours|hours }}h, {{ week.week.valid_days }} dias válidos.{% endif %}</small></p>{% endif %}{% endwith %}
 {% if covering %}<ul class="messages"><li><b>Você está cobrindo esta carteira hoje</b>{% if manager %}: {{ manager.get_full_name|default:manager.email }} avisou que não trabalha{% endif %}. Você pode enviar as mensagens, marcar “Enviei”, registrar a resposta e anotar. O resto da ficha é só para leitura, e o acesso termina hoje.</li></ul>{% endif %}
 <nav class="tabs">
   <a href="?tab=visao" class="{% if tab == 'visao' %}on{% endif %}">Visão geral</a>
@@ -32,7 +33,23 @@
 {% if tab == 'visao' %}
 <div class="cols">
 <div>
+  {% if onboarding and onboarding.active %}<section class="card onb-top"><h2>Onboarding · Dia {{ onboarding.day }} {% if onboarding.met %}<span class="pill cyan">meta cumprida</span>{% elif onboarding.at_risk %}<span class="pill pink">em risco</span>{% endif %}</h2>
+    <div class="bar-label"><span>Dias válidos</span><span class="num">{{ onboarding.valid_days }}/{{ ob_target_days }}</span></div>
+    <div class="bar cyan"><i style="width:{{ ob_pct_days|width }}"></i></div>
+    <div class="bar-label"><span>Horas</span><span class="num">{{ onboarding.hours|hours }}/{{ ob_target_hours }}h</span></div>
+    <div class="bar gold"><i style="width:{{ ob_pct_hours|width }}"></i></div>
+    <p style="margin:8px 0 0"><small>Regra do TikTok: {{ ob_target_days }} dias válidos e {{ ob_target_hours }}h até {{ onboarding.end|date:"d/m" }}. <a href="?tab=onboarding">Ver o onboarding</a></small></p>
+  </section>{% endif %}
   <section class="card">
+    {% if not snap and closed_month %}{% with m=closed_month %}
+    <h2>{{ m.month|date:"F"|capfirst }} ({% if m.closed %}fechado{% else %}até {{ m.until|date:"d/m" }}{% endif %}) <small>ainda sem leitura de {{ today|date:"F" }}</small></h2>
+    <div class="kpis">
+      <div class="kpi"><b class="num">{{ m.diamonds|intbr }}</b><span>diamantes</span></div>
+      <div class="kpi"><b class="num">{{ m.hours|hours }}h</b><span>horas</span></div>
+      <div class="kpi"><b class="num">{{ m.valid_days }}</b><span>dias válidos</span></div>
+      {% if m.tier %}<div class="kpi"><b class="num">{{ m.tier }}</b><span>Tier do mês</span></div>{% endif %}
+    </div>{% endwith %}
+    {% else %}
     <h2>Mês atual {% if snap %}<small>até {{ snap.period_end|date:"d/m" }}</small>{% endif %}</h2>
     {% if snap %}
     <div class="kpis">
@@ -45,6 +62,7 @@
     </div>
     <p><small>Batalhas: {{ snap.battles }} · Transmissões: {{ snap.streams }} · Novos seguidores: {{ snap.new_followers }} · Nível TikTok: {{ snap.level_status|default:"—" }} · Graduação: {{ snap.graduation_status|default:"—" }}{% if dias_sem_live is not None %} · Sem LIVE há {{ dias_sem_live }} dia(s){% endif %}</small></p>
     {% else %}<p class="empty">Sem dados do mês atual ainda.</p>{% endif %}
+    {% endif %}
   </section>
   {% if radar %}<section class="card"><h2>Graduação <small>janela até {{ radar.window_end|date:"d/m" }}{% if radar.last_month %} · <b>último mês</b>{% endif %}</small></h2>
     <p><span class="pill {% if radar.status == 'graduou' %}cyan{% elif radar.status == 'no_ritmo' or radar.status == 'conferir' %}gold{% elif radar.status == 'acelerar' %}pink{% else %}gray{% endif %}">{{ radar.status_label }}</span>{% if radar.potential %} <span class="pill">potencial de graduação: 1:1 todo mês</span>{% endif %}
@@ -52,7 +70,8 @@
     <p><small>Regra do TikTok. <a href="{% url 'g_graduation' %}">Ver o radar de graduação</a></small></p></section>{% endif %}
   <section class="card"><h2>Semana a semana</h2>
     <div class="table-wrap"><table class="t num"><thead><tr><th>Período</th><th>💎</th><th>Horas</th><th>Dias válidos</th><th>Batalhas</th></tr></thead>
-    <tbody>{% for iv in intervals %}<tr><td>{{ iv.start|date:"d/m" }}–{{ iv.end|date:"d/m" }}</td><td>{{ iv.diamonds|intbr }}</td><td>{{ iv.hours|hours }}</td><td>{{ iv.valid_days }}</td><td>{{ iv.battles }}</td></tr>{% empty %}<tr><td colspan="5" class="empty">Sem dados.</td></tr>{% endfor %}</tbody></table></div></section>
+    <tbody>{% for r in intervals %}<tr{% if r.lumped %} class="muted"{% endif %}><td>{{ r.start|date:"d/m" }}–{{ r.end|date:"d/m" }}{% if r.lumped %}<br><small>acumulado: chegou numa leitura só</small>{% elif r.partial %}<br><small>parcial, até {{ r.until|date:"d/m" }}</small>{% endif %}</td><td>{{ r.iv.diamonds|intbr }}</td><td>{{ r.iv.hours|hours }}</td><td>{{ r.iv.valid_days }}</td><td>{{ r.iv.battles }}</td></tr>{% empty %}<tr><td colspan="5" class="empty">Sem dados.</td></tr>{% endfor %}</tbody></table></div>
+    {% if intervals_lumped %}<p><small class="muted">“Acumulado” é um período que chegou numa importação só (ex.: o mês importado de uma vez). Não dá para dividir por semana; as semanas seguintes aparecem separadas.</small></p>{% endif %}</section>
   <section class="card"><h2>Histórico mensal</h2>
     <div class="table-wrap"><table class="t num"><thead><tr><th>Mês</th><th>💎</th><th>Horas</th><th>Dias válidos</th><th>Tier</th><th>Fonte</th></tr></thead>
     <tbody>{% for m in months %}<tr><td>{{ m.month|date:"m/Y" }}</td><td>{{ m.diamonds|intbr }}</td><td>{{ m.live_seconds|secs_hours }}</td><td>{{ m.valid_days }}</td><td>{{ m.tier }}</td><td><small>{{ m.source }}</small></td></tr>{% empty %}<tr><td colspan="6" class="empty">Sem meses fechados.</td></tr>{% endfor %}</tbody></table></div></section>
@@ -164,7 +183,6 @@
       {% else %}<p><small>Passar para outra gestora tira o criador da sua carteira: você deixa de ver a ficha. O histórico do criador vai junto.</small></p>{% endif %}{% endif %}
     <ul class="list" style="margin-top:8px">{% for a in assign_history %}<li><small>{{ a.manager.get_full_name|default:a.manager.email }} · {{ a.valid_from|date:"d/m/Y" }}{% if a.valid_to %} → {{ a.valid_to|date:"d/m/Y" }}{% else %} → hoje{% endif %}{% if a.assigned_by %} · por {{ a.assigned_by.first_name|default:a.assigned_by.email }}{% elif a.automatic %} · automática (gestora padrão){% endif %}</small></li>{% endfor %}</ul>
   </section>
-  {% if onboarding and onboarding.active %}<section class="card"><h2>Onboarding · Dia {{ onboarding.day }}</h2><p>{{ onboarding.valid_days }}/5 dias válidos · {{ onboarding.hours|hours }}/15h {% if onboarding.met %}<span class="pill cyan">meta cumprida</span>{% elif onboarding.at_risk %}<span class="pill pink">em risco</span>{% endif %}</p></section>{% endif %}
   <section class="card"><h2>Campanha do momento</h2>
     {% if campaign_pick %}{% if campaign_pick.campaign %}<p><b>{{ campaign_pick.campaign.name }}</b><br><small>Escolhida por {{ campaign_pick.picked_by.first_name|default:campaign_pick.picked_by.email|default:"a gestão" }} em {{ campaign_pick.picked_at|date:"d/m" }}. A escolha da gestão vence a sugestão do app.</small></p>
       {% else %}<p><small>Nenhuma campanha do momento por escolha da gestão ({{ campaign_pick.picked_at|date:"d/m" }}).</small></p>{% endif %}
@@ -199,7 +217,11 @@
       <button class="btn btn-sm btn-purple">Marcar sinal</button></form>{% endif %}
     <p style="margin-top:6px"><small>Playbook: um sinal, anotar e observar. Dois ou mais, conversa em até 48 horas e aviso às sócias (a fila e o sininho fazem isso sozinhos).</small></p>
   </section>{% endif %}
-  <section class="card" id="premios"><h2>Prêmios <small>premiações de campanha</small></h2>
+  {% if empty_line %}<section class="card empty-line" id="vazios"><p style="margin:0"><small class="muted">{{ empty_line|join:" · "|capfirst }}</small></p>
+    {% if empty.awards and can_edit %}{% include "gestao/_award_form.html" %}{% endif %}
+    {% if empty.academy and academy_mods %}<details style="margin-top:6px"><summary><small>Módulos da Hera Academy</small></summary>{% include "gestao/_academy_modules.html" %}</details>{% endif %}
+  </section>{% endif %}
+  {% if not empty.awards %}<section class="card" id="premios"><h2>Prêmios <small>premiações de campanha</small></h2>
     <ul class="list">{% for a in awards %}<li><b>{{ a.title }}</b> · {{ a.where }} · {{ a.prize_label }}
       <span class="pill {% if a.status == 'entregue' %}cyan{% elif a.status == 'a_entregar' %}gold{% elif a.status == 'recusada' %}gray{% else %}pink{% endif %}">{{ a.status_label }}</span>
       <br><small class="muted">Ganhou em {{ a.won_on|date:"d/m/Y" }}{% if a.delivered_on %} · {% if a.kind == 'pix' %}Pix pago em{% else %}entregue na LIVE de{% endif %} {{ a.delivered_on|date:"d/m/Y" }}{% endif %}{% if a.approval.decision_note %} · sócias: “{{ a.approval.decision_note }}”{% endif %}{% if a.note %} · {{ a.note }}{% endif %}</small>
@@ -207,29 +229,19 @@
         <label style="margin:0"><small>Entregue na LIVE de</small></label><input type="date" name="on" value="{{ today|date:'Y-m-d' }}"><button class="btn btn-sm btn-purple">Entregue</button></form>{% endif %}
       {% if a.kind == 'pix' and a.status == 'a_entregar' %}<br><small>O financeiro paga e marca em Premiações.</small>{% endif %}
     </li>{% empty %}<li class="empty">Nenhum prêmio registrado.</li>{% endfor %}</ul>
-    {% if can_edit %}<details style="margin-top:8px"><summary><small>Registrar prêmio que o criador ganhou</small></summary>
-      <form method="post" action="{% url 'g_creator_action' c.pk %}" style="margin-top:6px" x-data="{k: 'diamantes'}">{% csrf_token %}<input type="hidden" name="a" value="award_add">
-        <label>Campanha</label><select name="campaign"><option value="">— outra (escreva abaixo) —</option>{% for cp in award_campaigns %}<option value="{{ cp.pk }}">{{ cp.name }} ({{ cp.start|date:"d/m" }}–{{ cp.end|date:"d/m" }})</option>{% endfor %}</select>
-        <input type="text" name="campaign_name" maxlength="120" placeholder="Nome da campanha, se não está na lista" style="margin-top:4px">
-        <label>O que ganhou</label><input type="text" name="title" maxlength="160" placeholder="Ex.: 1º lugar">
-        <label>Tipo</label><select name="kind" x-model="k">{% for v, l in award_kinds %}<option value="{{ v }}">{{ l }}</option>{% endfor %}</select>
-        <div x-show="k === 'diamantes'"><label>Diamantes</label><input type="number" name="diamonds" min="1"></div>
-        <div x-show="k === 'pix'" x-cloak><label>Valor do Pix (R$)</label><input type="text" name="value" inputmode="decimal" placeholder="200,00"></div>
-        <label>Ganhou em</label><input type="date" name="won_on" value="{{ today|date:'Y-m-d' }}">
-        <label>Observação (opcional)</label><input type="text" name="note" maxlength="240">
-        <button class="btn btn-sm btn-purple" style="margin-top:6px">Registrar e pedir aprovação das sócias</button></form></details>{% endif %}
+    {% if can_edit %}{% include "gestao/_award_form.html" %}{% endif %}
     <p style="margin-top:6px"><small>Todo prêmio passa pelas sócias. Diamantes: entregue na LIVE e marque aqui. Pix: o financeiro paga e marca em Premiações; sem Pix cadastrado no app, a fila traz a mensagem com o formulário da Hera.</small></p>
-  </section>
-  {% with p=creator_plan %}<section class="card"><h2>Meu plano <small>escolhido pelo criador</small></h2>
+  </section>{% endif %}
+  {% if not empty.plan %}{% with p=creator_plan %}<section class="card"><h2>Meu plano <small>escolhido pelo criador</small></h2>
     {% if p.has_plan %}
     <p style="margin:0 0 6px">Dias de LIVE: {% if p.days_label %}<b>{{ p.days_label }}</b>{% else %}<small>não escolheu</small>{% endif %}</p>
     <ul class="list">{% for x in p.goals %}<li><small>🎯 {{ x.title }}{% if x.status %} · {{ x.status }}{% endif %}</small></li>{% endfor %}
       {% for x in p.done_goals %}<li><small>✅ {{ x.title }} · conseguiu em {{ x.g.done_at|date:"d/m" }}</small></li>{% endfor %}</ul>
     <p style="margin:6px 0 0"><small>Atualizado em {{ p.plan.updated_at|date:"d/m" }}. Só o criador muda o plano. Use para combinar visita e batalha; não compare com o que ele fez.</small></p>
     {% else %}<p><small>O criador ainda não montou o plano no app.</small></p>{% endif %}
-  </section>{% endwith %}
-  <section class="card"><h2>Campanhas</h2><ul class="list">{% for s in campaigns %}<li class="row between"><span>{{ s.campaign.name }}</span><small>{% if s.campaign.metric == 'hours' %}{{ s.value|hours }}h{% else %}{{ s.value|intbr }}{% endif %}{% if s.reached_goal %} ✅{% endif %}</small></li>{% empty %}<li class="empty">Nenhuma.</li>{% endfor %}</ul></section>
-  <section class="card"><h2>Hera Academy</h2>
+  </section>{% endwith %}{% endif %}
+  {% if not empty.campaigns %}<section class="card"><h2>Campanhas</h2><ul class="list">{% for s in campaigns %}<li class="row between"><span>{{ s.campaign.name }}</span><small>{% if s.campaign.metric == 'hours' %}{{ s.value|hours }}h{% else %}{{ s.value|intbr }}{% endif %}{% if s.reached_goal %} ✅{% endif %}</small></li>{% empty %}<li class="empty">Nenhuma.</li>{% endfor %}</ul></section>{% endif %}
+  {% if not empty.academy %}<section class="card"><h2>Hera Academy</h2>
     <details class="academy-sum" style="margin-bottom:12px"><summary style="cursor:pointer"><b>Academy:</b> {% include "gestao/_academy_sum.html" with s=academy_sum %}<small class="muted">Ver as aulas ▾</small></summary>
       <ul class="list" style="margin-top:6px">{% for l, state, when in academy_sum.items %}<li><small>
         {% if state == 'concluida' %}✅ <b>{{ l.title }}</b> · concluída em {{ when|date:"d/m" }}
@@ -247,13 +259,8 @@
         {% for m in academy_open %}<optgroup label="{{ m.course.title }}">{% for l in m.lessons %}<option value="{{ l.pk }}" {% if lesson_pick and lesson_pick.lesson_id == l.pk %}selected{% endif %}>{{ l.title }}{% if l.pk in lessons_done_ids %} (já vista){% endif %}</option>{% endfor %}</optgroup>{% endfor %}
       </select><button class="btn btn-sm btn-purple">Salvar</button></form>{% endif %}
     <h3 style="margin-top:12px">Módulos</h3>
-    <ul class="list">{% for m in academy_mods %}
-      <li class="row between" style="gap:8px;flex-wrap:wrap"><span>{{ m.course.title }} <small class="muted">{{ m.done }}/{{ m.total }}</small><br>
-        <small>{% if m.released %}Liberado antes da hora{% if m.released.released_by %} por {{ m.released.released_by.first_name|default:m.released.released_by.email }}{% endif %} em {{ m.released.released_at|date:"d/m" }}{% elif m.open %}Aberto{% elif m.course.opens_on == "gestao" %}Curso extra: só com liberação{% else %}Fechado. Para o criador: “{{ m.hint }}”{% endif %}</small></span>
-        {% if can_edit %}{% if m.released %}<form method="post" action="{% url 'g_creator_action' c.pk %}">{% csrf_token %}<input type="hidden" name="a" value="module_unrelease"><input type="hidden" name="course" value="{{ m.course.pk }}"><input type="hidden" name="next" value="?tab=visao"><button class="btn btn-sm">Desfazer</button></form>
-        {% elif not m.open %}<form method="post" action="{% url 'g_creator_action' c.pk %}">{% csrf_token %}<input type="hidden" name="a" value="module_release"><input type="hidden" name="course" value="{{ m.course.pk }}"><input type="hidden" name="next" value="?tab=visao"><button class="btn btn-sm btn-purple">Liberar agora</button></form>{% endif %}{% endif %}
-      </li>{% empty %}<li class="empty">Nenhum módulo cadastrado. Cadastre em Hera Academy, no menu.</li>{% endfor %}</ul>
-  </section>
+    {% include "gestao/_academy_modules.html" %}
+  </section>{% endif %}
   <section class="card"><h2>@ anteriores</h2><ul class="list">{% for u in usernames %}<li><small>@{{ u.username }} · {{ u.first_seen|date:"d/m/Y" }}–{{ u.last_seen|date:"d/m/Y" }}</small></li>{% endfor %}</ul></section>
 </div>
 </div>

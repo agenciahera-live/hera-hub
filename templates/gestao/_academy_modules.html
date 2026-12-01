@@ -1,0 +1,7 @@
+{# Módulos da Hera Academy na ficha, com "Liberar agora" e "Desfazer". Usado no cartão Hera Academy e na linha de cartões vazios. #}
+<ul class="list">{% for m in academy_mods %}
+  <li class="row between" style="gap:8px;flex-wrap:wrap"><span>{{ m.course.title }} <small class="muted">{{ m.done }}/{{ m.total }}</small><br>
+    <small>{% if m.released %}Liberado antes da hora{% if m.released.released_by %} por {{ m.released.released_by.first_name|default:m.released.released_by.email }}{% endif %} em {{ m.released.released_at|date:"d/m" }}{% elif m.open %}Aberto{% elif m.course.opens_on == "gestao" %}Curso extra: só com liberação{% else %}Fechado. Para o criador: “{{ m.hint }}”{% endif %}</small></span>
+    {% if can_edit %}{% if m.released %}<form method="post" action="{% url 'g_creator_action' c.pk %}">{% csrf_token %}<input type="hidden" name="a" value="module_unrelease"><input type="hidden" name="course" value="{{ m.course.pk }}"><input type="hidden" name="next" value="?tab=visao"><button class="btn btn-sm">Desfazer</button></form>
+    {% elif not m.open %}<form method="post" action="{% url 'g_creator_action' c.pk %}">{% csrf_token %}<input type="hidden" name="a" value="module_release"><input type="hidden" name="course" value="{{ m.course.pk }}"><input type="hidden" name="next" value="?tab=visao"><button class="btn btn-sm btn-purple">Liberar agora</button></form>{% endif %}{% endif %}
+  </li>{% empty %}<li class="empty">Nenhum módulo cadastrado. Cadastre em Hera Academy, no menu.</li>{% endfor %}</ul>

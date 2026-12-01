@@ -119,7 +119,7 @@ class MeuPlanoTests(TestCase):
         self.assertContains(r, "Fazer 1 LIVE de collab")
         # sem plano
         self.client.force_login(self.outra)
-        self.assertContains(self.client.get(reverse("g_creator", args=[self.c2.pk])), "ainda não montou o plano")
+        self.assertContains(self.client.get(reverse("g_creator", args=[self.c2.pk])), "plano não montado")  # linha de vazios (01/12)
 
     # ------------------------------------------------------------ banco (RLS)
     def test_banco_isola_o_plano(self):

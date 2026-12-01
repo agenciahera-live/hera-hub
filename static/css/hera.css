@@ -556,3 +556,24 @@ table.t.queue tr.qcard > td { display: block !important; margin-top: 0; white-sp
 /* app do criador (celular): título das páginas no tamanho do "Oi, ..." da tela inicial; o título grande em
    maiúsculas do Canva fica para a gestão (ajuste de 30/11, "MINHAS BATALHAS" quebrava em 375px) */
 .app h1, .login-wrap h1 { text-transform: none; font-size: 1.5rem; font-weight: 600; letter-spacing: 0; }
+
+/* Gestão com fundo liso e cartões brancos sólidos (pedido de 01/12/2026). Só nas telas da gestão
+   (<html class="gestao">, em templates/gestao/base.html); o app do criador continua com as ondas. */
+html.gestao { --surface: #fff; background: #f4f1ec; }
+html.gestao .card, html.gestao .kpi, html.gestao .tile, html.gestao .shortcut, html.gestao .g-side { background: #fff; backdrop-filter: none; }
+html.gestao .card { border: 1px solid #ece4da; }
+html.gestao .card .kpi { background: var(--cream); }
+
+/* Ficha do criador: cabeçalho e alertas com a cor pela gravidade (01/12/2026) */
+.creator-head { flex-wrap: wrap; gap: 10px; margin: 6px 0 10px; }
+h1.creator-handle { font-size: 23px; font-weight: 500; text-transform: none; letter-spacing: 0; margin: 0; line-height: 1.2; word-break: break-all; }
+.tier-badge.sm { width: 40px; height: 40px; border-radius: 12px; font-size: .95rem; }
+.tier-badge.sm small { font-size: .48rem; }
+.chips-row { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 8px; }
+.chip { display: inline-flex; align-items: center; gap: 4px; font-size: .78rem; font-weight: 600; padding: 4px 10px; border-radius: 999px; line-height: 1.3; }
+.chip.red { background: #c4405a; color: #fff; }
+.chip.yellow { background: #fde7b0; color: #7a4e00; }
+.chip.gray { background: #efe8e1; color: #5e4a3e; font-weight: 500; }
+.head-notes { margin: 0 0 12px; }
+.empty-line { padding: 12px 18px; }
+.onb-top .bar { margin-bottom: 4px; }
