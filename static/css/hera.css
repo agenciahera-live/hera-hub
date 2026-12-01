@@ -563,6 +563,16 @@ html.gestao { --surface: #fff; background: #f4f1ec; }
 html.gestao .card, html.gestao .kpi, html.gestao .tile, html.gestao .shortcut, html.gestao .g-side { background: #fff; backdrop-filter: none; }
 html.gestao .card { border: 1px solid #ece4da; }
 html.gestao .card .kpi { background: var(--cream); }
+/* celular: o menu vira uma faixa que rola de lado, sem alargar a página (antes empurrava tudo para ~2.300 px) */
+@media (max-width: 899px) {
+  .g-layout { grid-template-columns: minmax(0, 1fr); }
+  .g-side { min-width: 0; }
+  .g-side .brand { margin: 0 0 10px; }
+  .g-side .brand-logo { height: 40px; }
+  .g-side .who { margin-top: 10px; }
+}
+.cols > * { min-width: 0; }  /* as colunas encolhem; tabela larga rola dentro do próprio quadro */
+html.gestao .card select, html.gestao .card input, html.gestao .card textarea { max-width: 100%; }
 
 /* Ficha do criador: cabeçalho e alertas com a cor pela gravidade (01/12/2026) */
 .creator-head { flex-wrap: wrap; gap: 10px; margin: 6px 0 10px; }
