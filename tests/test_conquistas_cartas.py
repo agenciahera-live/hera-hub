@@ -2,6 +2,7 @@
 
 Confere as contas da carta (tamanho do número e da legenda, metal, divisas, numeral romano, recortes), os três estados,
 as imagens oficiais na pasta pública e a tela de conferência só das sócias."""
+import datetime as dt
 from pathlib import Path
 
 from django.conf import settings
@@ -102,3 +103,16 @@ class TelaDeConferenciaTests(TestCase):
         for txt in ("conquistas.css", "Primeira LIVE com a Hera", f"NÍVEL {max_tier}", "DOMÍNIO · NÍVEL 4", "antes do app",
                     "MADRINHA", "1 ano de Hera", "312K"):
             self.assertContains(r, txt)
+
+    def test_menu_conquistas_so_para_as_socias_e_aviso_da_estreia(self):
+        link = f'href="{reverse("g_achievement_cards")}"'
+        self.client.force_login(self.gestora)
+        self.assertNotContains(self.client.get(reverse("g_creators")), link)
+        self.client.force_login(self.admin)
+        self.assertContains(self.client.get(reverse("g_creators")), link)
+        self.assertContains(self.client.get(reverse("g_achievement_cards")), "ainda não estrearam")
+        from core.models import AgencySettings
+
+        with system_context():
+            AgencySettings.objects.filter(agency=self.ag).update(achievements_launch=dt.date(2026, 1, 1))
+        self.assertContains(self.client.get(reverse("g_achievement_cards")), "Conquistas no ar desde 01/01/2026")

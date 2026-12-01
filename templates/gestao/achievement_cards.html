@@ -4,7 +4,10 @@
 {% block content %}
 {% include "_carta_defs.html" %}
 <h1>Cartas de conquistas</h1>
-<p><small>Conferência do desenho (passo 5.3). Todas as cartas e os três estados, na ordem da referência. Os nomes ainda são provisórios. Só as sócias veem esta tela.</small></p>
+<ul class="messages"><li>{% if not launch %}As conquistas ainda não estrearam: falta preencher “conquistas: data da estreia” em Configurações → Configurações da agência. Até lá, nada é calculado nem aparece no app.
+  {% elif launch > today %}Estreia marcada para {{ launch|date:"d/m/Y" }}. A partir desse dia, a rotina das 6h calcula as conquistas de todos.
+  {% else %}Conquistas no ar desde {{ launch|date:"d/m/Y" }}. As de cada criador ficam na ficha, aba Conquistas.{% endif %}</li></ul>
+<p><small>Todas as cartas e os três estados, na ordem da referência. Os nomes ainda são provisórios. Só as sócias veem esta tela.</small></p>
 <div class="cq-vitrine">
 {% for title, cards in sections %}
   <h2>{{ title }}</h2>

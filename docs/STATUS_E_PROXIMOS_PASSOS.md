@@ -604,6 +604,11 @@ Lembrete: quase tudo aparece no app do criador, e o teste do app (passo 3.7) ain
 - **Testes:** `tests/test_carteira_automatica.py` (13). 418 testes ok.
 - **Conferir depois de publicar:** em Configurações → Grupos parceiros, se a Lunow e a Impulse aparecem com a caixinha marcada (os nomes vêm do Backstage); e escolher a Ana em Configurações da agência.
 
+### Menu "Conquistas" das sócias (pedido de 01/12/2026)
+
+- A tela das cartas (`/gestao/conquistas/cartas/`, só Admin) entrou no menu das sócias como **Conquistas**, depois de "Teste do app". No topo, um aviso diz se as conquistas já estrearam: sem data ("falta preencher a data da estreia"), data futura ("estreia marcada para …") ou no ar ("no ar desde …").
+- Teste: `tests/test_conquistas_cartas.py:test_menu_conquistas_so_para_as_socias_e_aviso_da_estreia`. 419 testes ok.
+
 ### Aulas de idiomas ao vivo na Hera Academy (pedido de 30/11/2026)
 
 - **O que é:** a Hera tem dois grupos de WhatsApp com aulas ao vivo (Inglês e Espanhol), não gravadas. Na Hera Academy, logo abaixo da aula em destaque, entra o cartão "Aulas de idiomas ao vivo" com um botão por idioma ("🇺🇸 Inglês · entrar no grupo", "🇪🇸 Espanhol · entrar no grupo"), que abre o convite do grupo.

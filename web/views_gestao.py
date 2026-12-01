@@ -1118,7 +1118,9 @@ def achievement_cards_view(request):
                      {**AC.level_card(4, groups, state="proxima"), "name": "Nível, próxima"}]),
     ]
     mini = [AC.card("melhor-mes-1-milhao", state="proxima"), AC.level_card(2, groups, state="proxima"), AC.card("tempo-1-ano", state="proxima")]
-    return render(request, "gestao/achievement_cards.html", {"sections": sections, "mini": mini, "nav": "painel"})
+    st = AgencySettings.objects.get(agency=request.agency)
+    return render(request, "gestao/achievement_cards.html", {"sections": sections, "mini": mini, "nav": "conquistas",
+                                                              "launch": st.achievements_launch, "today": timezone.localdate()})
 
 
 @staff_required(Role.ADMIN)
