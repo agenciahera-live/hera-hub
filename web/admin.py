@@ -94,6 +94,18 @@ class AnnouncementAdmin(AgencyScopedAdmin):
 class LessonInline(admin.TabularInline):
     model = M.Lesson
     extra = 1
+    readonly_fields = ("video_no_app",)
+
+    @admin.display(description="vídeo no app")
+    def video_no_app(self, obj):
+        """Link do YouTube toca dentro do app e mede o progresso; outro link abre fora (pedido de 01/12/2026)."""
+        from engage.lesson_progress import EMBED_ERRORS, youtube_id
+
+        if not obj or not obj.pk:
+            return "—"
+        if obj.embed_error_at:
+            return f"⚠️ não toca no app: {EMBED_ERRORS.get(obj.embed_error_code, 'erro do YouTube')}"
+        return "toca no app (YouTube)" if youtube_id(obj.video_url) else "abre fora do app"
 
 
 @admin.register(M.Course)

@@ -246,6 +246,10 @@ class Lesson(models.Model):
     topic = models.CharField("ponto que a aula ajuda", max_length=20, choices=TOPICS, blank=True,
                              help_text="Quando esse ponto cai no mês do criador, o app recomenda esta aula.")
     order = models.PositiveSmallIntegerField(default=0)
+    # Vídeo do YouTube que não toca dentro do app (incorporação desligada, vídeo privado ou removido): o player do
+    # criador avisa e a gestão vê o aviso (pedido de 01/12/2026). Some sozinho quando o vídeo volta a tocar ou o link muda.
+    embed_error_at = models.DateTimeField("vídeo não toca no app desde", null=True, blank=True, editable=False)
+    embed_error_code = models.PositiveSmallIntegerField("código do erro do YouTube", null=True, blank=True, editable=False)
 
     class Meta:
         ordering = ["order"]
@@ -253,6 +257,13 @@ class Lesson(models.Model):
 
     def __str__(self):
         return self.title
+
+    def save(self, *args, **kwargs):
+        if self.pk and self.embed_error_at:
+            old = type(self).objects.filter(pk=self.pk).values_list("video_url", flat=True).first()
+            if old is not None and old != self.video_url:  # link novo: o aviso antigo deixa de valer
+                self.embed_error_at = self.embed_error_code = None
+        super().save(*args, **kwargs)
 
 
 class ExtraReleaseBatch(models.Model):
@@ -298,9 +309,24 @@ class LessonPick(models.Model):
 
 
 class LessonProgress(models.Model):
+    """Aula concluída. Continua sendo a única fonte de "concluída" (fila, Painel das sócias, próxima aula)."""
+
     lesson = models.ForeignKey(Lesson, on_delete=models.CASCADE)
     creator = models.ForeignKey(Creator, on_delete=models.CASCADE, related_name="lesson_progress")
     completed_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        unique_together = [("lesson", "creator")]
+
+
+class LessonStart(models.Model):
+    """O criador começou a aula (pedido de 01/12/2026): primeiro play no vídeo do YouTube dentro do app ou, para link
+    de outro lugar, o toque em "Assistir a aula". Com LessonStart e sem LessonProgress, a aula está "incompleta".
+    Regras em engage/lesson_progress.py."""
+
+    lesson = models.ForeignKey(Lesson, on_delete=models.CASCADE, related_name="+")
+    creator = models.ForeignKey(Creator, on_delete=models.CASCADE, related_name="lesson_starts")
+    started_at = models.DateTimeField(default=timezone.now)
 
     class Meta:
         unique_together = [("lesson", "creator")]

@@ -14,7 +14,7 @@
   <button class="btn btn-purple">Filtrar</button>
 </form>
 <div class="card table-wrap list-card"><table class="t">
-<thead><tr><th>Creator</th><th>Status</th><th>Fase</th><th>Tier</th><th>Grupo</th><th>Diamantes no mês</th><th>Horas</th><th>Dias válidos</th><th>Gestora</th><th>Tags</th></tr></thead>
+<thead><tr><th>Creator</th><th>Status</th><th>Fase</th><th>Tier</th><th>Grupo</th><th>Diamantes no mês</th><th>Horas</th><th>Dias válidos</th><th>Gestora</th><th>Academy</th><th>Tags</th></tr></thead>
 <tbody>
 {% for r in rows %}
 <tr><td><a href="{% url 'g_creator' r.c.pk %}"><b>@{{ r.c.username }}</b></a><br><small>{{ r.c.partner_group.name|default:"" }}</small></td>
@@ -23,8 +23,9 @@
 <td class="num">{{ r.tier }}</td><td>{{ r.group }}</td>
 <td class="num">{{ r.snap.diamonds|default:0|intbr }}</td><td class="num">{% if r.snap %}{{ r.snap.hours|hours }}h{% else %}0h{% endif %}</td><td class="num">{{ r.snap.valid_days|default:0 }}</td>
 <td>{% if r.manager %}{{ r.manager.first_name|default:r.manager.email }}{% else %}<span class="pill gold">sem gestora</span>{% endif %}</td>
+<td style="min-width:150px"><small>{% include "gestao/_academy_sum.html" with s=r.academy %}</small></td>
 <td>{% for t in r.tags %}<span class="pill">{{ t }}</span> {% endfor %}</td></tr>
-{% empty %}<tr><td colspan="10" class="empty">Nenhum creator com esses filtros.</td></tr>{% endfor %}
+{% empty %}<tr><td colspan="11" class="empty">Nenhum creator com esses filtros.</td></tr>{% endfor %}
 </tbody></table></div>
 <p><small class="muted">{{ rows|length }} criador{{ rows|length|pluralize:"es" }}.</small></p>
 {% endblock %}

@@ -230,6 +230,14 @@
   </section>{% endwith %}
   <section class="card"><h2>Campanhas</h2><ul class="list">{% for s in campaigns %}<li class="row between"><span>{{ s.campaign.name }}</span><small>{% if s.campaign.metric == 'hours' %}{{ s.value|hours }}h{% else %}{{ s.value|intbr }}{% endif %}{% if s.reached_goal %} ✅{% endif %}</small></li>{% empty %}<li class="empty">Nenhuma.</li>{% endfor %}</ul></section>
   <section class="card"><h2>Hera Academy</h2>
+    <details class="academy-sum" style="margin-bottom:12px"><summary style="cursor:pointer"><b>Academy:</b> {% include "gestao/_academy_sum.html" with s=academy_sum %}<small class="muted">Ver as aulas ▾</small></summary>
+      <ul class="list" style="margin-top:6px">{% for l, state, when in academy_sum.items %}<li><small>
+        {% if state == 'concluida' %}✅ <b>{{ l.title }}</b> · concluída em {{ when|date:"d/m" }}
+        {% elif state == 'incompleta' %}▶️ <b>{{ l.title }}</b> · incompleta, começou em {{ when|date:"d/m" }}
+        {% else %}○ {{ l.title }} · não iniciada{% endif %}</small></li>
+      {% empty %}<li class="empty">Nenhuma aula aberta para este criador.</li>{% endfor %}</ul>
+      <p><small class="muted">Aulas do YouTube: começou = primeiro play no app; concluída = quase todo o vídeo assistido. Outros links: começou = tocou em “Assistir a aula”; concluída = o criador marcou.</small></p>
+    </details>
     <h3 style="margin-top:0">Aula que aparece no app</h3>
     {% if lesson_pick %}<p><b>{{ lesson_pick.lesson.title }}</b><br><small>Escolhida por {{ lesson_pick.picked_by.first_name|default:lesson_pick.picked_by.email|default:"a gestão" }} em {{ lesson_pick.picked_at|date:"d/m" }}. A escolha da gestão vence a sugestão automática.</small></p>
     {% elif academy_auto %}<p><b>{{ academy_auto.lesson.title }}</b><br><small>Sugestão automática{% if academy_auto.by == "ponto" %}: {{ academy_auto.why|lower }}{% else %}: próxima aula aberta que ainda não foi vista{% endif %}.</small></p>
@@ -245,8 +253,6 @@
         {% if can_edit %}{% if m.released %}<form method="post" action="{% url 'g_creator_action' c.pk %}">{% csrf_token %}<input type="hidden" name="a" value="module_unrelease"><input type="hidden" name="course" value="{{ m.course.pk }}"><input type="hidden" name="next" value="?tab=visao"><button class="btn btn-sm">Desfazer</button></form>
         {% elif not m.open %}<form method="post" action="{% url 'g_creator_action' c.pk %}">{% csrf_token %}<input type="hidden" name="a" value="module_release"><input type="hidden" name="course" value="{{ m.course.pk }}"><input type="hidden" name="next" value="?tab=visao"><button class="btn btn-sm btn-purple">Liberar agora</button></form>{% endif %}{% endif %}
       </li>{% empty %}<li class="empty">Nenhum módulo cadastrado. Cadastre em Hera Academy, no menu.</li>{% endfor %}</ul>
-    <h3 style="margin-top:12px">Aulas assistidas</h3>
-    <ul class="list">{% for p in lessons_done %}<li><small>✅ {{ p.lesson.title }} · {{ p.completed_at|date:"d/m" }}</small></li>{% empty %}<li class="empty">Nenhuma ainda.</li>{% endfor %}</ul>
   </section>
   <section class="card"><h2>@ anteriores</h2><ul class="list">{% for u in usernames %}<li><small>@{{ u.username }} · {{ u.first_seen|date:"d/m/Y" }}–{{ u.last_seen|date:"d/m/Y" }}</small></li>{% endfor %}</ul></section>
 </div>

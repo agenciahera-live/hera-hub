@@ -36,17 +36,31 @@ class Module:
         return len(self.lessons)
 
 
-def milestones(creator, snaps=None, settings_=None, today=None, rules=None):
-    """Nível e marcos que abrem os módulos: nível (o maior entre o mês fechado e o mês corrente), 1ª LIVE e 14 dias."""
+def _official_from(months, today, rules):
+    """Mesma conta de data.engine.official_tier, a partir dos meses fechados já carregados (lista do criador)."""
+    limit = E.official_month(today)
+    mr = max((m for m in months if m.month <= limit), key=lambda m: m.month, default=None)
+    if mr is None:
+        return rules[0].tier if rules else 1
+    return mr.tier or E.tier_for(mr.diamonds, rules)
+
+
+def milestones(creator, snaps=None, settings_=None, today=None, rules=None, months=None):
+    """Nível e marcos que abrem os módulos: nível (o maior entre o mês fechado e o mês corrente), 1ª LIVE e 14 dias.
+    months = meses fechados do criador já carregados (lista de Criadores); sem isso, lê do banco."""
     today = today or E.tiktok_today()
     settings_ = settings_ or AgencySettings.objects.get(agency=creator.agency)
     rules = rules if rules is not None else E.tier_rules(creator.agency)
     snaps = snaps if snaps is not None else list(creator.snapshots.all())
-    official, _ = E.official_tier(creator, today, rules)
+    if months is None:
+        official, _ = E.official_tier(creator, today, rules)
+    else:
+        official = _official_from(months, today, rules)
     snap = max((s for s in snaps if E.month_start(s.period_start) == E.month_start(today)), key=lambda s: s.period_end, default=None)
     level = max(official, E.tier_for(snap.diamonds, rules) if snap and rules else official)
-    ever_live = any(s.live_seconds > 0 or s.valid_days > 0 for s in snaps) or \
-        MonthlyResult.objects.filter(creator=creator, live_seconds__gt=0).exists()
+    ever_live = any(s.live_seconds > 0 or s.valid_days > 0 for s in snaps) or (
+        any(m.live_seconds > 0 for m in months) if months is not None
+        else MonthlyResult.objects.filter(creator=creator, live_seconds__gt=0).exists())
     day = creator.days_in_agency(today)
     ob = E.onboarding_status(creator, snaps, settings_)
     closed_14 = day is None or day > settings_.onboarding_window_days or bool(ob and ob["met"])
@@ -78,8 +92,14 @@ def modules(creator, today=None, ms=None, facts=None, include_hidden=False):
     ms = ms or milestones(creator, today=today)
     released = {r.course_id: r for r in ModuleRelease.objects.filter(creator=creator)}
     done = set(LessonProgress.objects.filter(creator=creator).values_list("lesson_id", flat=True))
+    courses = Course.objects.filter(agency=creator.agency, published=True).prefetch_related("lessons")
+    return modules_from(courses, facts, ms, released, done, include_hidden)
+
+
+def modules_from(courses, facts, ms, released, done, include_hidden=False):
+    """O miolo de modules(), sem ler o banco: serve à lista de Criadores, que carrega tudo de uma vez."""
     out = []
-    for co in Course.objects.filter(agency=creator.agency, published=True).prefetch_related("lessons"):
+    for co in courses:
         if not matches_audience(co, facts):
             continue
         by_rule, hint = _rule_opens(co, ms)

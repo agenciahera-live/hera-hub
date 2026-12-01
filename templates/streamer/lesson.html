@@ -5,9 +5,86 @@
 <h1>{{ lesson.title }}</h1>
 <section class="card">
   <p><small>{{ lesson.course.title }} · {{ lesson.minutes }} min</small></p>
-  <a class="btn btn-purple btn-block" href="{{ lesson.video_url }}" target="_blank" rel="noopener">▶️ Assistir a aula</a>
+  {% if youtube_id %}
+  {# YouTube: o vídeo toca aqui e o app mede o progresso (engage/lesson_progress.py) #}
+  <div class="aula-video" id="aula-video"><div id="yt-player"></div></div>
+  <div id="aula-fallback" style="display:none">
+    <a class="btn btn-purple btn-block" href="{% url 'lesson_watch' lesson.pk %}" target="_blank" rel="noopener">▶️ Assistir no YouTube</a>
+    {% if not done %}<form method="post" action="{% url 'lesson' lesson.pk %}" style="margin-top:12px">{% csrf_token %}<button class="btn btn-primary btn-block">Marquei como assistida</button></form>{% endif %}
+  </div>
+  <p class="status ok" id="aula-done" style="margin-top:12px;{% if not done %}display:none{% endif %}">✅ Aula concluída</p>
+  {% if not done %}<p id="aula-hint" style="margin-top:10px"><small>Assistiu quase todo o vídeo? A aula fica como concluída sozinha.</small></p>{% endif %}
+  {% else %}
+  <a class="btn btn-purple btn-block" href="{% url 'lesson_watch' lesson.pk %}" target="_blank" rel="noopener">▶️ Assistir a aula</a>
   <form method="post" style="margin-top:12px">{% csrf_token %}
     {% if done %}<p class="status ok">✅ Aula concluída</p>{% else %}<button class="btn btn-primary btn-block">Marquei como assistida</button>{% endif %}
   </form>
+  {% endif %}
 </section>
+{% if youtube_id %}
+<style>
+.aula-video { position: relative; width: 100%; padding-top: 56.25%; border-radius: 12px; overflow: hidden; background: #1b1210; }
+.aula-video iframe, .aula-video #yt-player { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+</style>
+<script>
+(function () {
+  var URL = "{% url 'lesson_event' lesson.pk %}", CSRF = "{{ csrf_token }}", KEY = "hera-aula-{{ lesson.pk }}";
+  var SHARE = {{ done_share }}, done = {{ done|yesno:"true,false" }}, started = false, ready = false;
+  var player = null, last = null, timer = null, seen = {}, n = 0;
+  try { JSON.parse(localStorage.getItem(KEY) || "[]").forEach(function (s) { if (!seen[s]) { seen[s] = 1; n++; } }); } catch (e) {}
+
+  function send(ev, code) {
+    var f = new FormData();
+    f.append("event", ev);
+    if (code !== undefined) f.append("code", code);
+    return fetch(URL, { method: "POST", body: f, headers: { "X-CSRFToken": CSRF }, credentials: "same-origin" }).catch(function () {});
+  }
+  function save() { try { localStorage.setItem(KEY, JSON.stringify(Object.keys(seen))); } catch (e) {} }
+  function show(id, on) { var el = document.getElementById(id); if (el) el.style.display = on ? "" : "none"; }
+  function enough() { var d = player && player.getDuration ? player.getDuration() : 0; return d > 0 && n >= Math.floor(d * SHARE); }
+  function finish() {
+    if (done) return;
+    done = true;
+    send("done");
+    show("aula-done", true); show("aula-hint", false);
+    try { localStorage.removeItem(KEY); } catch (e) {}
+  }
+  // conta os segundos realmente assistidos (pular para o fim não conta)
+  function tick() {
+    var t = player.getCurrentTime();
+    if (last !== null && t > last && t - last <= 4) {
+      for (var s = Math.floor(last); s < Math.floor(t); s++) { if (!seen[s]) { seen[s] = 1; n++; } }
+    }
+    last = t;
+    if (!done) { save(); if (enough()) finish(); }
+  }
+  function fallback() { show("aula-video", false); show("aula-fallback", true); show("aula-hint", false); }
+
+  window.onYouTubeIframeAPIReady = function () {
+    player = new YT.Player("yt-player", {
+      host: "https://www.youtube-nocookie.com",
+      videoId: "{{ youtube_id }}",
+      playerVars: { rel: 0, playsinline: 1, modestbranding: 1, origin: window.location.origin },  // rel=0: no fim, só vídeos do mesmo canal
+      events: {
+        onReady: function () { ready = true; },
+        onStateChange: function (e) {
+          if (e.data === YT.PlayerState.PLAYING) {
+            if (!started) { started = true; send("play"); }
+            last = player.getCurrentTime();
+            clearInterval(timer); timer = setInterval(tick, 1000);
+          } else {
+            clearInterval(timer);
+            if (last !== null) tick();
+            last = null;
+          }
+        },
+        onError: function (e) { send("erro", e.data); fallback(); }
+      }
+    });
+  };
+  setTimeout(function () { if (!ready) fallback(); }, 12000);  // sem internet para o YouTube: o caminho de fora
+})();
+</script>
+<script src="https://www.youtube.com/iframe_api" async></script>
+{% endif %}
 {% endblock %}

@@ -35,7 +35,7 @@ def matches_audience(obj, facts):
         return False
     if obj.only_first_month and facts["group"] != "Primeiro Mês":
         return False
-    partners = list(obj.audience_partners.values_list("pk", flat=True)) if obj.pk else []
+    partners = [p.pk for p in obj.audience_partners.all()] if obj.pk else []  # .all() usa o prefetch quando existe
     if partners and facts["partner"] not in partners:
         return False
     return True

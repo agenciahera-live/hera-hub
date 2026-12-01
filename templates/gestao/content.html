@@ -1,6 +1,7 @@
 {% extends "gestao/base.html" %}
 {% block content %}
 <h1>Conteúdos</h1>
+{% if video_problems %}<ul class="messages">{% for l, why in video_problems %}<li>⚠️ <b>Aula “{{ l.title }}”</b> ({{ l.course.title }}): o vídeo não toca dentro do app desde {{ l.embed_error_at|date:"d/m" }}, porque {{ why }}. Os criadores assistem pelo link, mas a aula só conta como concluída quando eles marcam. No YouTube, deixe o vídeo “não listado” com “permitir incorporação” ligado, ou troque o link <a href="/gestao/admin/engage/course/{{ l.course_id }}/change/">na aula</a>. O aviso some quando o vídeo voltar a tocar no app.</li>{% endfor %}</ul>{% endif %}
 <div class="kpis">
   <a class="kpi" href="/gestao/admin/engage/announcement/add/"><b>📣</b><span>Novo aviso</span></a>
   <a class="kpi" href="/gestao/admin/engage/faqitem/"><b>❓</b><span>Perguntas e respostas (Q&A)</span></a>

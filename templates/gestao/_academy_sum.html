@@ -1,0 +1,3 @@
+{# Resumo da Hera Academy de um criador (s = engage.lesson_progress.Summary). Usado na ficha e na lista de Criadores. #}
+{% load hera %}{% if s.total %}<span class="academy-sum-txt">{{ s.done }} concluída{{ s.done|pluralize }} · {{ s.started }} incompleta{{ s.started|pluralize }} · {{ s.todo }} não iniciada{{ s.todo|pluralize }}</span>
+<span class="bar cyan" style="display:block;margin:4px 0;height:6px;max-width:320px" title="{{ s.done }} de {{ s.total }} aulas concluídas"><i style="width:{{ s.share|width }}"></i></span>{% else %}<span class="muted">Nenhuma aula aberta</span>{% endif %}

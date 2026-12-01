@@ -17,6 +17,7 @@ from crm.models import Creator, CreatorPrivate, CreatorStatus
 from data import engine as E
 from engage import academy as academy_rules
 from engage import battles as battle_rules
+from engage import lesson_progress as LP
 from engage import models as M
 from engage.services import notify, creator_facts, faq_search, matches_audience, render_faq_answer, whatsapp_link
 
@@ -174,22 +175,71 @@ def academy(request):
                                                       "total": len(opened), "n_done": sum(1 for l in opened if l.pk in done)})
 
 
-@streamer_required
-def lesson(request, pk):
+def _open_lesson(request, pk):
+    """A aula, se já abriu para este criador. (aula, None) ou (None, resposta para devolver)."""
     c = request.creator
-    ls = get_object_or_404(M.Lesson, pk=pk, course__agency=c.agency, course__published=True)
+    ls = get_object_or_404(M.Lesson.objects.select_related("course"), pk=pk, course__agency=c.agency, course__published=True)
     is_open, hint = academy_rules.lesson_state(c, ls)
     if not is_open:
         if not hint:  # módulo que não vale para este criador (público) ou curso extra sem liberação
             raise Http404
         messages.info(request, f"“{ls.title}” ainda não abriu. {hint}")
-        return redirect("academy")
+        return None, redirect("academy")
+    return ls, None
+
+
+@streamer_required
+def lesson(request, pk):
+    """Tela da aula. Link do YouTube: o vídeo toca aqui e o progresso é medido pelo player (lesson_event).
+    Link de outro lugar: "Assistir a aula" (lesson_watch) e "Marquei como assistida" (este POST), como antes.
+    Regras em engage/lesson_progress.py."""
+    c = request.creator
+    ls, resp = _open_lesson(request, pk)
+    if resp:
+        return resp
     if request.method == "POST":
-        M.LessonProgress.objects.get_or_create(lesson=ls, creator=c)
+        LP.record_done(c, ls)
         messages.success(request, "Aula concluída! 🎉")
         return redirect("academy")
     done = M.LessonProgress.objects.filter(lesson=ls, creator=c).exists()
-    return render(request, "streamer/lesson.html", {"nav": "academy", "lesson": ls, "done": done})
+    yt = LP.youtube_id(ls.video_url)
+    resp = render(request, "streamer/lesson.html", {"nav": "academy", "lesson": ls, "done": done, "youtube_id": yt,
+                                                     "done_share": str(LP.DONE_SHARE)})  # texto: sem vírgula do pt-BR no JS
+    if yt:
+        # O player do YouTube recusa tocar (erro 153) sem saber de qual site vem; o padrão do Django ("same-origin")
+        # esconde isso. Aqui vai só o endereço do site, nunca a página.
+        resp["Referrer-Policy"] = "strict-origin-when-cross-origin"
+    return resp
+
+
+@streamer_required
+def lesson_watch(request, pk):
+    """Aula com link de outro lugar: o toque em "Assistir a aula" marca que começou e abre o link."""
+    ls, resp = _open_lesson(request, pk)
+    if resp:
+        return resp
+    LP.record_start(request.creator, ls)
+    return redirect(ls.video_url)
+
+
+@require_POST
+@streamer_required
+def lesson_event(request, pk):
+    """O player do YouTube avisa: play (começou), done (~90% assistido) ou erro (o vídeo não toca no app)."""
+    ls, resp = _open_lesson(request, pk)
+    if resp:
+        return HttpResponse(status=404)
+    ev = request.POST.get("event")
+    if ev == "play":
+        LP.record_start(request.creator, ls)
+        LP.clear_embed_error(ls)
+    elif ev == "done":
+        LP.record_done(request.creator, ls)
+    elif ev == "erro":
+        LP.record_embed_error(ls, request.POST.get("code"))
+    else:
+        return HttpResponse(status=400)
+    return HttpResponse(status=204)
 
 
 @streamer_required

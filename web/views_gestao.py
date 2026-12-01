@@ -25,7 +25,7 @@ from crm.timeline import timeline
 from data import engine as E
 from data import importer, phases, port, states
 from data.models import ImportBatch, ImportTemplate, MonthlyResult
-from engage import academy
+from engage import academy, lesson_progress
 from engage import battles as battle_rules
 from engage import campaigns as campaign_rules
 from engage import models as M
@@ -213,15 +213,21 @@ def creators(request):
             continue
         rows.append({"c": c, "snap": snap, "tier": tier, "group": g.group_name if g else "—", "manager": mgr, "phase": ph,
                      "tags": [t.get_tag_display() for t in c.tags.all()]})
+    # Hera Academy: concluídas, incompletas e não iniciadas de cada um, calculadas de uma vez (pedido de 01/12/2026)
+    sums = lesson_progress.summaries([r["c"] for r in rows], request.agency, today)
+    for r in rows:
+        r["academy"] = sums.get(r["c"].pk)
     if f.get("export") == "csv":
         resp = HttpResponse(content_type="text/csv; charset=utf-8")
         resp["Content-Disposition"] = 'attachment; filename="creators.csv"'
         w = csv.writer(resp)
-        w.writerow(["ID TikTok", "@", "Status", "Fase", "Tier", "Grupo", "Gestora", "Diamantes mês", "Horas mês", "Dias válidos mês"])
+        w.writerow(["ID TikTok", "@", "Status", "Fase", "Tier", "Grupo", "Gestora", "Diamantes mês", "Horas mês", "Dias válidos mês",
+                    "Aulas concluídas", "Aulas incompletas", "Aulas não iniciadas"])
         for r in rows:
-            s = r["snap"]
+            s, a = r["snap"], r["academy"]
             w.writerow([r["c"].tiktok_id, r["c"].username, r["c"].get_status_display(), r["phase"].label, r["tier"], r["group"],
-                        r["manager"].email if r["manager"] else "", s.diamonds if s else 0, round(s.hours, 1) if s else 0, s.valid_days if s else 0])
+                        r["manager"].email if r["manager"] else "", s.diamonds if s else 0, round(s.hours, 1) if s else 0, s.valid_days if s else 0,
+                        a.done if a else 0, a.started if a else 0, a.todo if a else 0])
         return resp
     managers = User.objects.filter(memberships__agency=request.agency, memberships__role=Role.GESTORA).distinct()
     return render(request, "gestao/creators.html", {
@@ -291,6 +297,8 @@ def creator_detail(request, pk):
         ctx["academy_auto"] = academy.recommended(c, mods=mods, snap=snap, today=today, counting=ctx["phase"].base in ("chegada", "novato"), use_pick=False)
         ctx["lesson_pick"] = M.LessonPick.objects.filter(creator=c).select_related("lesson", "picked_by").first()
         ctx["lessons_done_ids"] = {p.lesson_id for p in ctx["lessons_done"]}
+        # concluídas, incompletas e não iniciadas (pedido de 01/12/2026; engage/lesson_progress.py)
+        ctx["academy_sum"] = lesson_progress.creator_summary(c, mods)
         # campanha do momento (passo 3.4): a escolha da gestão vence a sugestão pelo encaixe
         facts = creator_facts(c)
         ctx["campaign_pick"] = M.CampaignPick.objects.filter(creator=c).select_related("campaign", "picked_by").first()
@@ -1731,7 +1739,8 @@ def content(request):
         n = publish_announcement(ann)
         messages.success(request, f"Aviso publicado: {n} streamers notificados no app.")
         return redirect("g_content")
-    return render(request, "gestao/content.html", {"nav": "content", "gaps": gaps, "faq_bad": faq_bad, "surveys": surveys, "offers": offers, "anns": anns})
+    return render(request, "gestao/content.html", {"nav": "content", "gaps": gaps, "faq_bad": faq_bad, "surveys": surveys, "offers": offers, "anns": anns,
+                                                   "video_problems": lesson_progress.embed_problems(request.agency)})
 
 
 @staff_required(Role.ADMIN, Role.GESTORA)
