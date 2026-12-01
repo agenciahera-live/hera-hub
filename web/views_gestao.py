@@ -21,7 +21,7 @@ from core.access import (assign_manager, can_contact_creator, can_edit_creator, 
 from core.models import AgencySettings, AppEvent, AuditLog, Role
 from crm import absence, first_access, referrals
 from crm import models as C
-from crm.timeline import timeline
+from crm.timeline import FILTERS as TIMELINE_FILTERS, timeline
 from data import engine as E
 from data import importer, phases, port, states
 from data.models import ImportBatch, ImportTemplate, MonthlyResult
@@ -241,24 +241,26 @@ def creators(request):
 def _header_alerts(c, ctx, settings_):
     """Alertas do cabeçalho da ficha, com a cor pela gravidade (pedido de 01/12/2026). Só mostram o que já existe:
     nenhuma regra nova. Vermelho: sem LIVE há 4 dias ou mais, caso de restrição ou banimento aberto. Amarelo: cadastro
-    pendente, não entrou no app, lembrete vencido ou para hoje."""
+    pendente, não entrou no app, lembrete vencido ou para hoje. Cada alerta: (cor, texto, chave)."""
     out = []
     dwl = ctx.get("dias_sem_live")
     if dwl is not None and dwl >= 4:
-        out.append(("red", f"Sem LIVE há {dwl} dias"))
+        out.append(("red", f"Sem LIVE há {dwl} dias", "sem_live"))
     case = ctx.get("open_case")
-    if case:
-        out.append(("red", f"{case.get_kind_display()} · caso aberto, dia {case.days_open()}"))
+    if case:  # o cabeçalho põe o botão "Encerrar caso" ao lado deste chip (01/12/2026)
+        aberto = "aberta" if case.kind == "restricao" else "aberto"
+        out.append(("red", f"{case.get_kind_display()} {aberto} desde {case.opened_on:%d/%m}", "case"))
     if c.status == C.CreatorStatus.PENDENTE:
-        out.append(("yellow", "Cadastro pendente"))
+        out.append(("yellow", "Cadastro pendente", "pendente"))
     left = c.status in (C.CreatorStatus.SAIU, C.CreatorStatus.ANONIMIZADO)
     no_app_group = c.partner_group_id and not c.partner_group.streamer_access_enabled
     if not c.user_id and not left and not no_app_group:
-        out.append(("yellow", "Não entrou no app"))
+        out.append(("yellow", "Não entrou no app", "app"))
     today = timezone.localdate()
     due = c.reminders.filter(done_at__isnull=True, due_date__lte=today).order_by("due_date").first()
     if due:
-        out.append(("yellow", "Lembrete para hoje" if due.due_date == today else f"Lembrete vencido ({due.due_date:%d/%m})"))
+        out.append(("yellow", "Lembrete para hoje" if due.due_date == today else f"Lembrete vencido ({due.due_date:%d/%m})",
+                    "lembrete"))
     return out
 
 
@@ -314,6 +316,21 @@ def creator_detail(request, pk):
     ctx["dias_sem_live"] = E.days_without_live(snaps)
     ctx["open_case"] = c.account_cases.filter(resolved_at__isnull=True).first()
     ctx["header_alerts"] = _header_alerts(c, ctx, settings_)
+    # cabeçalho em todas as abas (01/12/2026): tags como chips e os botões Carteira, Acesso ao app e Tags, que abrem
+    # janelas com o mesmo conteúdo e as mesmas ações dos quadros que saíram da coluna da direita
+    ctx["tags"] = list(c.tags.all())
+    ctx["all_tags"] = C.TAG_CHOICES
+    if ctx["can_edit"]:
+        ctx["access_code"] = first_access.active_code(c)
+        invite = template_for(c.agency, "CONVITE-APP", c)
+        ctx["invite_text"] = _msg(request, invite.body, c) if invite and ctx["access_code"] else ""
+        ctx["code_days"] = settings_.access_code_days
+        ctx["test_lock"] = settings_.app_test_only_testers and not c.app_tester  # passo 3.7
+    ctx["assign_history"] = c.assignments.select_related("manager", "assigned_by").order_by("-valid_from")
+    ctx["managers"] = _active_managers(c.agency)
+    ctx["can_reassign"] = can_reassign(request.user, c)
+    ctx["today"] = timezone.localdate()
+    ctx["escalate_days"] = settings_.restriction_escalate_days
     if tab == "visao":
         ctx["radar"] = phases.graduation_radar_row(c, snaps, settings_, today)
         ctx["week"] = states.week_state(c, snaps, today)
@@ -324,19 +341,8 @@ def creator_detail(request, pk):
         # dia 1 a 10 sem leitura do mês: o cartão "Mês atual" mostra o último mês fechado (pedido de 01/12/2026)
         if not snap and today.day <= 10:
             ctx["closed_month"] = _last_closed_month(c, today, ctx["months"])
-        ctx["tags"] = list(c.tags.all())
-        ctx["all_tags"] = C.TAG_CHOICES
         ctx["notes"] = c.notes.select_related("author")[:20]
         ctx["usernames"] = c.usernames.order_by("-last_seen")
-        if ctx["can_edit"]:
-            ctx["access_code"] = first_access.active_code(c)
-            invite = template_for(c.agency, "CONVITE-APP", c)
-            ctx["invite_text"] = _msg(request, invite.body, c) if invite and ctx["access_code"] else ""
-            ctx["code_days"] = settings_.access_code_days
-            ctx["test_lock"] = settings_.app_test_only_testers and not c.app_tester  # passo 3.7
-        ctx["assign_history"] = c.assignments.select_related("manager", "assigned_by").order_by("-valid_from")
-        ctx["managers"] = _active_managers(c.agency)
-        ctx["can_reassign"] = can_reassign(request.user, c)
         ob = E.onboarding_status(c, snaps, settings_)
         ctx["onboarding"] = ob
         if ob and ob["active"]:  # cartão no topo da coluna principal, com as barras (pedido de 01/12/2026)
@@ -344,7 +350,8 @@ def creator_detail(request, pk):
             ctx["ob_pct_days"] = ob["valid_days"] / settings_.onboarding_valid_days if settings_.onboarding_valid_days else 1
             ctx["ob_pct_hours"] = ob["hours"] / settings_.onboarding_hours if settings_.onboarding_hours else 1
         ctx["timeline"] = timeline(c)
-        ctx["reminders"] = c.reminders.filter(done_at__isnull=True)
+        ctx["timeline_filters"] = TIMELINE_FILTERS
+        ctx["reminders"] = c.reminders.filter(done_at__isnull=True).order_by("due_date")
         ctx["last_stop"] = c.stop_reasons.first()
         ctx["case_kinds"], ctx["visit_scores"] = C.AccountCase.KINDS, C.Visit.SCORES
         ctx["visits"] = c.visits.select_related("author")[:5]
@@ -642,8 +649,12 @@ def creator_action(request, pk):
     back = request.POST.get("next") or reverse("g_creator", args=[c.pk])
     if back.startswith("?"):  # "?tab=..." volta para a aba da ficha (e não para o endereço da ação)
         back = reverse("g_creator", args=[c.pk]) + back
-    if a == "note" and request.POST.get("body"):
-        C.Note.objects.create(creator=c, author=request.user, body=request.POST["body"][:4000])
+    registered = False  # registro da linha do tempo que deu certo (para o "Lembrar em…", 01/12/2026)
+    if a == "note" and (request.POST.get("body") or request.POST.get("note", "").strip()):
+        C.Note.objects.create(creator=c, author=request.user, body=(request.POST.get("body") or request.POST["note"]).strip()[:4000])
+        registered = True
+    elif a == "note" and request.POST.get("remind_on"):
+        registered = True  # só o lembrete, sem nota (sem texto, _remind_from_register avisa e não cria)
     elif a == "tag":
         tag = request.POST.get("tag")
         obj = C.CreatorTag.objects.filter(creator=c, tag=tag).first()
@@ -691,6 +702,7 @@ def creator_action(request, pk):
             last.responded_at = now  # só a primeira resposta marca o contato; as seguintes ficam na linha do tempo
             last.save(update_fields=["responded_at"])
         messages.success(request, "Resposta registrada." if a == "responded" else "Registrado: o criador escreveu.")
+        registered = a == "wrote"
     elif a == "profile":
         _save_profile(request, c)
     elif a in ("module_release", "module_unrelease", "lesson_pick"):
@@ -758,6 +770,7 @@ def creator_action(request, pk):
             C.StopReason.objects.create(creator=c, reason=reason, detail=detail, return_date=_date(request.POST.get("return_date")),
                                         note=request.POST.get("note", "")[:2000], author=request.user)
             messages.success(request, "Motivo registrado.")
+            registered = True
     elif a == "visit":
         score, date = _int(request.POST.get("score"), 1, 3), _date(request.POST.get("date")) or timezone.localdate()
         if score is None:
@@ -765,12 +778,17 @@ def creator_action(request, pk):
         else:
             C.Visit.objects.create(creator=c, date=date, score=score, note=request.POST.get("note", "")[:2000], author=request.user)
             messages.success(request, "Visita registrada. Mande o retorno no grupo individual.")
+            registered = True
     elif a == "case_open":
         kind = request.POST.get("kind", "restricao")
         if kind in dict(C.AccountCase.KINDS) and not c.account_cases.filter(resolved_at__isnull=True).exists():
-            C.AccountCase.objects.create(creator=c, kind=kind, opened_on=_date(request.POST.get("opened_on")) or timezone.localdate(),
-                                         note=request.POST.get("note", "")[:2000], author=request.user)
+            opened = _date(request.POST.get("opened_on") or request.POST.get("date")) or timezone.localdate()
+            C.AccountCase.objects.create(creator=c, kind=kind, opened_on=opened, note=request.POST.get("note", "")[:2000],
+                                         author=request.user)
             messages.success(request, "Caso aberto. Ele fica no topo da fila todo dia até ser resolvido.")
+            registered = True
+        else:
+            messages.error(request, "Já existe um caso de restrição ou banimento aberto. Encerre o caso antes de abrir outro.")
     elif a == "case_resolve":
         if C.AccountCase.objects.filter(creator=c, pk=_int(request.POST.get("case")), resolved_at__isnull=True).update(
                 resolved_at=timezone.now(), resolved_by=request.user, resolution=request.POST.get("resolution", "")[:240]):
@@ -820,7 +838,33 @@ def creator_action(request, pk):
             messages.success(request, "Link do grupo individual salvo. O streamer vê o botão \"Falar com a Hera\".")
     elif a == "ticket_done":
         M.SupportTicket.objects.filter(creator=c, pk=request.POST.get("ticket")).update(status="respondido", answered_at=timezone.now())
+    if registered and request.POST.get("remind_on"):
+        _remind_from_register(request, c, a)
     return redirect(back)
+
+
+REGISTER_LABELS = {"note": "Nota", "wrote": "O criador escreveu", "visit": "Visita à LIVE", "stop_reason": "Parou de fazer LIVE",
+                   "case_open": "Restrição ou banimento"}
+
+
+def _remind_from_register(request, c, a):
+    """"Lembrar em…" do campo de registro da linha do tempo (01/12/2026): cria o mesmo lembrete de "reminder_add", com o
+    tipo e o texto do registro. Lembrete é de quem edita o criador (quem só cobre a carteira hoje não cria)."""
+    if not can_edit_creator(request.user, c):
+        return
+    due = _date(request.POST.get("remind_on"))
+    if due is None:
+        messages.error(request, "Lembrete não criado: escolha a data.")
+        return
+    text = (request.POST.get("body") or request.POST.get("note", "")).strip()
+    if a == "note":
+        if not text:
+            messages.error(request, "Lembrete não criado: escreva o que é para lembrar.")
+            return
+    else:
+        text = f"{REGISTER_LABELS[a]}: {text}" if text else REGISTER_LABELS[a]
+    C.Reminder.objects.create(creator=c, text=text[:240], due_date=due, author=request.user)
+    messages.success(request, f"Lembrete criado para {due:%d/%m}. Ele entra na fila nesse dia.")
 
 
 def _group_url(c):

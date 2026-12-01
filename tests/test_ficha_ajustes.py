@@ -99,7 +99,9 @@ class FichaTests(TestCase):
             type(self.c).objects.filter(pk=self.c.pk).update(status=CreatorStatus.PENDENTE)
         r = self._ficha(self.c)
         self.assertContains(r, '<h1 class="creator-handle">@ficha.demo</h1>', html=False)
-        self.assertContains(r, '<span class="chip red">⚠️ Restrição · caso aberto, dia 2</span>', html=False)
+        ontem = timezone.localdate() - dt.timedelta(days=1)
+        self.assertContains(r, f'<span class="chip red">⚠️ Restrição aberta desde {ontem:%d/%m}</span>', html=False)
+        self.assertContains(r, "heraOpen('dlg-caso')")  # botão "Encerrar caso" ao lado do chip
         self.assertContains(r, '<span class="chip yellow">Cadastro pendente</span>', html=False)
         self.assertContains(r, '<span class="chip yellow">Não entrou no app</span>', html=False)
         self.assertContains(r, "Lembrete vencido")
@@ -108,7 +110,7 @@ class FichaTests(TestCase):
     def test_sem_live_a_partir_de_4_dias_vira_chip_vermelho(self):
         ctx = {"dias_sem_live": 4, "open_case": None}
         with system_context():
-            self.assertIn(("red", "Sem LIVE há 4 dias"), G._header_alerts(self.app, ctx, None))
+            self.assertIn(("red", "Sem LIVE há 4 dias", "sem_live"), G._header_alerts(self.app, ctx, None))
             self.assertFalse([a for a in G._header_alerts(self.app, {"dias_sem_live": 3}, None) if a[0] == "red"])
             self.assertFalse(G._header_alerts(self.app, {"dias_sem_live": None}, None))  # entrou no app, nada a avisar
 

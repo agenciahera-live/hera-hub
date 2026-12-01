@@ -1,0 +1,65 @@
+{% load hera %}{# Janelas do cabeçalho da ficha (01/12/2026). Mesmo conteúdo e mesmas ações dos quadros que saíram da coluna da direita.
+   No computador abrem no meio da tela; no celular, de baixo para cima (CSS dialog.sheet). heraOpen fica em base.html. #}
+
+<dialog class="sheet" id="dlg-carteira" aria-labelledby="dlg-carteira-t" onclick="if(event.target===this)this.close()">
+  <div class="sheet-head"><h2 id="dlg-carteira-t">Carteira</h2><form method="dialog"><button class="btn btn-sm btn-ghost" aria-label="Fechar">✕</button></form></div>
+  <div class="sheet-body">
+    <p>Gestora atual: <b>{% if manager %}{{ manager.get_full_name|default:manager.email }}{% else %}nenhuma{% endif %}</b></p>
+    {% if c.suggested_agent_email %}<p><small>Sugestão do Backstage (Agente): {{ c.suggested_agent_email }}</small></p>{% endif %}
+    {% if can_reassign %}<form method="post" action="{% url 'g_creator_action' c.pk %}" class="row" style="gap:8px;flex-wrap:wrap">{% csrf_token %}<input type="hidden" name="a" value="assign">
+      <select name="manager" style="flex:1;min-width:180px">{% for m in managers %}<option value="{{ m.pk }}" {% if manager and m.pk == manager.pk %}selected{% endif %}>{{ m.get_full_name|default:m.email }}</option>{% endfor %}</select><button class="btn btn-sm btn-purple">Atribuir</button></form>
+      {% if 'admin' in hera_roles %}<p><small>Para passar vários criadores de uma vez, use a tela <a href="{% url 'g_portfolios' %}">Carteiras</a>. O histórico do criador vai junto.</small></p>
+      {% else %}<p><small>Passar para outra gestora tira o criador da sua carteira: você deixa de ver a ficha. O histórico do criador vai junto.</small></p>{% endif %}{% endif %}
+    <ul class="list" style="margin-top:8px">{% for a in assign_history %}<li><small>{{ a.manager.get_full_name|default:a.manager.email }} · {{ a.valid_from|date:"d/m/Y" }}{% if a.valid_to %} → {{ a.valid_to|date:"d/m/Y" }}{% else %} → hoje{% endif %}{% if a.assigned_by %} · por {{ a.assigned_by.first_name|default:a.assigned_by.email }}{% elif a.automatic %} · automática (gestora padrão){% endif %}</small></li>{% empty %}<li class="empty">Nunca teve carteira.</li>{% endfor %}</ul>
+  </div>
+</dialog>
+
+<dialog class="sheet" id="dlg-acesso" aria-labelledby="dlg-acesso-t" onclick="if(event.target===this)this.close()">
+  <div class="sheet-head"><h2 id="dlg-acesso-t">Acesso ao app{% if c.app_tester %} <span class="pill cyan">no teste do app</span>{% endif %}</h2><form method="dialog"><button class="btn btn-sm btn-ghost" aria-label="Fechar">✕</button></form></div>
+  <div class="sheet-body">
+    {% if c.user %}<p>✅ Entra com <b>{{ c.user.email }}</b>{% if c.confirmed_username %} · @ confirmado{% endif %}</p>
+    {% else %}<p class="empty">Ainda não entrou no app.</p>{% endif %}
+    {% if can_edit and c.status != 'saiu' and c.status != 'anonimizado' %}
+      {% if access_code %}
+      <p>Código de acesso: <b class="num" style="font-size:1.15rem;letter-spacing:.06em">{{ access_code.display }}</b><br><small>vale uma vez, até {{ access_code.expires_at|sp:"%d/%m" }}</small></p>
+      {% if invite_text %}<pre class="msg" id="invite-msg">{{ invite_text }}</pre>
+      <div class="row" style="gap:8px;flex-wrap:wrap;margin-bottom:8px"><button type="button" class="btn btn-sm" onclick="heraCopy(this,'invite-msg')">Copiar mensagem</button>
+        <a class="btn btn-sm btn-wa" href="{% url 'g_open' c.pk 'CONVITE-APP' %}" target="_blank" rel="noopener">{% if group_url %}Abrir grupo{% else %}Abrir WhatsApp{% endif %}</a>
+        <span id="invite-sent"><button class="btn btn-sm btn-purple" title="Marque depois de enviar no WhatsApp" hx-post="{% url 'g_sent' c.pk 'CONVITE-APP' %}" hx-target="#invite-sent" hx-swap="innerHTML">Enviei</button></span></div>{% endif %}
+      {% endif %}
+      {% if test_lock %}<p><span class="pill gold">teste do app</span> <small>Durante o teste, só quem participa recebe código de acesso. As sócias escolhem quem participa em Teste do app.</small></p>
+      {% else %}<form method="post" action="{% url 'g_access_code' c.pk %}">{% csrf_token %}<button class="btn btn-sm {% if access_code %}{% else %}btn-primary{% endif %}">{% if access_code %}Gerar outro código (cancela este){% elif c.user %}Gerar código para senha nova{% else %}Gerar código de acesso{% endif %}</button></form>{% endif %}
+      <p style="margin-top:6px"><small>Envie o código no grupo individual. No app, em “Primeiro acesso ou senha nova”, a pessoa informa o @, o código e o e-mail e cria a senha. O código vale por {{ code_days }} dias.</small></p>
+    {% endif %}
+    <h3 style="margin-top:14px">Grupo individual no WhatsApp</h3>
+    {% if group_url %}<p><a href="{{ group_url }}" target="_blank" rel="noopener">{{ group_url|truncatechars:40 }}</a></p>{% else %}<p><small>Sem link: o botão “Abrir grupo” das mensagens abre o WhatsApp pelo número, e o botão “Falar com a Hera” do app abre o WhatsApp da gestora.</small></p>{% endif %}
+    {% if can_edit %}<form method="post" action="{% url 'g_creator_action' c.pk %}">{% csrf_token %}<input type="hidden" name="a" value="group_link">
+      <input type="url" name="url" value="{{ group_url }}" placeholder="https://chat.whatsapp.com/..."><button class="btn btn-sm btn-purple" style="margin-top:6px">Salvar link do grupo</button></form>{% endif %}
+  </div>
+</dialog>
+
+<dialog class="sheet" id="dlg-tags" aria-labelledby="dlg-tags-t" onclick="if(event.target===this)this.close()">
+  <div class="sheet-head"><h2 id="dlg-tags-t">Tags internas</h2><form method="dialog"><button class="btn btn-sm btn-ghost" aria-label="Fechar">✕</button></form></div>
+  <div class="sheet-body">
+    <p><small class="muted">O criador nunca vê as tags. {% if can_edit %}Toque para marcar ou desmarcar.{% endif %}</small></p>
+    <div class="chips">{% for k, l in all_tags %}
+      {% if can_edit %}<form method="post" action="{% url 'g_creator_action' c.pk %}">{% csrf_token %}<input type="hidden" name="a" value="tag"><input type="hidden" name="tag" value="{{ k }}">
+      <button class="btn btn-sm {% for t in tags %}{% if t.tag == k %}btn-purple{% endif %}{% endfor %}">{{ l }}</button></form>
+      {% else %}{% for t in tags %}{% if t.tag == k %}<span class="pill">{{ l }}</span>{% endif %}{% endfor %}{% endif %}
+    {% endfor %}</div>
+  </div>
+</dialog>
+
+{% if open_case and can_edit %}
+<dialog class="sheet" id="dlg-caso" aria-labelledby="dlg-caso-t" onclick="if(event.target===this)this.close()">
+  <div class="sheet-head"><h2 id="dlg-caso-t">Encerrar caso</h2><form method="dialog"><button class="btn btn-sm btn-ghost" aria-label="Fechar">✕</button></form></div>
+  <div class="sheet-body">
+    <p><span class="pill pink">{{ open_case.get_kind_display }} · dia {{ open_case.days_open }}</span> <small>aberto em {{ open_case.opened_on|date:"d/m" }}{% if open_case.escalated_at %} · <b>com as sócias</b>{% endif %}</small></p>
+    {% if open_case.note %}<p><small>{{ open_case.note|linebreaksbr }}</small></p>{% endif %}
+    <p><small>Passos: pedir o print da restrição e da negativa do recurso, orientar o recurso, abrir o chamado no TikTok. Enquanto o caso está aberto, o criador fica no topo da fila todo dia; no dia {{ escalate_days }} sem solução, o caso sobe para as sócias.</small></p>
+    <form method="post" action="{% url 'g_creator_action' c.pk %}">{% csrf_token %}<input type="hidden" name="a" value="case_resolve"><input type="hidden" name="case" value="{{ open_case.pk }}">
+      <label>Como terminou</label><input type="text" name="resolution" maxlength="240" placeholder="Ex.: recurso aceito, conta liberada">
+      <button class="btn btn-sm btn-purple" style="margin-top:8px">Encerrar caso</button></form>
+  </div>
+</dialog>
+{% endif %}

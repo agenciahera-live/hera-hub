@@ -604,6 +604,15 @@ Lembrete: quase tudo aparece no app do criador, e o teste do app (passo 3.7) ain
 - **Testes:** `tests/test_carteira_automatica.py` (13). 418 testes ok.
 - **Conferir depois de publicar:** em Configurações → Grupos parceiros, se a Lunow e a Impulse aparecem com a caixinha marcada (os nomes vêm do Backstage); e escolher a Ana em Configurações da agência.
 
+### Ficha do criador, etapa 3: colunas equilibradas (pedido de 01/12/2026)
+
+- **Só muda onde as coisas ficam;** regras, fila e dados iguais. Cada registro usa a mesma ação de antes em `web/views_gestao.py:creator_action`.
+- **Linha do tempo com campo único** (`templates/gestao/creator.html`, `#linha-do-tempo`): seletor Nota · O criador me escreveu · Visita à LIVE · Parou de fazer LIVE · Restrição ou banimento (as três últimas só para quem edita; Restrição some com caso aberto). Um texto só (`note`; a ação `note` aceita `body` ou `note`; `case_open` aceita `opened_on` ou `date`). **"Lembrar em…"** (`remind_on`, só quem edita): depois do registro que deu certo, `_remind_from_register` cria o mesmo `Reminder` de antes, com o tipo e o texto ("Visita à LIVE: …"); nota sem texto não cria lembrete.
+- **Etiquetas e filtros:** `crm/timeline.py` dá a cada linha um `kind` (nota, escreveu, visita, motivo, restricao, lembrete, mensagem, resposta, 1a1, batalha, saida, carteira, socias, risco, app, fila) e `FILTERS` (Tudo, Notas, Visitas, Motivos, Restrições, Lembretes; "O criador escreveu" entra em Notas). Filtro na tela com Alpine. Visitas, motivos e casos antigos já estavam na linha do tempo. **Lembretes abertos** no topo, com "Concluir".
+- **Saíram da coluna da direita:** Lembretes, Restrição ou banimento, Visitas às LIVEs, Parou de fazer LIVE?, Tags internas, Acesso ao app e Carteira.
+- **Cabeçalho:** caso aberto = chip vermelho "Restrição aberta desde dd/mm" com "Encerrar caso" (janela); tags marcadas como chips; botões Carteira, Acesso ao app (com o grupo do WhatsApp) e Tags abrem `<dialog class="sheet">` (`templates/gestao/_creator_dialogs.html`, `heraOpen` em `templates/base.html`); no celular a janela sobe de baixo. Os dados dessas janelas são calculados em todas as abas.
+- **Testes:** `tests/test_ficha_colunas.py` (7); `tests/test_ficha_ajustes.py` ajustado. 450 testes ok. **Fotos não mostradas** (captura do Chrome travou); a Mariana decidiu publicar assim em 01/12 — conferir a ficha real depois do deploy.
+
 ### Ficha do criador: ganhos rápidos (pedido de 01/12/2026)
 
 - **Sem regra nem cálculo novo**; só a tela da ficha (`templates/gestao/creator.html`) e funções de tela em `web/views_gestao.py` (`_header_alerts`, `_weeks_for_screen`, `_last_closed_month`).

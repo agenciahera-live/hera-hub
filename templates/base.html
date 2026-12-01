@@ -22,6 +22,11 @@ function heraCopy(btn, id) {
   // guarda o conteúdo do botão (pode ser só um ícone) e mostra o "copiado" por 1,5 s
   navigator.clipboard.writeText(el.innerText || el.textContent).then(() => { const t = btn.innerHTML; btn.innerHTML = btn.classList.contains('qicon') ? '✓' : 'Copiado ✓'; setTimeout(() => btn.innerHTML = t, 1500); });
 }
+// janelas da ficha (01/12/2026): <dialog class="sheet"> em templates/gestao/_creator_dialogs.html
+function heraOpen(id) {
+  const d = document.getElementById(id);
+  if (d && d.showModal) d.showModal();
+}
 // mensagem editada antes de enviar (23/11): ids em templates/gestao/_msg_edit.html
 function heraEdit(p, n) {
   const g = k => document.getElementById(p + k + n), box = g('e');

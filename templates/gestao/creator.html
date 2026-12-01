@@ -7,12 +7,18 @@
 <div class="row between creator-head">
   <div class="row" style="gap:12px;align-items:center"><div class="tier-badge sm"><div>{{ tier }}<small>TIER</small></div></div>
     <div><h1 class="creator-handle">@{{ c.username|lower }}</h1><small>{{ c.display_name }} · {{ facts.group }} · {{ c.get_status_display }}{% if c.partner_group.name %} · {{ c.partner_group.name }}{% endif %} · ID {{ c.tiktok_id }}</small></div></div>
-  <div class="row" style="gap:8px">
+  <div class="row head-actions">
+    {# Carteira, Acesso ao app e Tags saíram da coluna da direita e abrem em janela (01/12/2026); no celular, de baixo para cima #}
+    <button type="button" class="btn btn-sm btn-ghost" onclick="heraOpen('dlg-carteira')">Carteira</button>
+    <button type="button" class="btn btn-sm btn-ghost" onclick="heraOpen('dlg-acesso')">Acesso ao app</button>
+    <button type="button" class="btn btn-sm btn-ghost" onclick="heraOpen('dlg-tags')">Tags</button>
     {% if phone %}<a class="btn btn-wa btn-sm" href="https://wa.me/{{ phone|cut:' '|cut:'+'|cut:'-'|cut:'('|cut:')' }}" target="_blank" rel="noopener">WhatsApp</a>{% endif %}
   </div>
 </div>
-{% if header_alerts or week.signals %}<div class="chips-row">{% for color, txt in header_alerts %}<span class="chip {{ color }}">{% if color == 'red' %}⚠️ {% endif %}{{ txt }}</span>{% endfor %}
-  {% for s in week.signals %}<span class="chip yellow">{{ s }}</span>{% endfor %}</div>{% endif %}
+{% if header_alerts or week.signals or tags %}<div class="chips-row">{% for color, txt, key in header_alerts %}<span class="chip {{ color }}">{% if color == 'red' %}⚠️ {% endif %}{{ txt }}</span>{% if key == 'case' and can_edit %}<button type="button" class="chip-btn" onclick="heraOpen('dlg-caso')">Encerrar caso</button>{% endif %}{% endfor %}
+  {% for s in week.signals %}<span class="chip yellow">{{ s }}</span>{% endfor %}
+  {% for t in tags %}<span class="chip tag">{{ t.get_tag_display }}</span>{% endfor %}</div>{% endif %}
+{% include "gestao/_creator_dialogs.html" %}
 <div class="chips-row"><span class="chip gray">Fase: {{ phase.label }}</span>
   {% if phase.code == 'pausa' %}<span class="chip gray">antes: {{ phase.base_label }}</span>{% endif %}
   {% if week %}<span class="chip gray">Semana: {{ week.label }}</span><span class="chip gray">Segmento: {{ week.segment_label }}</span><span class="chip gray">Prioridade {{ week.priority }}</span>{% endif %}
@@ -75,13 +81,48 @@
   <section class="card"><h2>Histórico mensal</h2>
     <div class="table-wrap"><table class="t num"><thead><tr><th>Mês</th><th>💎</th><th>Horas</th><th>Dias válidos</th><th>Tier</th><th>Fonte</th></tr></thead>
     <tbody>{% for m in months %}<tr><td>{{ m.month|date:"m/Y" }}</td><td>{{ m.diamonds|intbr }}</td><td>{{ m.live_seconds|secs_hours }}</td><td>{{ m.valid_days }}</td><td>{{ m.tier }}</td><td><small>{{ m.source }}</small></td></tr>{% empty %}<tr><td colspan="6" class="empty">Sem meses fechados.</td></tr>{% endfor %}</tbody></table></div></section>
-  <section class="card"><h2>Linha do tempo</h2>
+  {# Linha do tempo com um campo único de registro (01/12/2026). Cada tipo usa a mesma ação de antes (note, wrote, visit,
+     stop_reason, case_open); "Lembrar em…" cria o lembrete de sempre. Visitas, motivos e restrições antigos já estavam aqui. #}
+  <section class="card" id="linha-do-tempo" x-data="{f: 'tudo'}"><h2>Linha do tempo</h2>
     <p><small>Tudo o que foi enviado, respondido, anotado e registrado, com data e autor. Nada é apagado nem escrito por cima. O streamer nunca vê.</small></p>
     {% if can_contact %}
-    <form method="post" action="{% url 'g_creator_action' c.pk %}">{% csrf_token %}<input type="hidden" name="a" value="note"><textarea name="body" placeholder="Nota interna" required></textarea><button class="btn btn-sm btn-purple" style="margin-top:6px">Salvar nota</button></form>
-    <form method="post" action="{% url 'g_creator_action' c.pk %}" class="row" style="gap:8px;flex-wrap:wrap;margin-top:10px">{% csrf_token %}<input type="hidden" name="a" value="wrote"><input type="text" name="note" placeholder="O que o criador escreveu (resumo, opcional)" style="flex:1;min-width:220px"><button class="btn btn-sm">O criador me escreveu</button></form>
+    <form method="post" action="{% url 'g_creator_action' c.pk %}" class="register" x-data="{t: 'note', r: ''}">{% csrf_token %}<input type="hidden" name="next" value="?tab=visao#linha-do-tempo">
+      <div class="seg" role="radiogroup" aria-label="Tipo de registro">
+        <label><input type="radio" name="a" value="note" x-model="t" checked> Nota</label>
+        <label><input type="radio" name="a" value="wrote" x-model="t"> O criador me escreveu</label>
+        {% if can_edit %}<label><input type="radio" name="a" value="visit" x-model="t"> Visita à LIVE</label>
+        <label><input type="radio" name="a" value="stop_reason" x-model="t"> Parou de fazer LIVE</label>
+        {% if not open_case %}<label><input type="radio" name="a" value="case_open" x-model="t"> Restrição ou banimento</label>{% endif %}{% endif %}
+      </div>
+      {% if can_edit %}
+      <div class="row reg-fields" x-show="t === 'visit'" x-cloak>
+        <div><label>Data da visita</label><input type="date" name="date" value="{{ today|date:'Y-m-d' }}" :disabled="t !== 'visit'"></div>
+        <div><label>Nota</label><select name="score" :required="t === 'visit'" :disabled="t !== 'visit'"><option value="">Escolha</option>{% for k, l in visit_scores %}<option value="{{ k }}">{{ l }}</option>{% endfor %}</select></div>
+      </div>
+      <div class="row reg-fields" x-show="t === 'stop_reason'" x-cloak>
+        <div><label>Motivo <small class="muted">(pergunta aberta, sem cobrança)</small></label><select name="reason" x-model="r" :required="t === 'stop_reason'" :disabled="t !== 'stop_reason'"><option value="">Escolha</option>{% for k, l in stop_reasons %}<option value="{{ k }}">{{ l }}</option>{% endfor %}</select></div>
+        <div x-show="r === 'desmotivou'"><label>Por quê?</label><select name="detail" :disabled="t !== 'stop_reason'"><option value="">Escolha</option>{% for k, l in stop_details %}<option value="{{ k }}">{{ l }}</option>{% endfor %}</select></div>
+        <div><label>Data de volta, se informou</label><input type="date" name="return_date" :disabled="t !== 'stop_reason'"></div>
+      </div>
+      {% if not open_case %}<div class="row reg-fields" x-show="t === 'case_open'" x-cloak>
+        <div><label>Tipo</label><select name="kind" :disabled="t !== 'case_open'">{% for k, l in case_kinds %}<option value="{{ k }}">{{ l }}</option>{% endfor %}</select></div>
+        <div><label>Desde</label><input type="date" name="date" value="{{ today|date:'Y-m-d' }}" :disabled="t !== 'case_open'"></div>
+      </div>{% endif %}
+      {% endif %}
+      <textarea name="note" maxlength="2000" :placeholder="{note: 'Nota interna', wrote: 'O que o criador escreveu (resumo, opcional)', visit: 'Cenário, câmera, áudio, interação, batalha, diretrizes', stop_reason: 'Observação (saúde: só a categoria, sem detalhes)', case_open: 'O que aconteceu'}[t]" placeholder="Nota interna"></textarea>
+      <div class="row reg-foot">
+        {% if can_edit %}<label class="remind">Lembrar em… <input type="date" name="remind_on"></label>{% endif %}
+        <button class="btn btn-sm btn-purple" x-text="{note: 'Salvar nota', wrote: 'Registrar', visit: 'Visitei', stop_reason: 'Registrar motivo', case_open: 'Abrir caso'}[t]">Salvar nota</button>
+      </div>
+      <p x-show="t === 'case_open'" x-cloak style="margin:4px 0 0"><small>Com o caso aberto, o criador fica no topo da fila todo dia, até alguém encerrar o caso no cabeçalho.</small></p>
+      <p x-show="t === 'visit'" x-cloak style="margin:4px 0 0"><small>Depois, mande o retorno no grupo individual.</small></p>
+    </form>
     {% endif %}
-    <ul class="list" style="margin-top:10px">{% for e in timeline %}<li>{{ e.icon }} <b>{{ e.title }}</b>{% if e.detail %}<br><small>{{ e.detail|truncatechars:300|linebreaksbr }}</small>{% endif %}{% if e.original %}<details><summary><small>ver o texto pronto (antes da edição)</small></summary><small>{{ e.original|linebreaksbr }}</small></details>{% endif %}<br><small class="muted">{{ e.when|sp }}{% if e.author_name %} · {{ e.author_name }}{% endif %}</small></li>{% empty %}<li class="empty">Nada registrado ainda.</li>{% endfor %}</ul>
+    <div class="tl-filters" role="tablist" aria-label="Filtrar a linha do tempo">{% for k, l in timeline_filters %}<button type="button" class="btn btn-sm" :class="f === '{{ k }}' && 'on'" @click="f = '{{ k }}'">{{ l }}</button>{% endfor %}</div>
+    {% if reminders %}<ul class="list tl-reminders" x-show="f === 'tudo' || f === 'lembrete'">{% for r in reminders %}<li class="row between" style="gap:8px">
+      <span><span class="tl-tag k-lembrete">Lembrete{% if r.due_date < today %} vencido{% elif r.due_date == today %} para hoje{% endif %}</span> {% if r.due_date <= today %}🔔{% else %}⏰{% endif %} <b>{{ r.due_date|date:"d/m" }}</b> · {{ r.text }}<br><small class="muted">criado{% if r.author %} por {{ r.author.first_name|default:r.author.email }}{% endif %} em {{ r.created_at|sp:"%d/%m" }}</small></span>
+      {% if can_edit %}<form method="post" action="{% url 'g_creator_action' c.pk %}">{% csrf_token %}<input type="hidden" name="a" value="reminder_done"><input type="hidden" name="reminder" value="{{ r.pk }}"><input type="hidden" name="next" value="?tab=visao#linha-do-tempo"><button class="btn btn-sm">Concluir</button></form>{% endif %}</li>{% endfor %}</ul>{% endif %}
+    <ul class="list tl" style="margin-top:6px">{% for e in timeline %}<li x-show="f === 'tudo' || f === '{{ e.filter_key }}'">{% if e.label %}<span class="tl-tag k-{{ e.kind }}">{{ e.label }}</span> {% endif %}{{ e.icon }} <b>{{ e.title }}</b>{% if e.detail %}<br><small>{{ e.detail|truncatechars:300|linebreaksbr }}</small>{% endif %}{% if e.original %}<details><summary><small>ver o texto pronto (antes da edição)</small></summary><small>{{ e.original|linebreaksbr }}</small></details>{% endif %}<br><small class="muted">{{ e.when|sp }}{% if e.author_name %} · {{ e.author_name }}{% endif %}</small></li>{% empty %}<li class="empty">Nada registrado ainda.</li>{% endfor %}</ul>
   </section>
 </div>
 <div>
@@ -109,79 +150,6 @@
       <li><small>Indicado por: {% if referred_by %}@{{ referred_by }}{% else %}—{% endif %}</small></li></ul>
     {% endif %}
     {% if referred %}<p style="margin-top:8px"><small>Indicou: {% for h in referred %}@{{ h }}{% if not forloop.last %}, {% endif %}{% endfor %}</small></p>{% endif %}
-  </section>
-  <section class="card"><h2>Lembretes</h2>
-    <ul class="list">{% for r in reminders %}<li class="row between"><span>{% if r.due_date <= today %}🔔{% else %}⏰{% endif %} <b>{{ r.due_date|date:"d/m" }}</b> · {{ r.text }}</span>
-      {% if can_edit %}<form method="post" action="{% url 'g_creator_action' c.pk %}">{% csrf_token %}<input type="hidden" name="a" value="reminder_done"><input type="hidden" name="reminder" value="{{ r.pk }}"><button class="btn btn-sm">Feito</button></form>{% endif %}</li>{% empty %}<li class="empty">Nenhum lembrete aberto.</li>{% endfor %}</ul>
-    {% if can_edit %}<form method="post" action="{% url 'g_creator_action' c.pk %}" style="margin-top:8px">{% csrf_token %}<input type="hidden" name="a" value="reminder_add">
-      <input type="text" name="text" maxlength="240" placeholder="Ex.: retorno prometido" required>
-      <div class="row" style="gap:8px;margin-top:6px"><input type="date" name="due_date" required style="max-width:170px"><button class="btn btn-sm btn-purple">Criar lembrete</button></div>
-      <small>No dia marcado, o lembrete entra na fila de ação.</small></form>{% endif %}
-  </section>
-  <section class="card"><h2>Restrição ou banimento</h2>
-    {% if open_case %}
-    <p><span class="pill pink">{{ open_case.get_kind_display }} · dia {{ open_case.days_open }}</span> <small>aberto em {{ open_case.opened_on|date:"d/m" }}{% if open_case.escalated_at %} · <b>com as sócias</b>{% endif %}</small></p>
-    {% if open_case.note %}<p><small>{{ open_case.note|linebreaksbr }}</small></p>{% endif %}
-    <p><small>Passos: pedir o print da restrição e da negativa do recurso, orientar o recurso, abrir o chamado no TikTok. No dia {{ escalate_days }} sem solução, o caso sobe para as sócias.</small></p>
-    {% if can_edit %}<form method="post" action="{% url 'g_creator_action' c.pk %}" class="row" style="gap:6px;flex-wrap:wrap">{% csrf_token %}<input type="hidden" name="a" value="case_resolve"><input type="hidden" name="case" value="{{ open_case.pk }}"><input type="text" name="resolution" placeholder="Como terminou" style="flex:1;min-width:160px"><button class="btn btn-sm btn-purple">Encerrar caso</button></form>{% endif %}
-    {% elif can_edit %}
-    <form method="post" action="{% url 'g_creator_action' c.pk %}">{% csrf_token %}<input type="hidden" name="a" value="case_open">
-      <div class="row" style="gap:6px;flex-wrap:wrap"><select name="kind" style="width:auto">{% for k, l in case_kinds %}<option value="{{ k }}">{{ l }}</option>{% endfor %}</select><input type="date" name="opened_on" value="{{ today|date:'Y-m-d' }}" style="max-width:160px"></div>
-      <input type="text" name="note" placeholder="O que aconteceu" style="margin-top:6px"><button class="btn btn-sm" style="margin-top:6px">Abrir caso</button>
-      <br><small>Com o caso aberto, o criador fica no topo da fila todo dia.</small></form>
-    {% else %}<p class="empty">Nenhum caso aberto.</p>{% endif %}
-  </section>
-  <section class="card"><h2>Visitas às LIVEs</h2>
-    <ul class="list">{% for v in visits %}<li><small><b>{{ v.date|date:"d/m" }}</b> · nota {{ v.score }}{% if v.note %} · {{ v.note|truncatechars:120 }}{% endif %}</small></li>{% empty %}<li class="empty">Nenhuma visita registrada.</li>{% endfor %}</ul>
-    {% if can_edit %}<form method="post" action="{% url 'g_creator_action' c.pk %}" style="margin-top:8px">{% csrf_token %}<input type="hidden" name="a" value="visit">
-      <div class="row" style="gap:6px;flex-wrap:wrap"><input type="date" name="date" value="{{ today|date:'Y-m-d' }}" style="max-width:160px"><select name="score" required style="width:auto"><option value="">Nota</option>{% for k, l in visit_scores %}<option value="{{ k }}">{{ l }}</option>{% endfor %}</select></div>
-      <input type="text" name="note" placeholder="Cenário, câmera, áudio, interação, batalha, diretrizes" style="margin-top:6px"><button class="btn btn-sm btn-purple" style="margin-top:6px">Visitei</button></form>{% endif %}
-  </section>
-  <section class="card"><h2>Parou de fazer LIVE?</h2>
-    {% if last_stop %}<p><small>Último motivo registrado ({{ last_stop.created_at|sp:"%d/%m" }}): <b>{{ last_stop.get_reason_display }}</b>{% if last_stop.detail %} · {{ last_stop.get_detail_display }}{% endif %}{% if last_stop.return_date %} · volta em {{ last_stop.return_date|date:"d/m" }}{% endif %}</small></p>{% endif %}
-    {% if can_edit %}<form method="post" action="{% url 'g_creator_action' c.pk %}" x-data="{r:''}">{% csrf_token %}<input type="hidden" name="a" value="stop_reason">
-      <label>Motivo (pergunta aberta, sem cobrança)</label>
-      <select name="reason" x-model="r" required><option value="">Escolha</option>{% for k, l in stop_reasons %}<option value="{{ k }}">{{ l }}</option>{% endfor %}</select>
-      <div x-show="r=='desmotivou'"><label>Por quê?</label><select name="detail"><option value="">Escolha</option>{% for k, l in stop_details %}<option value="{{ k }}">{{ l }}</option>{% endfor %}</select></div>
-      <label>Data de volta, se informou</label><input type="date" name="return_date" style="max-width:170px">
-      <label>Observação</label><input type="text" name="note" placeholder="Saúde: só a categoria, sem detalhes">
-      <button class="btn btn-sm btn-purple" style="margin-top:8px">Registrar motivo</button></form>{% endif %}
-  </section>
-  <section class="card"><h2>Tags internas</h2>
-    <div class="chips">{% for k, l in all_tags %}
-      {% if can_edit %}<form method="post" action="{% url 'g_creator_action' c.pk %}">{% csrf_token %}<input type="hidden" name="a" value="tag"><input type="hidden" name="tag" value="{{ k }}">
-      <button class="btn btn-sm {% for t in tags %}{% if t.tag == k %}btn-purple{% endif %}{% endfor %}">{{ l }}</button></form>
-      {% else %}{% for t in tags %}{% if t.tag == k %}<span class="pill">{{ l }}</span>{% endif %}{% endfor %}{% endif %}
-    {% endfor %}</div>
-  </section>
-  <section class="card"><h2>Acesso ao app{% if c.app_tester %} <span class="pill cyan">no teste do app</span>{% endif %}</h2>
-    {% if c.user %}<p>✅ Entra com <b>{{ c.user.email }}</b>{% if c.confirmed_username %} · @ confirmado{% endif %}</p>
-    {% else %}<p class="empty">Ainda não entrou no app.</p>{% endif %}
-    {% if can_edit and c.status != 'saiu' and c.status != 'anonimizado' %}
-      {% if access_code %}
-      <p>Código de acesso: <b class="num" style="font-size:1.15rem;letter-spacing:.06em">{{ access_code.display }}</b><br><small>vale uma vez, até {{ access_code.expires_at|sp:"%d/%m" }}</small></p>
-      {% if invite_text %}<pre class="msg" id="invite-msg">{{ invite_text }}</pre>
-      <div class="row" style="gap:8px;flex-wrap:wrap;margin-bottom:8px"><button type="button" class="btn btn-sm" onclick="heraCopy(this,'invite-msg')">Copiar mensagem</button>
-        <a class="btn btn-sm btn-wa" href="{% url 'g_open' c.pk 'CONVITE-APP' %}" target="_blank" rel="noopener">{% if group_url %}Abrir grupo{% else %}Abrir WhatsApp{% endif %}</a>
-        <span id="invite-sent"><button class="btn btn-sm btn-purple" title="Marque depois de enviar no WhatsApp" hx-post="{% url 'g_sent' c.pk 'CONVITE-APP' %}" hx-target="#invite-sent" hx-swap="innerHTML">Enviei</button></span></div>{% endif %}
-      {% endif %}
-      {% if test_lock %}<p><span class="pill gold">teste do app</span> <small>Durante o teste, só quem participa recebe código de acesso. As sócias escolhem quem participa em Teste do app.</small></p>
-      {% else %}<form method="post" action="{% url 'g_access_code' c.pk %}">{% csrf_token %}<button class="btn btn-sm {% if access_code %}{% else %}btn-primary{% endif %}">{% if access_code %}Gerar outro código (cancela este){% elif c.user %}Gerar código para senha nova{% else %}Gerar código de acesso{% endif %}</button></form>{% endif %}
-      <p style="margin-top:6px"><small>Envie o código no grupo individual. No app, em “Primeiro acesso ou senha nova”, a pessoa informa o @, o código e o e-mail e cria a senha. O código vale por {{ code_days }} dias.</small></p>
-    {% endif %}
-    <h3 style="margin-top:12px">Grupo individual no WhatsApp</h3>
-    {% if group_url %}<p><a href="{{ group_url }}" target="_blank" rel="noopener">{{ group_url|truncatechars:40 }}</a></p>{% else %}<p><small>Sem link: o botão “Abrir grupo” das mensagens abre o WhatsApp pelo número, e o botão “Falar com a Hera” do app abre o WhatsApp da gestora.</small></p>{% endif %}
-    {% if can_edit %}<form method="post" action="{% url 'g_creator_action' c.pk %}">{% csrf_token %}<input type="hidden" name="a" value="group_link">
-      <input type="url" name="url" value="{{ group_url }}" placeholder="https://chat.whatsapp.com/..."><button class="btn btn-sm btn-purple" style="margin-top:6px">Salvar link do grupo</button></form>{% endif %}
-  </section>
-  <section class="card"><h2>Carteira</h2>
-    <p>Gestora atual: <b>{% if manager %}{{ manager.get_full_name|default:manager.email }}{% else %}nenhuma{% endif %}</b></p>
-    {% if c.suggested_agent_email %}<p><small>Sugestão do Backstage (Agente): {{ c.suggested_agent_email }}</small></p>{% endif %}
-    {% if can_reassign %}<form method="post" action="{% url 'g_creator_action' c.pk %}" class="row" style="gap:8px">{% csrf_token %}<input type="hidden" name="a" value="assign">
-      <select name="manager">{% for m in managers %}<option value="{{ m.pk }}" {% if manager and m.pk == manager.pk %}selected{% endif %}>{{ m.get_full_name|default:m.email }}</option>{% endfor %}</select><button class="btn btn-sm btn-purple">Atribuir</button></form>
-      {% if 'admin' in hera_roles %}<p><small>Para passar vários criadores de uma vez, use a tela <a href="{% url 'g_portfolios' %}">Carteiras</a>. O histórico do criador vai junto.</small></p>
-      {% else %}<p><small>Passar para outra gestora tira o criador da sua carteira: você deixa de ver a ficha. O histórico do criador vai junto.</small></p>{% endif %}{% endif %}
-    <ul class="list" style="margin-top:8px">{% for a in assign_history %}<li><small>{{ a.manager.get_full_name|default:a.manager.email }} · {{ a.valid_from|date:"d/m/Y" }}{% if a.valid_to %} → {{ a.valid_to|date:"d/m/Y" }}{% else %} → hoje{% endif %}{% if a.assigned_by %} · por {{ a.assigned_by.first_name|default:a.assigned_by.email }}{% elif a.automatic %} · automática (gestora padrão){% endif %}</small></li>{% endfor %}</ul>
   </section>
   <section class="card"><h2>Campanha do momento</h2>
     {% if campaign_pick %}{% if campaign_pick.campaign %}<p><b>{{ campaign_pick.campaign.name }}</b><br><small>Escolhida por {{ campaign_pick.picked_by.first_name|default:campaign_pick.picked_by.email|default:"a gestão" }} em {{ campaign_pick.picked_at|date:"d/m" }}. A escolha da gestão vence a sugestão do app.</small></p>
