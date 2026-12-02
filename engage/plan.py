@@ -72,18 +72,14 @@ def add_goal(creator, kind, level=None, text=""):
     text = (text or "").strip()[:140]
     if len(open_goals(creator)) >= MAX_GOALS:
         raise PlanError(f"Você já tem {MAX_GOALS} objetivos em aberto. Marque um como “consegui” ou apague um para escrever outro.")
-    if kind == "nivel":
-        rules = E.tier_rules(creator.agency)
-        if not any(r.tier == level for r in rules):
-            raise PlanError("Escolha um dos níveis da lista.")
-        text = ""
-    elif kind == "livre":
-        if not text:
-            raise PlanError("Escreva o seu objetivo.")
-        level = None
-    else:
-        raise PlanError("Escolha o tipo de objetivo.")
-    return CreatorGoal.objects.create(creator=creator, kind=kind, level=level, text=text)
+    # Decisão da Mariana de 02/12/2026: saiu a opção "Do meu jeito" (objetivo livre). Objetivo novo é sempre um nível;
+    # os livres que já existiam continuam aparecendo até o criador marcar "consegui" ou apagar.
+    if kind != "nivel":
+        raise PlanError("Escolha um dos níveis da lista.")
+    rules = E.tier_rules(creator.agency)
+    if not any(r.tier == level for r in rules):
+        raise PlanError("Escolha um dos níveis da lista.")
+    return CreatorGoal.objects.create(creator=creator, kind=kind, level=level, text="")
 
 
 def goal_title(goal):

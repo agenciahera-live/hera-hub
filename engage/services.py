@@ -94,7 +94,8 @@ def publish_announcement(ann):
     with system_context():
         for c in Creator.objects.filter(agency=ann.agency, user__isnull=False, status__in=ACTIVE_STATUSES):
             if matches_audience(ann, creator_facts(c)):
-                notify(user_id=c.user_id, kind="aviso", title=ann.title, body=ann.body[:200], url="/avisos/")
+                # o sininho é o caminho do aviso (decisão 6-A de 02/12/2026): o toque abre o aviso completo
+                notify(user_id=c.user_id, kind="aviso", title=ann.title, body=ann.body[:200], url=f"/avisos/#aviso-{ann.pk}")
                 n += 1
     Announcement.objects.filter(pk=ann.pk).update(notified=True)
     return n

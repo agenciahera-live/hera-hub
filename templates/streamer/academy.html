@@ -3,6 +3,13 @@
 {% block content %}
 <div class="hello"><h1>Hera Academy</h1>{% if total %}<span class="freshness" style="margin:0">{{ n_done }} de {{ total }} aulas</span>{% endif %}</div>
 
+{# Aulas de idiomas ao vivo (30/11/2026): links em Configurações; vazio = sem botão. Botões pequenos acima das aulas (02/12/2026) #}
+{% if languages %}
+<div class="lang-btns" id="idiomas" role="group" aria-label="Aulas de idiomas ao vivo, no grupo do WhatsApp">
+  {% for flag, name, url in languages %}<a class="btn btn-sm" href="{{ url }}" target="_blank" rel="noopener">{{ flag }} {{ name }} ao vivo</a>{% endfor %}
+</div>
+{% endif %}
+
 {% if rec %}
 <a class="tile hero" href="{% url 'lesson' rec.lesson.pk %}">
   <div class="label">{% if rec.by == "gestao" %}Escolhida pela Hera para você{% elif rec.by == "ponto" %}Aula recomendada{% else %}Continuar de onde parei{% endif %}</div>
@@ -12,17 +19,6 @@
 </a>
 {% elif total %}
 <div class="card compact-card"><b>✅ Você assistiu a todas as aulas abertas.</b><br><small>Os próximos módulos abrem conforme você avança.</small></div>
-{% endif %}
-
-{# Aulas de idiomas ao vivo (30/11/2026): links em Configurações; vazio = sem botão #}
-{% if languages %}
-<section class="card compact-card" id="idiomas" style="margin-top:10px">
-  <b>Aulas de idiomas ao vivo</b>
-  <p style="margin:2px 0 8px"><small class="muted">As aulas acontecem no grupo do WhatsApp. É só entrar.</small></p>
-  <div class="stack">{% for flag, name, url in languages %}
-    <a class="btn btn-wa btn-block" href="{{ url }}" target="_blank" rel="noopener">{{ flag }} {{ name }} · entrar no grupo</a>{% endfor %}
-  </div>
-</section>
 {% endif %}
 
 <h3 style="margin:14px 0 8px">Módulos</h3>

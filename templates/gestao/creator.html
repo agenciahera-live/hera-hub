@@ -81,8 +81,8 @@
   <section class="card"><h2>Histórico mensal</h2>
     <div class="table-wrap"><table class="t num"><thead><tr><th>Mês</th><th>💎</th><th>Horas</th><th>Dias válidos</th><th>Tier</th><th>Fonte</th></tr></thead>
     <tbody>{% for m in months %}<tr><td>{{ m.month|date:"m/Y" }}</td><td>{{ m.diamonds|intbr }}</td><td>{{ m.live_seconds|secs_hours }}</td><td>{{ m.valid_days }}</td><td>{{ m.tier }}</td><td><small>{{ m.source }}</small></td></tr>{% empty %}<tr><td colspan="6" class="empty">Sem meses fechados.</td></tr>{% endfor %}</tbody></table></div></section>
-  {# Linha do tempo com um campo único de registro (01/12/2026). Cada tipo usa a mesma ação de antes (note, wrote, visit,
-     stop_reason, case_open); "Lembrar em…" cria o lembrete de sempre. Visitas, motivos e restrições antigos já estavam aqui. #}
+  {% comment %}Linha do tempo com um campo único de registro (01/12/2026). Cada tipo usa a mesma ação de antes (note, wrote, visit,
+     stop_reason, case_open); "Lembrar em…" cria o lembrete de sempre. Visitas, motivos e restrições antigos já estavam aqui.{% endcomment %}
   <section class="card" id="linha-do-tempo" x-data="{f: 'tudo'}"><h2>Linha do tempo</h2>
     <p><small>Tudo o que foi enviado, respondido, anotado e registrado, com data e autor. Nada é apagado nem escrito por cima. O streamer nunca vê.</small></p>
     {% if can_contact %}

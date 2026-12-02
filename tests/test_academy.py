@@ -152,8 +152,12 @@ class HeraAcademyTests(TestCase):
         for u in (self.u_novo, self.u_vet):  # recém-chegado e veterano veem igual
             self.client.force_login(u)
             r = self.client.get(reverse("academy"))
-            self.assertContains(r, "Inglês · entrar no grupo")
-            self.assertContains(r, "Espanhol · entrar no grupo")
+            html = r.content.decode()
+            self.assertContains(r, "Inglês ao vivo")
+            self.assertContains(r, "Espanhol ao vivo")
+            # botões pequenos acima das aulas, sem o cartão (02/12/2026)
+            self.assertLess(html.index('id="idiomas"'), html.index("Módulos"))
+            self.assertNotIn("btn-block", html[html.index('id="idiomas"'):html.index("</div>", html.index('id="idiomas"'))])
             self.assertEqual(verificar_tom(_texto(r)), [])
 
     # ------------------------------------------------------------ gestão

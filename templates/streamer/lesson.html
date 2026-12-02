@@ -8,17 +8,16 @@
   {% if youtube_id %}
   {# YouTube: o vídeo toca aqui e o app mede o progresso (engage/lesson_progress.py) #}
   <div class="aula-video" id="aula-video"><div id="yt-player"></div></div>
+  {# sem "Marquei como assistida" (decisão 4-A da Mariana, 02/12/2026): vídeo que não toca abre no YouTube e fica incompleta #}
   <div id="aula-fallback" style="display:none">
     <a class="btn btn-purple btn-block" href="{% url 'lesson_watch' lesson.pk %}" target="_blank" rel="noopener">▶️ Assistir no YouTube</a>
-    {% if not done %}<form method="post" action="{% url 'lesson' lesson.pk %}" style="margin-top:12px">{% csrf_token %}<button class="btn btn-primary btn-block">Marquei como assistida</button></form>{% endif %}
   </div>
   <p class="status ok" id="aula-done" style="margin-top:12px;{% if not done %}display:none{% endif %}">✅ Aula concluída</p>
   {% if not done %}<p id="aula-hint" style="margin-top:10px"><small>Assistiu quase todo o vídeo? A aula fica como concluída sozinha.</small></p>{% endif %}
   {% else %}
+  {# aula antiga com link de fora do YouTube: só abre o link (o cadastro novo aceita só YouTube) #}
   <a class="btn btn-purple btn-block" href="{% url 'lesson_watch' lesson.pk %}" target="_blank" rel="noopener">▶️ Assistir a aula</a>
-  <form method="post" style="margin-top:12px">{% csrf_token %}
-    {% if done %}<p class="status ok">✅ Aula concluída</p>{% else %}<button class="btn btn-primary btn-block">Marquei como assistida</button>{% endif %}
-  </form>
+  {% if done %}<p class="status ok" style="margin-top:12px">✅ Aula concluída</p>{% endif %}
   {% endif %}
 </section>
 {% if youtube_id %}

@@ -9,7 +9,7 @@
   {% if error %}<ul class="errorlist"><li>{{ error }}</li></ul>{% endif %}
   <p style="margin:0 0 6px"><span class="pill cyan">⚔️ Batalha oficial</span></p>
   <p style="margin:0 0 4px"><small>Peça com pelo menos {{ notice_days }} dias de antecedência: as datas começam em {{ first_date|date:"d/m" }}.</small></p>
-  <div class="grid-2">
+  <div class="grid-2 dates">
     <div><label for="date">1ª opção de data</label><input id="date" type="date" name="date" min="{{ first_date|date:'Y-m-d' }}" value="{{ data.date }}" required></div>
     <div><label for="date2">2ª opção de data</label><input id="date2" type="date" name="date2" min="{{ first_date|date:'Y-m-d' }}" value="{{ data.date2 }}" required></div>
   </div>

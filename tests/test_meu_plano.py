@@ -77,12 +77,15 @@ class MeuPlanoTests(TestCase):
         r = self._post(self.u1, a="goal_add", kind="nivel", level="3")
         self.assertContains(r, "Chegar ao Nível 3")
         self.assertContains(r, "Neste mês: 3.000 💎")
+        self.assertNotContains(r, "Do meu jeito")
+        # "Do meu jeito" saiu (02/12/2026): objetivo livre novo é recusado; o que já existia continua aparecendo
         r = self._post(self.u1, a="goal_add", kind="livre", text="Fazer minha primeira batalha")
-        self.assertContains(r, "Fazer minha primeira batalha")
-        r = self._post(self.u1, a="goal_add", kind="livre", text="  ")
-        self.assertContains(r, "Escreva o seu objetivo.")
+        self.assertContains(r, "Escolha um dos níveis da lista.")
         with system_context():
-            g = CreatorGoal.objects.get(creator=self.c1, kind="livre")
+            self.assertFalse(CreatorGoal.objects.filter(creator=self.c1, kind="livre").exists())
+            g = CreatorGoal.objects.create(creator=self.c1, kind="livre", text="Fazer minha primeira batalha")
+        r = self.client.get(reverse("my_plan"))
+        self.assertContains(r, "Fazer minha primeira batalha")
         r = self._post(self.u1, a="goal_done", goal=g.pk)
         self.assertContains(r, "Consegui 🎉")
         with system_context():
@@ -93,8 +96,8 @@ class MeuPlanoTests(TestCase):
 
     def test_no_maximo_tres_objetivos_em_aberto(self):
         for i in range(3):
-            self._post(self.u1, a="goal_add", kind="livre", text=f"Objetivo {i}")
-        r = self._post(self.u1, a="goal_add", kind="livre", text="Quarto")
+            self._post(self.u1, a="goal_add", kind="nivel", level=str(i + 2))
+        r = self._post(self.u1, a="goal_add", kind="nivel", level="6")
         self.assertContains(r, "Você já tem 3 objetivos em aberto")
         with system_context():
             self.assertEqual(CreatorGoal.objects.filter(creator=self.c1).count(), 3)
@@ -111,7 +114,8 @@ class MeuPlanoTests(TestCase):
     # ------------------------------------------------------------ gestão
     def test_gestora_le_o_plano_na_ficha(self):
         self._post(self.u1, a="days", day=["1", "5"])
-        self._post(self.u1, a="goal_add", kind="livre", text="Fazer 1 LIVE de collab")
+        with system_context():  # objetivo livre de antes de 02/12/2026 (a opção saiu do app)
+            CreatorGoal.objects.create(creator=self.c1, kind="livre", text="Fazer 1 LIVE de collab")
         self.client.force_login(self.gestora)
         r = self.client.get(reverse("g_creator", args=[self.c1.pk]))
         self.assertContains(r, "escolhido pelo criador")

@@ -48,6 +48,10 @@ def streamer_required(view):
         if creator.partner_group_id and not creator.partner_group.streamer_access_enabled:
             return render(request, "streamer/no_access.html", {"partner": creator.partner_group}, status=403)
         request.creator = creator
+        # barra de baixo (avaliação da Mariana, 02/12/2026): Indique e ganhe no lugar de Batalhas para quem tem o programa
+        from crm.referrals import eligible
+
+        request.referral_ok = eligible(creator)
         log_use(request)  # quem abriu o app no dia e quais áreas usou (passo 3.7, web/app_test.py)
         return view(request, *args, **kwargs)
 
@@ -72,6 +76,7 @@ def home(request):
     ctx["nav"] = "home"
     ctx["referral_ok"] = eligible(request.creator)  # Indique e ganhe: só criadores da Hera (passo 4.7)
     ctx["achievements"] = achievement_screen.home_card(request.creator)  # passo 5.3: só depois da estreia
+    ctx["has_offers"] = bool(_offers_for(request.creator))  # Benefícios some sem benefício ativo (02/12/2026)
     return render(request, "streamer/home.html", ctx)
 
 
@@ -191,16 +196,14 @@ def _open_lesson(request, pk):
 @streamer_required
 def lesson(request, pk):
     """Tela da aula. Link do YouTube: o vídeo toca aqui e o progresso é medido pelo player (lesson_event).
-    Link de outro lugar: "Assistir a aula" (lesson_watch) e "Marquei como assistida" (este POST), como antes.
-    Regras em engage/lesson_progress.py."""
+    Sem "Marquei como assistida" (decisão 4-A da Mariana, 02/12/2026): aula antiga com link de outro lugar só abre o
+    link ("Assistir a aula", lesson_watch) e fica incompleta. Regras em engage/lesson_progress.py."""
     c = request.creator
     ls, resp = _open_lesson(request, pk)
     if resp:
         return resp
-    if request.method == "POST":
-        LP.record_done(c, ls)
-        messages.success(request, "Aula concluída! 🎉")
-        return redirect("academy")
+    if request.method == "POST":  # o antigo "Marquei como assistida" não grava mais nada
+        return redirect("lesson", pk=ls.pk)
     done = M.LessonProgress.objects.filter(lesson=ls, creator=c).exists()
     yt = LP.youtube_id(ls.video_url)
     resp = render(request, "streamer/lesson.html", {"nav": "academy", "lesson": ls, "done": done, "youtube_id": yt,
@@ -278,7 +281,8 @@ def profile(request):
                                                       "godparent_on": show_cq and eligible(c),
                                                       "godparent_choices": CreatorPrivate.GODPARENT,
                                                       "address": ShippingAddress.objects.filter(creator=c).first(),
-                                                      "physical": awards.physical_to_receive(c)})
+                                                      "physical": awards.physical_to_receive(c),
+                                                      "has_offers": bool(_offers_for(c))})
 
 
 @streamer_required
@@ -396,7 +400,7 @@ def referral(request):
     ctx = R.for_referrer(c)
     from crm.models import PixInfo
 
-    ctx.update({"nav": "home", "link": priv.referral_link, "st": st, "bands": sorted(bands.items()),
+    ctx.update({"nav": "referral", "link": priv.referral_link, "st": st, "bands": sorted(bands.items()),
                 "pix": PixInfo.objects.filter(creator=c).first(), "key_types": PixInfo.KEY_TYPES})
     return render(request, "streamer/referral.html", ctx)
 
@@ -495,13 +499,17 @@ def help_exit(request):
 
 
 # ---------------------------------------------------------------- benefícios
-@streamer_required
-def offers(request):
-    c = request.creator
+def _offers_for(c):
+    """Benefícios ativos que valem para este criador. Sem nenhum, o atalho some da tela inicial e do Perfil."""
     facts = creator_facts(c)
     today = timezone.localdate()
-    items = [o for o in M.PartnerOffer.objects.filter(agency=c.agency, active=True) if matches_audience(o, facts) and (not o.valid_until or o.valid_until >= today)]
-    return render(request, "streamer/offers.html", {"items": items})
+    return [o for o in M.PartnerOffer.objects.filter(agency=c.agency, active=True)
+            if matches_audience(o, facts) and (not o.valid_until or o.valid_until >= today)]
+
+
+@streamer_required
+def offers(request):
+    return render(request, "streamer/offers.html", {"items": _offers_for(request.creator)})
 
 
 @streamer_required

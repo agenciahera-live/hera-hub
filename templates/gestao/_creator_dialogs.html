@@ -1,5 +1,5 @@
-{% load hera %}{# Janelas do cabeçalho da ficha (01/12/2026). Mesmo conteúdo e mesmas ações dos quadros que saíram da coluna da direita.
-   No computador abrem no meio da tela; no celular, de baixo para cima (CSS dialog.sheet). heraOpen fica em base.html. #}
+{% load hera %}{% comment %}Janelas do cabeçalho da ficha (01/12/2026). Mesmo conteúdo e mesmas ações dos quadros que saíram da coluna da direita.
+   No computador abrem no meio da tela; no celular, de baixo para cima (CSS dialog.sheet). heraOpen fica em base.html.{% endcomment %}
 
 <dialog class="sheet" id="dlg-carteira" aria-labelledby="dlg-carteira-t" onclick="if(event.target===this)this.close()">
   <div class="sheet-head"><h2 id="dlg-carteira-t">Carteira</h2><form method="dialog"><button class="btn btn-sm btn-ghost" aria-label="Fechar">✕</button></form></div>

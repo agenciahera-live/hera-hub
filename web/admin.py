@@ -91,8 +91,27 @@ class AnnouncementAdmin(AgencyScopedAdmin):
             publish_announcement(form.instance)
 
 
+class LessonForm(forms.ModelForm):
+    """Decisão 4-A da Mariana (02/12/2026): o cadastro de aula aceita só link do YouTube (o vídeo toca no app e o app
+    mede o progresso; não existe mais "Marquei como assistida"). Aula antiga com outro link pode ser salva sem trocar."""
+
+    class Meta:
+        model = M.Lesson
+        fields = "__all__"
+
+    def clean_video_url(self):
+        from engage.lesson_progress import youtube_id
+
+        url = self.cleaned_data.get("video_url", "")
+        unchanged = self.instance.pk and self.instance.video_url == url
+        if url and not youtube_id(url) and not unchanged:
+            raise forms.ValidationError("Use um link do YouTube (de preferência um vídeo “não listado” com incorporação permitida).")
+        return url
+
+
 class LessonInline(admin.TabularInline):
     model = M.Lesson
+    form = LessonForm
     extra = 1
     readonly_fields = ("video_no_app",)
 

@@ -150,10 +150,10 @@
   <div class="sub">Seu link, suas indicações e quanto já ganhou ›</div>
 </a>{% endif %}
 
-<div class="more-links">
-  <a class="btn btn-sm" href="{% url 'announcements' %}">📣 Avisos{% if pinned %} · 1 fixado{% endif %}</a>
-  <a class="btn btn-sm" href="{% url 'offers' %}">🎁 Benefícios</a>
+{# 02/12/2026: avisos pelo sininho (6-A; histórico no Perfil); Benefícios só com benefício ativo para o criador (5) #}
+{% if has_offers or survey %}<div class="more-links">
+  {% if has_offers %}<a class="btn btn-sm" href="{% url 'offers' %}">🎁 Benefícios</a>{% endif %}
   {% if survey %}<a class="btn btn-sm" href="{% url 'survey' survey.pk %}">📝 Pesquisa</a>{% endif %}
-</div>
+</div>{% endif %}
 {% if tip %}<p class="tip-line">💡 {{ tip.text }}</p>{% endif %}
 {% endblock %}

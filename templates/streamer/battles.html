@@ -1,7 +1,8 @@
 {% extends "streamer/base.html" %}
 {% block title %}Minhas batalhas · Hera{% endblock %}
 {% block content %}
-<div class="row between"><h1>Minhas batalhas</h1><a class="btn btn-sm btn-primary" href="{% url 'battle_new' %}">Pedir</a></div>
+{# um botão só para pedir batalha (avaliação da Mariana, 02/12/2026): no cartão vazio ou depois dos pedidos #}
+<h1>Minhas batalhas</h1>
 
 {% if next %}
 <section class="card">
@@ -34,6 +35,8 @@
 <section class="card"><p style="margin:0">Nenhuma batalha marcada agora.</p>
   <p style="margin:6px 0 0"><small>Batalha oficial é uma das estratégias que mais ajudam a crescer, mas não é obrigatória. Quando quiser, é só pedir.</small></p>
   <a class="btn btn-primary btn-block" style="margin-top:10px" href="{% url 'battle_new' %}">⚔️ Pedir batalha oficial</a></section>
+{% else %}
+<a class="btn btn-primary btn-block" style="margin-bottom:14px" href="{% url 'battle_new' %}">⚔️ Pedir batalha oficial</a>
 {% endif %}
 
 {% if declined %}

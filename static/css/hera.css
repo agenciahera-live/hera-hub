@@ -630,3 +630,16 @@ dialog.sheet .sheet-body { padding: 4px 20px 22px; overflow-y: auto; max-height:
 .tl-reminders > li { background: #fff8e6; border-radius: 12px; padding: 8px 10px; margin-bottom: 6px; border: 0; }
 [x-cloak] { display: none !important; }
 .onb-top .bar { margin-bottom: 4px; }
+
+/* ---------- app do criador: ajustes da avaliação da Mariana (02/12/2026) ---------- */
+/* 14. topo fixo, sólido, com o logo sempre visível ao rolar (ocupa a largura toda da coluna do app) */
+.app > .topbar { background: #fffaf1; margin: 0 -16px; padding: 10px 16px; box-shadow: 0 1px 0 rgba(85,58,45,.08), 0 4px 12px rgba(85,58,45,.06); }
+/* 15. menu de baixo bem mais sólido */
+.nav-bottom { background: rgba(255,250,241,.97); box-shadow: 0 -4px 14px rgba(85,58,45,.08); }
+/* 1. pedido de batalha: as duas datas lado a lado, menores, sem passar da largura */
+.grid-2.dates { gap: 8px; }
+.grid-2.dates > div { min-width: 0; }
+.grid-2.dates label { font-size: .82rem; }
+.grid-2.dates input[type=date] { min-width: 0; padding: 8px 8px; font-size: .9rem; }
+/* 13. aulas de idiomas: dois botões pequenos acima das aulas */
+.lang-btns { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 12px; }

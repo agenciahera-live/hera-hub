@@ -84,17 +84,26 @@ class EstadoDasAulasTests(TestCase):
         self.assertIn("rel: 0", html)  # no fim, só vídeos do mesmo canal
         self.assertIn("SHARE = 0.9", html)  # sem vírgula do pt-BR dentro do script
         self.assertEqual(r["Referrer-Policy"], "strict-origin-when-cross-origin")
-        # o botão só existe no caminho reserva (vídeo que não toca), escondido
+        # caminho reserva (vídeo que não toca): só "Assistir no YouTube", escondido; sem "Marquei como assistida" (4-A, 02/12)
         self.assertIn('id="aula-fallback" style="display:none"', html)
-        self.assertEqual(html.count("Marquei como assistida"), 1)
+        self.assertNotIn("Marquei como assistida", html)
 
-    def test_aula_de_outro_link_continua_como_antes(self):
+    def test_aula_de_outro_link_so_abre_o_link(self):
         self.client.force_login(self.ua)
         r = self.client.get(reverse("lesson", args=[self.drive.pk]))
         self.assertNotContains(r, "iframe_api")
         self.assertContains(r, reverse("lesson_watch", args=[self.drive.pk]))
-        self.assertContains(r, "Marquei como assistida")
+        self.assertNotContains(r, "Marquei como assistida")
         self.assertNotEqual(r.get("Referrer-Policy"), "strict-origin-when-cross-origin")
+
+    def test_cadastro_de_aula_aceita_so_youtube(self):
+        from web.admin import LessonForm
+
+        base = {"course": self.drive.course_id, "title": "Aula nova", "minutes": 5, "order": 1, "topic": ""}
+        self.assertFalse(LessonForm(data={**base, "video_url": "https://drive.google.com/file/d/xyz/view"}).is_valid())
+        self.assertTrue(LessonForm(data={**base, "video_url": "https://youtu.be/abcdefghijk"}).is_valid())
+        # aula antiga com outro link continua podendo ser salva sem trocar o link
+        self.assertNotIn("video_url", LessonForm(data={**base, "video_url": self.drive.video_url}, instance=self.drive).errors)
 
     # ------------------------------------------------------------ gravação
     def test_play_e_90_por_cento_no_youtube(self):
@@ -109,13 +118,13 @@ class EstadoDasAulasTests(TestCase):
         self.assertEqual(self._estado(self.a, self.yt), "concluida")
         self.assertEqual(self._evento(self.yt, "qualquer").status_code, 400)
 
-    def test_outro_link_assistir_e_marcar(self):
+    def test_outro_link_assistir_fica_incompleta(self):
         self.client.force_login(self.ua)
         r = self.client.get(reverse("lesson_watch", args=[self.drive.pk]))
         self.assertRedirects(r, self.drive.video_url, fetch_redirect_response=False)
         self.assertEqual(self._estado(self.a, self.drive), "incompleta")
-        self.client.post(reverse("lesson", args=[self.drive.pk]))
-        self.assertEqual(self._estado(self.a, self.drive), "concluida")
+        self.client.post(reverse("lesson", args=[self.drive.pk]))  # o antigo "Marquei como assistida" não grava mais
+        self.assertEqual(self._estado(self.a, self.drive), "incompleta")
 
     def test_aula_fechada_nao_grava_nada(self):
         self.client.force_login(self.ua)
