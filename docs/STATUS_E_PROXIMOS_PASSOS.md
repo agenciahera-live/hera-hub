@@ -615,7 +615,7 @@ Lembrete: quase tudo aparece no app do criador, e o teste do app (passo 3.7) ain
 - **Onde se configura:** Configurações → Configurações da agência → "gestora padrão dos criadores novos" (`AgencySettings.default_manager`; só gestoras ativas na lista; vazio = ninguém entra sozinho em carteira). Cada grupo parceiro tem "fica fora da carteira automática" (`PartnerGroup.outside_auto_portfolio`); a migração `core/0020` marca os grupos com "Lunow" ou "Impulse" no nome.
 - **Regras (`core/access.py`: `auto_assign_new`, `can_reassign`):** só na criação do criador pela importação (`data/importer.py`); nunca para quem já teve carteira; fica de fora quem chegou sem grupo na leitura (não dá para saber se é da Hera; caso raro da planilha Task). Gestora padrão desativada = ninguém recebe. A carteira automática fica marcada (`PortfolioAssignment.automatic`, migração `crm/0021`) e a ficha mostra "automática (gestora padrão)" no histórico. "Desfazer importação" apaga a carteira junto com o criador criado pelo lote. Quando a gestora padrão passa o criador para outra, ela volta para a lista de criadores (deixa de ver a ficha).
 - **Testes:** `tests/test_carteira_automatica.py` (13). 418 testes ok.
-- **Conferir depois de publicar:** em Configurações → Grupos parceiros, se a Lunow e a Impulse aparecem com a caixinha marcada (os nomes vêm do Backstage); e escolher a Ana em Configurações da agência.
+- **Conferido em produção (Mariana, 02/12):** Lunow e Impulse com a caixinha marcada; a Ana escolhida como gestora padrão.
 
 ### Ficha do criador, etapa 3: colunas equilibradas (pedido de 01/12/2026)
 
@@ -624,7 +624,7 @@ Lembrete: quase tudo aparece no app do criador, e o teste do app (passo 3.7) ain
 - **Etiquetas e filtros:** `crm/timeline.py` dá a cada linha um `kind` (nota, escreveu, visita, motivo, restricao, lembrete, mensagem, resposta, 1a1, batalha, saida, carteira, socias, risco, app, fila) e `FILTERS` (Tudo, Notas, Visitas, Motivos, Restrições, Lembretes; "O criador escreveu" entra em Notas). Filtro na tela com Alpine. Visitas, motivos e casos antigos já estavam na linha do tempo. **Lembretes abertos** no topo, com "Concluir".
 - **Saíram da coluna da direita:** Lembretes, Restrição ou banimento, Visitas às LIVEs, Parou de fazer LIVE?, Tags internas, Acesso ao app e Carteira.
 - **Cabeçalho:** caso aberto = chip vermelho "Restrição aberta desde dd/mm" com "Encerrar caso" (janela); tags marcadas como chips; botões Carteira, Acesso ao app (com o grupo do WhatsApp) e Tags abrem `<dialog class="sheet">` (`templates/gestao/_creator_dialogs.html`, `heraOpen` em `templates/base.html`); no celular a janela sobe de baixo. Os dados dessas janelas são calculados em todas as abas.
-- **Testes:** `tests/test_ficha_colunas.py` (7); `tests/test_ficha_ajustes.py` ajustado. 450 testes ok. **Fotos não mostradas** (captura do Chrome travou); a Mariana decidiu publicar assim em 01/12 — conferir a ficha real depois do deploy.
+- **Testes:** `tests/test_ficha_colunas.py` (7); `tests/test_ficha_ajustes.py` ajustado. 450 testes ok. **Fotos não mostradas** (captura do Chrome travou); a Mariana decidiu publicar assim em 01/12 e conferiu a ficha real em produção (ok, 02/12).
 
 ### Ficha do criador: ganhos rápidos (pedido de 01/12/2026)
 
