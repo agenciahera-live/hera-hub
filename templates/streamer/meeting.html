@@ -1,0 +1,41 @@
+{% extends "streamer/base.html" %}
+{% block title %}Conversa com a Hera · Hera{% endblock %}
+{% block content %}
+{# 1:1 marcado pelo criador (02/12/2026, item 9; regras em crm/meetings.py). Nunca "horário" na tela do criador. #}
+<a href="{% url 'profile' %}"><small>← Perfil</small></a>
+<h1>Conversa com a Hera</h1>
+<p class="hint" style="margin:0 2px 12px">Uma conversa de {{ minutes }} minutos pelo Google Meet, uma vez por mês, para falar do que você quiser: o seu mês, ideias, dúvidas. O link chega no seu grupo da Hera.</p>
+
+{% if current and not changing %}
+<section class="card">
+  <p style="margin:0 0 4px"><span class="pill cyan">📅 Conversa marcada</span></p>
+  <h2 style="margin:0">{{ label }}</h2>
+  <p style="margin:6px 0 0"><small>Pelo Meet. O link chega no seu grupo da Hera.</small></p>
+  <a class="btn btn-purple btn-block" style="margin-top:12px" href="{% url 'meeting_ics' current.pk %}">📲 Salvar na minha agenda</a>
+  <p style="margin:6px 0 0"><small class="muted">Coloca a conversa na agenda do celular, com aviso um dia antes.</small></p>
+  {% if can_change %}
+  <div class="row" style="gap:8px;margin-top:12px">
+    <a class="btn btn-sm" style="flex:1" href="?remarcar=1">Remarcar</a>
+    <form method="post" style="flex:1">{% csrf_token %}<input type="hidden" name="a" value="cancel"><button class="btn btn-sm btn-block">Cancelar</button></form>
+  </div>
+  <p style="margin:6px 0 0"><small class="muted">Dá para remarcar ou cancelar até {{ change_hours }} horas antes.</small></p>
+  {% else %}<p style="margin:10px 0 0"><small class="muted">Para mudar agora, fale com a Hera pelo seu grupo.</small></p>{% endif %}
+</section>
+{% elif not has_manager %}
+<p class="card empty">Ainda não há ninguém da Hera para marcar com você pelo app. Fale com a Hera pelo seu grupo.</p>
+{% else %}
+<section class="card">
+  <h2 style="margin:0 0 4px">{% if changing %}Escolha o novo dia e a hora{% else %}Escolha o dia e a hora{% endif %}</h2>
+  <p style="margin:0 0 8px"><small class="muted">A partir de {{ notice_days }} dias para a frente. Toque na hora para marcar.</small></p>
+  {% for d in days %}
+  <p style="margin:12px 0 6px"><b>{{ d.label }}</b></p>
+  <div class="meet-times">{% for t in d.times %}
+    <form method="post">{% csrf_token %}<input type="hidden" name="a" value="book"><input type="hidden" name="when" value="{{ t.isoformat }}">{% if changing %}<input type="hidden" name="remarcar" value="1">{% endif %}
+      <button class="btn btn-sm">{{ t|time:"H:i" }}</button></form>{% endfor %}</div>
+  {% empty %}
+  <p class="empty" style="margin:8px 0 0">Nenhum dia livre nas próximas semanas. Fale com a Hera pelo seu grupo.</p>
+  {% endfor %}
+  {% if changing %}<a class="btn btn-sm btn-block" style="margin-top:12px" href="{% url 'meeting' %}">Manter como está</a>{% endif %}
+</section>
+{% endif %}
+{% endblock %}

@@ -57,6 +57,9 @@ class Command(BaseCommand):
                     from crm import about as about_rules
 
                     about_rules.forget(c)  # "Sobre mim" do Perfil (02/12/2026)
+                    from crm.models import MeetingBooking
+
+                    MeetingBooking.objects.filter(creator=c).delete()  # 1:1 marcados pelo app (02/12/2026)
                     from engage.models import FirstLiveCheckin
 
                     FirstLiveCheckin.objects.filter(creator=c).delete()  # respostas sobre a 1ª LIVE (passo 5.1)
@@ -96,6 +99,10 @@ class Command(BaseCommand):
                 recalculate(ag)
                 # Meu plano: os lembretes que cada criador ligou, no sininho do app (passo 3.6)
                 plan_rules.daily_reminders(ag, today)
+                # 1:1 marcado pelo app (02/12/2026): lembrete no sininho do criador um dia antes da conversa
+                from crm import meetings
+
+                meetings.daily_reminders(ag, timezone.localdate())
                 # painel das sócias (passo 4.1): retrato da fila de cada gestora e, na segunda, o sorteio de 5 "Enviei"
                 panel.snapshot_queue(ag, today)
                 if today.weekday() == 0:

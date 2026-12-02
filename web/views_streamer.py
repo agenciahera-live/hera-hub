@@ -84,6 +84,10 @@ def home(request):
     priv = CreatorPrivate.objects.filter(creator=request.creator).first()
     s = ctx.get("month_summary")
     ctx["summary_button"] = s if s and not (priv and priv.summary_seen_month and priv.summary_seen_month >= s["month"]) else None
+    from crm import meetings as MT
+
+    mt = MT.upcoming(request.creator)  # conversa marcada pelo app (02/12/2026, item 9-d): só o cartão da marcada
+    ctx["meeting_label"] = MT.label(mt.starts_at) if mt else ""
     ctx["about_card"] = (not (priv and priv.about_card_closed_at)
                          and AboutQuestion.objects.filter(agency=request.creator.agency, active=True).exists()
                          and not AboutAnswer.objects.filter(creator=request.creator).exists())
@@ -343,6 +347,55 @@ def my_month(request, year, month):
             priv.summary_seen_month = m
             priv.save(update_fields=["summary_seen_month"])
     return render(request, "streamer/month.html", {"nav": "home", "s": s})
+
+
+@streamer_required
+def meeting(request):
+    """Conversa com a Hera (1:1 marcado pelo próprio criador; avaliação da Mariana de 02/12/2026, item 9; regras em
+    crm/meetings.py). Mostra a conversa marcada (com remarcar, cancelar e "Salvar na minha agenda") ou os dias e
+    horas livres de quem cuida do criador. Fica em Perfil › Atalhos; a tela inicial mostra só a conversa marcada."""
+    from crm import meetings as MT
+
+    c = request.creator
+    now = timezone.now()
+    current = MT.upcoming(c, now)
+    if request.method == "POST":
+        a = request.POST.get("a")
+        try:
+            if a == "book":
+                try:
+                    when = dt.datetime.fromisoformat(request.POST.get("when", ""))
+                except ValueError:
+                    raise MT.MeetingError("Escolha um dia e uma hora da lista.") from None
+                again = current if request.POST.get("remarcar") == "1" else None
+                b = MT.book(c, when, request.user, reschedule=again, now=now)
+                messages.success(request, f"Conversa marcada: {MT.label(b.starts_at)} 📅 O link do Meet chega no seu grupo.")
+            elif a == "cancel" and current:
+                MT.cancel(current, request.user, now=now)
+                messages.success(request, "Conversa cancelada. Quando quiser, é só marcar outra.")
+        except MT.MeetingError as e:
+            messages.error(request, str(e))
+        return redirect("meeting")
+    changing = request.GET.get("remarcar") == "1" and current and MT.can_change(current, now)
+    ctx = {"nav": "profile", "current": current, "label": MT.label(current.starts_at) if current else "",
+           "can_change": bool(current and MT.can_change(current, now)), "changing": changing,
+           "has_manager": MT.manager_for(c) is not None, "minutes": MT.MINUTES, "notice_days": MT.NOTICE_DAYS,
+           "change_hours": MT.CHANGE_HOURS}
+    if not current or changing:
+        ctx["days"] = MT.free_slots(c, now, exclude=current if changing else None)
+    return render(request, "streamer/meeting.html", ctx)
+
+
+@streamer_required
+def meeting_ics(request, pk):
+    """"Salvar na minha agenda": arquivo de agenda (.ics) da conversa, com alarme um dia antes. Só a do próprio criador."""
+    from crm import meetings as MT
+    from crm.models import MeetingBooking
+
+    b = get_object_or_404(MeetingBooking, pk=pk, creator=request.creator, status="marcado")
+    resp = HttpResponse(MT.ics(b), content_type="text/calendar; charset=utf-8")
+    resp["Content-Disposition"] = 'attachment; filename="conversa-com-a-hera.ics"'
+    return resp
 
 
 @streamer_required

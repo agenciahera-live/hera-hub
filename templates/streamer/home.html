@@ -79,6 +79,9 @@
   {% if c.tiktok_url %}<div class="sub">abre no TikTok ↗</div>{% endif %}
 </a>
 {% endwith %}{% endif %}
+{% if meeting_label %}<a class="card compact-card" style="display:block;margin-bottom:8px" href="{% url 'meeting' %}">
+  <p style="margin:0"><b>📅 Sua conversa com a Hera: {{ meeting_label }}</b></p>
+  <small class="muted">Pelo Meet · o link chega no seu grupo ›</small></a>{% endif %}
 {% if next_battle %}<a class="card compact-card" style="display:block;margin-bottom:8px" href="{% url 'battles' %}">
   <p style="margin:0"><b>⚔️ Sua batalha oficial: {{ next_battle.date|date:"d/m" }} às {{ next_battle.time|time:"H:i" }}</b></p>
   <small class="muted">Ver os detalhes e o checklist</small></a>{% endif %}

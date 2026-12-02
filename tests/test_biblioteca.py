@@ -61,9 +61,10 @@ class VerificadorDeTomDasMensagensTests(SimpleTestCase):
         codigos = {m["code"] for m in playbook.MESSAGES}
         self.assertFalse(codigos & set(playbook.RETIRED))  # sem resumo de números pelo WhatsApp
         # as 4 provisórias ganharam o texto da Hera em 18/11; as do passo 4.3 (itens do mês) e a da conquista nova
-        # (passo 5.3) esperam a revisão da Mariana
+        # (passo 5.3) e a do 1:1 marcado pelo app (02/12/2026) esperam a revisão da Mariana
         self.assertEqual([m["code"] for m in playbook.MESSAGES if m["source"] == "provisorio"],
-                         ["MES-PARABENS", "MES-APOIO", "NIVEL-NOVO", "QUASE-NIVEL", "QUASE-GRAD", "MODULO-OK", "CONQ-NOVA"])
+                         ["MES-PARABENS", "MES-APOIO", "NIVEL-NOVO", "QUASE-NIVEL", "QUASE-GRAD", "MODULO-OK", "CONQ-NOVA",
+                          "1A1-MARCADO"])
         self.assertEqual({m["code"] for m in playbook.MESSAGES if m["source"] == "agencia" and not m["code"].startswith("DUV-")},
                          {"REG-14", "QUEDA-01", "REC-01", "CONVITE-APP", "NR-24H-CASA", "NR-2D-CASA", "NR-3D-CASA"})
         # decisão 5: 23 dúvidas frequentes do roteiro na biblioteca, sem a graduação e sem repetir a BAT-PEDIDO

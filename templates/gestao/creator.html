@@ -241,6 +241,7 @@
 </div>
 
 {% elif tab == '1a1' %}
+{% for b in bookings %}<ul class="messages"><li>📅 <b>1:1 marcado pelo criador no app: {{ b.starts_at|date:"D, d/m" }} às {{ b.starts_at|time:"H:i" }}</b>, pelo Meet ({{ b.minutes }} min). Envie o link no grupo individual (a mensagem pronta está na fila). Cancelar: tela <a href="{% url 'g_1a1_agenda' %}#marcados-app">1:1</a>.</li></ul>{% endfor %}
 <div class="cols">
 <div>
 {% if can_edit %}

@@ -669,3 +669,7 @@ dialog.sheet .sheet-body { padding: 4px 20px 22px; overflow-y: auto; max-height:
 .cal-day .dots small { font-size: .6rem; color: var(--muted); }
 .cal-legend { margin-top: 10px; }
 .cal-chip { width: 12px; height: 12px; border-radius: 50%; display: inline-block; flex: none; margin-top: 4px; }
+/* 1:1 marcado pelo app (02/12/2026, item 9): horas livres em botões pequenos */
+.meet-times { display: flex; flex-wrap: wrap; gap: 6px; }
+.meet-times form { margin: 0; }
+.meet-times .btn { min-width: 64px; }

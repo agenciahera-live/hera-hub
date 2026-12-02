@@ -432,6 +432,7 @@ def creator_detail(request, pk):
         prev = c.one_on_ones.first()
         ctx["prev_actions"] = prev.actions.all() if prev else []
         ctx["b1_default"] = one_on_one.performance_text(c, today)  # bloco 1 preenchido pelo sistema (passo 4.2)
+        ctx["bookings"] = c.meetings.filter(status="marcado", starts_at__gte=timezone.now())  # marcado pelo app (02/12)
         ctx["today"] = timezone.localdate()
         ctx["channels"] = C.OneOnOne.CHANNELS
         ctx["conductors"] = ([request.user] if request.partner_only else  # a gestora parceira não vê a equipe da Hera
@@ -975,11 +976,45 @@ def tone_check(request):
 @staff_required(partner=True)
 def one_on_ones(request):
     """Agenda de 1:1 (passo 4.2): quem precisa de 1:1 todo mês, os marcados e os atrasados, na carteira de quem vê."""
+    from crm import meetings as MT
     from crm import one_on_one
 
+    # 1:1 marcado pelo criador no app (02/12/2026, item 9): a disponibilidade é de quem conversa (gestora ou gestora
+    # parceira); as conversas marcadas aparecem para quem vê o criador; cancelar avisa o criador
+    hosts = bool(request.roles & {Role.GESTORA, Role.GESTOR_PARCEIRA})
+    if request.method == "POST":
+        a, P = request.POST.get("a"), request.POST
+        try:
+            if a == "slot_add" and hosts:
+                start = dt.time.fromisoformat(P.get("start", "")) if P.get("start") else None
+                end = dt.time.fromisoformat(P.get("end", "")) if P.get("end") else None
+                MT.add_slot(request.agency, request.user, _int(P.get("weekday"), 0, 6), start, end)
+                messages.success(request, "Faixa salva. Os criadores já veem os espaços novos.")
+            elif a == "slot_del" and hosts:
+                C.MeetingSlot.objects.filter(pk=_int(P.get("slot")) or 0, manager=request.user).delete()
+            elif a == "off_add" and hosts and _date(P.get("day")):
+                C.MeetingDayOff.objects.get_or_create(agency=request.agency, manager=request.user, day=_date(P.get("day")))
+                messages.success(request, "Dia sem 1:1 salvo. Os espaços desse dia somem para os criadores.")
+            elif a == "off_del" and hosts:
+                C.MeetingDayOff.objects.filter(pk=_int(P.get("off")) or 0, manager=request.user).delete()
+            elif a == "booking_cancel":
+                b = get_object_or_404(C.MeetingBooking, pk=_int(P.get("booking")) or 0, status="marcado")
+                if not can_edit_creator(request.user, b.creator):
+                    raise PermissionDenied
+                MT.cancel(b, request.user, by_staff=True)
+                messages.success(request, f"1:1 de @{b.creator.username} cancelado. O criador recebeu um aviso no app.")
+        except (MT.MeetingError, ValueError) as e:
+            messages.error(request, str(e) if isinstance(e, MT.MeetingError) else "Confira as horas (ex.: 14:00).")
+        return redirect(reverse("g_1a1_agenda") + "#marcados-app")
     qs = scoped_creators(request.user).exclude(status__in=[C.CreatorStatus.SAIU, C.CreatorStatus.ANONIMIZADO])
     ctx = one_on_one.agenda(qs, request.agency)
     ctx["nav"] = "1a1"
+    ctx["booked"] = MT.for_staff(qs)
+    ctx["hosts"] = hosts
+    if hosts:
+        ctx.update(MT.availability(request.user))
+        ctx["weekdays"] = C.MeetingSlot.WEEKDAYS
+        ctx["meet_minutes"], ctx["meet_notice"] = MT.MINUTES, MT.NOTICE_DAYS
     return render(request, "gestao/one_on_ones.html", ctx)
 
 

@@ -141,6 +141,8 @@ ITEM_TYPES = {
     "lembrete": (2, "Lembrete com data"),
     "1a1_atrasado": (2, "1:1 atrasado"),
     "1a1_mes": (2, "1:1 do mês: Diamante e potencial de graduação sem 1:1 completo há 30 dias (passo 4.2)"),
+    "1a1_marcado": (2, "1:1 marcado pelo criador no app: enviar o link do Meet no grupo (02/12/2026)"),
+    "1a1_amanha": (2, "1:1 marcado pelo app é amanhã (02/12/2026)"),
     "plano_vencido": (2, "Plano de ação vencido"),
     "campanha": (2, "Acompanhamento de campanha: inscrição, perto de prêmio e chegou perto (passo 4.5)"),
     "rodada_batalhas": (2, "Rodada de batalhas oficiais do dia 8: a construir (módulo de batalhas)"),
@@ -559,6 +561,13 @@ def _monthly_1a1_items(ctx):
     return queue_items(ctx)
 
 
+def _meeting_items(ctx):
+    """1:1 marcado pelo criador no app (02/12/2026): regra em crm/meetings.py."""
+    from crm.meetings import queue_items
+
+    return queue_items(ctx)
+
+
 def _in_last_week(today):
     from .month_items import in_last_week
 
@@ -601,6 +610,7 @@ COLLECTORS = {
     "restricao": _restriction_items,
     "visita": _visit_items,
     "1a1_mes": _monthly_1a1_items,
+    "1a1_marcado": _meeting_items,  # 1:1 marcado pelo app: link do Meet e véspera (crm/meetings.py)
     "campanha": _campaign_items,    # dia seguinte à abertura, metade, véspera do fechamento, dia seguinte ao fim
     "premiacao": _award_items,      # prêmio aprovado pelas sócias: pedir o Pix, entregar os diamantes, avisar o Pix enviado
     "rodada_batalhas": _to_build,   # dia 8: batalhas oficiais do mês seguinte para Ouro e Diamante

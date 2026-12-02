@@ -28,6 +28,39 @@
   {% empty %}<li class="empty">Nenhum 1:1 marcado.</li>{% endfor %}</ul>
 </section>
 
+<section class="card" id="marcados-app">
+  <h2>Marcados pelo criador no app <small>conversa de {{ meet_minutes|default:30 }} minutos pelo Meet</small></h2>
+  <ul class="list">{% for b in booked %}
+    <li class="row between" style="gap:8px;flex-wrap:wrap"><span><a href="{% url 'g_creator' b.creator.pk %}?tab=1a1"><b>@{{ b.creator.username }}</b></a>
+      <small class="muted">· {{ b.starts_at|date:"D, d/m" }} às {{ b.starts_at|time:"H:i" }}{% if not hosts or b.manager_id != user.pk %} · com {{ b.manager.first_name|default:b.manager.email }}{% endif %}</small></span>
+      <form method="post" onsubmit="return confirm('Cancelar este 1:1? O criador recebe um aviso no app.')">{% csrf_token %}<input type="hidden" name="a" value="booking_cancel"><input type="hidden" name="booking" value="{{ b.pk }}"><button class="btn btn-sm">Cancelar</button></form></li>
+  {% empty %}<li class="empty">Nenhum 1:1 marcado pelo app.</li>{% endfor %}</ul>
+  <p style="margin:6px 0 0"><small>Quando um criador marca, chega um aviso no sininho e um item na fila com a mensagem pronta: crie o link do Meet, complete a mensagem e envie no grupo individual. Na véspera, a fila lembra. Depois da conversa, registre o 1:1 na ficha como sempre.</small></p>
+</section>
+
+{% if hosts %}
+<section class="card" id="disponibilidade">
+  <h2>Minha disponibilidade para 1:1 <small>o criador marca com pelo menos {{ meet_notice }} dias de antecedência</small></h2>
+  <ul class="list">{% for s in slots %}
+    <li class="row between"><span>{{ s.get_weekday_display|capfirst }}, das {{ s.start|time:"H:i" }} às {{ s.end|time:"H:i" }}</span>
+      <form method="post">{% csrf_token %}<input type="hidden" name="a" value="slot_del"><input type="hidden" name="slot" value="{{ s.pk }}"><button class="btn btn-sm">Tirar</button></form></li>
+  {% empty %}<li class="empty">Nenhuma faixa cadastrada: os criadores ainda não conseguem marcar 1:1 com você pelo app.</li>{% endfor %}</ul>
+  <form method="post" class="row" style="gap:8px;flex-wrap:wrap;margin-top:8px">{% csrf_token %}<input type="hidden" name="a" value="slot_add">
+    <select name="weekday" aria-label="Dia da semana">{% for v, l in weekdays %}<option value="{{ v }}">{{ l|capfirst }}</option>{% endfor %}</select>
+    <label style="margin:0;display:flex;align-items:center;gap:4px">das <input type="time" name="start" required step="1800" style="width:auto"></label>
+    <label style="margin:0;display:flex;align-items:center;gap:4px">às <input type="time" name="end" required step="1800" style="width:auto"></label>
+    <button class="btn btn-sm btn-purple">Adicionar faixa</button></form>
+  <p style="margin:12px 0 4px"><b>Dias sem 1:1</b> <small class="muted">(feriado, folga)</small></p>
+  <ul class="list">{% for o in offs %}
+    <li class="row between"><span>{{ o.day|date:"D, d/m/Y" }}</span>
+      <form method="post">{% csrf_token %}<input type="hidden" name="a" value="off_del"><input type="hidden" name="off" value="{{ o.pk }}"><button class="btn btn-sm">Tirar</button></form></li>
+  {% empty %}<li class="empty"><small>Nenhum.</small></li>{% endfor %}</ul>
+  <form method="post" class="row" style="gap:8px;margin-top:6px">{% csrf_token %}<input type="hidden" name="a" value="off_add">
+    <input type="date" name="day" required style="width:auto"><button class="btn btn-sm">Adicionar dia</button></form>
+  <p style="margin:6px 0 0"><small>Um 1:1 já marcado não muda quando você tira uma faixa ou um dia: para desmarcar, use “Cancelar” acima.</small></p>
+</section>
+{% endif %}
+
 <section class="card">
   <h2>Atrasados <small>a data marcada passou e não houve outro registro</small></h2>
   <ul class="list">{% for r in late %}

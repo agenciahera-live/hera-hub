@@ -1068,6 +1068,14 @@ MESSAGES += [{"code": "CONQ-NOVA", "variant": "", "stage": "Rodízio · 4 dias s
                       "Como você está se sentindo com isso? 💜",
               "tracks": [], "battles": "", "source": "provisorio"}]
 
+# 1:1 marcado pelo criador no app (avaliação da Mariana de 02/12/2026, item 9): a gestora cria o link do Meet e envia no
+# grupo individual. Provisório, vai para a revisão da Mariana. {dia} = "qui, 05/12"; {hora} = "15:00"; o link fica
+# entre colchetes porque a gestora completa.
+MESSAGES += [{"code": "1A1-MARCADO", "variant": "", "stage": "1:1 marcado pelo app", "title": "1:1 marcado · link do Meet",
+              "body": "{nome}, sua conversa com a Hera está marcada para {dia}, às {hora} 📅 "
+                      "O link do Meet é este: [link do Meet]. Qualquer coisa, é só chamar aqui. 💜",
+              "tracks": [], "battles": "", "source": "provisorio"}]
+
 # Modelos que saíram da biblioteca (resumo de números pelo WhatsApp e provisórios trocados pelos textos do Playbook)
 RETIRED = ["REL-MES", "LEMBRETE-SEMANA", "ONB-NL-D3"]
 

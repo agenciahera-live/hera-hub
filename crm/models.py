@@ -847,3 +847,54 @@ class AboutAnswer(models.Model):
     class Meta:
         unique_together = [("creator", "question")]
         verbose_name = "resposta do Sobre mim"
+
+
+# ------------------------------------------------------------------ 1:1 marcado pelo app (02/12/2026, item 9)
+class MeetingSlot(models.Model):
+    """Disponibilidade semanal da gestora (ou da gestora parceira) para o 1:1 marcado pelo criador no app.
+    Ex.: terça, das 14:00 às 17:00 → conversas de 30 minutos às 14:00, 14:30... Regras em crm/meetings.py."""
+
+    WEEKDAYS = [(0, "segunda"), (1, "terça"), (2, "quarta"), (3, "quinta"), (4, "sexta"), (5, "sábado"), (6, "domingo")]
+    agency = models.ForeignKey(Agency, on_delete=models.CASCADE)
+    manager = models.ForeignKey(User, on_delete=models.CASCADE, related_name="meeting_slots")
+    weekday = models.PositiveSmallIntegerField("dia da semana", choices=WEEKDAYS)
+    start = models.TimeField("das")
+    end = models.TimeField("até")
+
+    class Meta:
+        ordering = ["weekday", "start"]
+
+
+class MeetingDayOff(models.Model):
+    """Dia em que a gestora não atende 1:1 pelo app (feriado, folga). Os espaços desse dia somem para o criador."""
+
+    agency = models.ForeignKey(Agency, on_delete=models.CASCADE)
+    manager = models.ForeignKey(User, on_delete=models.CASCADE, related_name="meeting_days_off")
+    day = models.DateField("dia")
+
+    class Meta:
+        unique_together = [("manager", "day")]
+        ordering = ["day"]
+
+
+class MeetingBooking(models.Model):
+    """1:1 marcado pelo próprio criador no app (decisões da Mariana de 02/12/2026: todos os criadores; 1 por mês;
+    pelo Meet, com o link enviado no grupo individual; 30 minutos; marcar com 3 dias de antecedência; remarcar ou
+    cancelar até 3 horas antes; lembrete um dia antes). Depois da conversa, a gestora registra o 1:1 na ficha como
+    sempre (`OneOnOne`). RLS em web/migrations/0025."""
+
+    STATUS = [("marcado", "Marcado"), ("cancelado", "Cancelado"), ("remarcado", "Remarcado")]
+    agency = models.ForeignKey(Agency, on_delete=models.CASCADE)
+    creator = models.ForeignKey(Creator, on_delete=models.CASCADE, related_name="meetings")
+    manager = models.ForeignKey(User, on_delete=models.PROTECT, related_name="meetings")
+    starts_at = models.DateTimeField("começa")
+    minutes = models.PositiveSmallIntegerField(default=30)
+    status = models.CharField(max_length=10, choices=STATUS, default="marcado")
+    created_at = models.DateTimeField(auto_now_add=True)
+    cancelled_at = models.DateTimeField(null=True, blank=True)
+    cancelled_by = models.ForeignKey(User, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    reminded_at = models.DateTimeField("lembrete do dia anterior enviado", null=True, blank=True)
+
+    class Meta:
+        ordering = ["starts_at"]
+        verbose_name = "1:1 marcado pelo app"
