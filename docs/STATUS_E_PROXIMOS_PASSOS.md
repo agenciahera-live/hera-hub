@@ -31,7 +31,7 @@ A especificação é `docs/hera-app-visao.md`. A versão de 11/11 foi arquivada 
 | 3. App do criador (Meu progresso como tela inicial, página educacional, pedir batalha, campanha do momento; teste com ~10 criadores) | Em andamento desde 15/11: passos 3.1 e 3.2 feitos (plano dos passos abaixo, em "Etapa 3") |
 | 4. Gestão completa (batalhas com agenda, campanhas com aprovação, 1:1 com template novo, premiações, Indique e ganhe, painel das sócias) | Em andamento desde 19/11: passo 4.1 feito (plano dos passos abaixo, em "Etapa 4") |
 | 5. Crescimento do criador (conquistas, marco da 1ª LIVE, calculadora "Onde posso chegar", cursos extras, IA nos rascunhos) | Em andamento desde 23/11: passo 5.1 feito (plano dos passos abaixo, em "Etapa 5") |
-| 6. Login para as gestoras de Lunow e Impulse | ✅ 02/12, aprovada pela Mariana em 02/12 (commit `de6d49f`; detalhes em "Etapa 6") |
+| 6. Login para as gestoras de Lunow e Impulse | ✅ 02/12, aprovada e publicada em 02/12 (commit `de6d49f`, Active no Railway; detalhes em "Etapa 6") |
 
 ### Correções feitas em 14/11 (erros encontrados no mapeamento)
 
