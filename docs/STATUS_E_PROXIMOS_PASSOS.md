@@ -595,6 +595,33 @@ Lembrete: quase tudo aparece no app do criador, e o teste do app (passo 3.7) ain
 | 5.4 Cursos extras | Liberação para vários de uma vez e seção na Hera Academy | ✅ 30/11, não publicado (detalhes abaixo) |
 | 5.5 IA nos rascunhos | Trecho da mensagem, resumo antes do 1:1, anotações em plano de ação; só na gestão, nunca envia | Pulado por enquanto (decisão da Mariana de 30/11); volta só com pedido dela |
 
+### Avaliação do app do criador pela Mariana (02/12/2026)
+
+A Mariana olhou todas as telas do criador (demonstração local, no computador e no celular) e mandou 15 pontos. Decisões dela, em 02/12:
+
+| Ponto | Decisão | Situação |
+| --- | --- | --- |
+| 1. Pedido de batalha: as duas datas | Menores e lado a lado | ✅ feito (`.grid-2.dates`) |
+| 2. Meu plano: "Do meu jeito" | Tirar só essa opção; objetivo novo é sempre um nível; os livres antigos continuam aparecendo | ✅ feito (`engage/plan.py:add_goal`) |
+| 3. Lembretes no Perfil, com "campanha nova" | Os lembretes vão para o Perfil; o lembrete novo "campanha nova" **começa ligado** (os outros continuam desligados) | A fazer junto com o 11 |
+| 4. "Marquei como assistida" | 4-A: o botão saiu; o cadastro de aula aceita só link do YouTube (`web/admin.py:LessonForm`; aula antiga com outro link pode ser salva sem trocar); vídeo que não toca abre no YouTube e fica incompleta | ✅ feito |
+| 5. Benefícios | Some sozinho da tela inicial e do Perfil enquanto não houver benefício ativo para o criador (`_offers_for`) | ✅ feito |
+| 6. Sininho x Avisos | 6-A: o botão "Avisos" saiu da tela inicial; o aviso chega pelo sininho e o toque abre o aviso completo (`/avisos/#aviso-N`); "Avisos da Hera" fica no Perfil | ✅ feito |
+| 7. Indique e ganhe na barra de baixo | No lugar de Batalhas, para quem tem o programa (`request.referral_ok`); grupo parceiro e "Fora do Indique e ganhe" continuam com Batalhas. Batalhas segue no botão da tela inicial e em Perfil › Atalhos | ✅ feito |
+| 8. Dois botões de pedir batalha | Um só, o grande "⚔️ Pedir batalha oficial" | ✅ feito |
+| 9. Marcar 1:1 pelo app | Todos os criadores; 1 por mês; pelo Meet, com o link enviado no grupo individual; o criador pode remarcar e cancelar; lembrete um dia antes ("Salvar na minha agenda" + sininho + fila da gestora) | A fazer (depois do 10) |
+| 10. Calendário de campanhas | Só as campanhas que o criador já vê (a regra de 18/11 continua) | A fazer (depois do 11) |
+| 11. "Sobre mim" no Perfil | Perguntas configuráveis em Configurações (a Mariana acrescenta depois) | A fazer (próximo) |
+| 12. Momentos da Hera (galeria) | Não agora (confirmado em 02/12) | — |
+| 13. Botões de inglês e espanhol | Na Academy, acima das aulas, como botões pequenos (sem o cartão) | ✅ feito |
+| 14. Logo Hera no topo | Topo fixo, fundo sólido creme | ✅ feito |
+| 15. Menu de baixo | Fundo bem mais sólido | ✅ feito |
+
+- **Ordem combinada (02/12):** os ajustes rápidos (aprovados em 02/12, commit `a2e6507`); depois 11 "Sobre mim" com o 3 (lembretes no Perfil); depois 10 (calendário); depois 9 (1:1).
+- **Achado na conferência e corrigido:** comentário de modelo em duas linhas (`{# … #}`) aparece como texto na tela. Havia dois na gestão desde 01/12, já publicados: um no topo das janelas da ficha e outro acima da linha do tempo. Viraram `{% comment %}`, e o teste `tests/test_ajustes_app_criador.py:test_nenhum_comentario_de_modelo_em_duas_linhas` impede que volte.
+- **Testes:** `tests/test_ajustes_app_criador.py` (5) e ajustes em `test_meu_plano.py`, `test_aula_progresso.py` e `test_academy.py`. 470 testes ok, 2 pulados. Conferido no Chrome em largura de celular (390 px): pedido de batalha, tela inicial, Academy, Minhas batalhas, Meu plano e aula.
+- **Na demonstração local**, Benefícios continua aparecendo porque o banco de demonstração tem cupons fictícios. Bandeiras dos idiomas aparecem como "US" e "ES" no Chrome do Windows; no celular aparecem as bandeiras.
+
 ### Etapa 6: login para as gestoras de Lunow e Impulse (02/12/2026)
 
 - **Decisões da Mariana (02/12):** **1A** a gestora parceira vê o grupo inteiro dela, sem divisão em carteiras; **2A** as sócias continuam vendo tudo, e as gestoras da Hera deixam de ver os criadores do grupo que tem gestora parceira; **3A** ela vê as campanhas do TikTok dos criadores dela (sem avaliar campanha nova nem editar) e **confirma as batalhas oficiais dos criadores dela**.
