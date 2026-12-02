@@ -255,6 +255,9 @@ def profile(request):
     from crm.referrals import eligible
     from engage import achievement_screen
 
+    from crm import about as about_rules
+    from engage import plan as plan_rules
+
     if request.method == "POST" and request.POST.get("a") == "address":  # troféu e placa (passo 5.3, decisão 1)
         try:
             awards.save_address(c, request.POST)
@@ -262,15 +265,20 @@ def profile(request):
         except awards.AwardError as e:
             messages.error(request, str(e))
         return redirect(reverse("profile") + "#endereco")
+    if request.method == "POST" and request.POST.get("a") == "about":  # "Sobre mim" (02/12/2026, crm/about.py)
+        about_rules.save(c, request.POST)
+        messages.success(request, "Valeu por contar! 💜")
+        return redirect(reverse("profile") + "#sobre-mim")
+    if request.method == "POST" and request.POST.get("a") == "reminders":  # lembretes saíram do Meu plano (02/12/2026)
+        plan_rules.save_reminders(c, set(request.POST.getlist("on")))
+        messages.success(request, "Lembretes salvos.")
+        return redirect(reverse("profile") + "#lembretes")
     if request.method == "POST":
         priv.whatsapp = request.POST.get("whatsapp", "")[:30]
         if "godparent" in request.POST:  # carta de Indicações (passo 5.3): Padrinho, Madrinha ou os dois (vazio)
             g = request.POST.get("godparent", "")
             priv.godparent = g if g in dict(CreatorPrivate.GODPARENT) else ""
         priv.save()
-        if prof:
-            prof.about = request.POST.get("about", "")[:1000]
-            prof.save(update_fields=["about"])
         messages.success(request, "Perfil atualizado.")
         return redirect("profile")
     tier, _ = E.official_tier(c)
@@ -282,7 +290,9 @@ def profile(request):
                                                       "godparent_choices": CreatorPrivate.GODPARENT,
                                                       "address": ShippingAddress.objects.filter(creator=c).first(),
                                                       "physical": awards.physical_to_receive(c),
-                                                      "has_offers": bool(_offers_for(c))})
+                                                      "has_offers": bool(_offers_for(c)),
+                                                      "about": about_rules.for_creator(c), "about_max": about_rules.MAX_LEN,
+                                                      "reminders": plan_rules.reminders_for(c)})
 
 
 @streamer_required

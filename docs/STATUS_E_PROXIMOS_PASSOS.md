@@ -603,7 +603,7 @@ A Mariana olhou todas as telas do criador (demonstração local, no computador e
 | --- | --- | --- |
 | 1. Pedido de batalha: as duas datas | Menores e lado a lado | ✅ feito (`.grid-2.dates`) |
 | 2. Meu plano: "Do meu jeito" | Tirar só essa opção; objetivo novo é sempre um nível; os livres antigos continuam aparecendo | ✅ feito (`engage/plan.py:add_goal`) |
-| 3. Lembretes no Perfil, com "campanha nova" | Os lembretes vão para o Perfil; o lembrete novo "campanha nova" **começa ligado** (os outros continuam desligados) | A fazer junto com o 11 |
+| 3. Lembretes no Perfil, com "campanha nova" | Os lembretes vão para o Perfil; o lembrete novo "campanha nova" **começa ligado** (os outros continuam desligados) | ✅ feito junto com o 11 (detalhes abaixo) |
 | 4. "Marquei como assistida" | 4-A: o botão saiu; o cadastro de aula aceita só link do YouTube (`web/admin.py:LessonForm`; aula antiga com outro link pode ser salva sem trocar); vídeo que não toca abre no YouTube e fica incompleta | ✅ feito |
 | 5. Benefícios | Some sozinho da tela inicial e do Perfil enquanto não houver benefício ativo para o criador (`_offers_for`) | ✅ feito |
 | 6. Sininho x Avisos | 6-A: o botão "Avisos" saiu da tela inicial; o aviso chega pelo sininho e o toque abre o aviso completo (`/avisos/#aviso-N`); "Avisos da Hera" fica no Perfil | ✅ feito |
@@ -611,7 +611,7 @@ A Mariana olhou todas as telas do criador (demonstração local, no computador e
 | 8. Dois botões de pedir batalha | Um só, o grande "⚔️ Pedir batalha oficial" | ✅ feito |
 | 9. Marcar 1:1 pelo app | Todos os criadores; 1 por mês; pelo Meet, com o link enviado no grupo individual; o criador pode remarcar e cancelar; lembrete um dia antes ("Salvar na minha agenda" + sininho + fila da gestora) | A fazer (depois do 10) |
 | 10. Calendário de campanhas | Só as campanhas que o criador já vê (a regra de 18/11 continua) | A fazer (depois do 11) |
-| 11. "Sobre mim" no Perfil | Perguntas configuráveis em Configurações (a Mariana acrescenta depois) | A fazer (próximo) |
+| 11. "Sobre mim" no Perfil | Perguntas configuráveis em Configurações (a Mariana acrescenta depois) | ✅ feito (detalhes abaixo), esperando aprovação |
 | 12. Momentos da Hera (galeria) | Não agora (confirmado em 02/12) | — |
 | 13. Botões de inglês e espanhol | Na Academy, acima das aulas, como botões pequenos (sem o cartão) | ✅ feito |
 | 14. Logo Hera no topo | Topo fixo, fundo sólido creme | ✅ feito |
@@ -621,6 +621,12 @@ A Mariana olhou todas as telas do criador (demonstração local, no computador e
 - **Achado na conferência e corrigido:** comentário de modelo em duas linhas (`{# … #}`) aparece como texto na tela. Havia dois na gestão desde 01/12, já publicados: um no topo das janelas da ficha e outro acima da linha do tempo. Viraram `{% comment %}`, e o teste `tests/test_ajustes_app_criador.py:test_nenhum_comentario_de_modelo_em_duas_linhas` impede que volte.
 - **Testes:** `tests/test_ajustes_app_criador.py` (5) e ajustes em `test_meu_plano.py`, `test_aula_progresso.py` e `test_academy.py`. 470 testes ok, 2 pulados. Conferido no Chrome em largura de celular (390 px): pedido de batalha, tela inicial, Academy, Minhas batalhas, Meu plano e aula.
 - **Na demonstração local**, Benefícios continua aparecendo porque o banco de demonstração tem cupons fictícios. Bandeiras dos idiomas aparecem como "US" e "ES" no Chrome do Windows; no celular aparecem as bandeiras.
+
+**"Sobre mim" e lembretes no Perfil (itens 11 e 3, 02/12/2026):**
+- **Sobre mim:** cartão no Perfil do app com as perguntas de Configurações → "Perguntas do Sobre mim" (`crm.AboutQuestion`; as sócias mudam o texto, o exemplo e a ordem, acrescentam e desmarcam "ativa"; a pergunta passa pelo verificador de tom). 8 perguntas padrão (`crm/about.py:DEFAULT_QUESTIONS`, criadas pela migração `crm/0022` em cada agência): como gosta que chamem, pets, o que gosta de fazer fora da LIVE, comida ou doce favorito, cor favorita, um sonho, por que decidiu fazer LIVE, mais alguma coisa. Tudo opcional, até 300 caracteres; resposta em branco apaga.
+- **Quem lê (`crm.AboutAnswer`, RLS em `web/migrations/0024`):** o próprio criador, a gestora dele (ou a gestora parceira do grupo) e as sócias. Recrutadora, financeiro e analista não. Só o criador grava. Na ficha, cartão "Sobre mim" abaixo do Cadastro (aparece também a resposta de pergunta desativada depois). Apagado na anonimização (`rotina_diaria`). O antigo campo "Sobre mim" da comunidade (V2, sem uso) saiu do Perfil; o dado ficou guardado.
+- **Lembretes:** saíram do Meu plano (que agora aponta para o Perfil) e ficaram em Perfil → "Lembretes do app". Novo lembrete **"Campanha nova para mim"**, ligado por padrão (`CreatorPlan.remind_new_campaign`, migração `engage/0036`, que liga também para quem já tinha plano): a rotina diária compara as campanhas que o criador vê com as da rodada anterior (`known_campaigns`; na primeira rodada só guarda) e avisa no sininho as que entraram. A rotina agora passa por todo criador com acesso ao app, mesmo sem Meu plano. Os outros 4 lembretes continuam desligados por padrão.
+- **Testes:** `tests/test_sobre_mim_e_lembretes.py` (10). 480 testes ok, 2 pulados. Conferido no Chrome em largura de celular (Perfil e Meu plano).
 
 ### Etapa 6: login para as gestoras de Lunow e Impulse (02/12/2026)
 

@@ -50,12 +50,5 @@
   {% endif %}
 </section>
 
-<form method="post" class="card">{% csrf_token %}<input type="hidden" name="a" value="reminders">
-  <h2 style="margin-bottom:4px">Lembretes</h2>
-  <p style="margin:0 0 6px"><small>Começam desligados. Ligue só os que quiser: eles aparecem nas notificações do app 🔔.</small></p>
-  {% for r in reminders %}<label class="check" style="margin:10px 0"><input type="checkbox" name="on" value="{{ r.field }}" {% if r.on %}checked{% endif %}>
-    <span>{{ r.label }}<br><small class="muted" style="font-weight:400">{{ r.help }}</small></span></label>{% endfor %}
-  <button class="btn btn-purple btn-block" style="margin-top:8px">Salvar lembretes</button>
-</form>
-<p class="hint" style="margin:0 2px 12px">A Hera vê o seu plano para combinar visitas e batalhas com você.</p>
+<p class="hint" style="margin:0 2px 12px">A Hera vê o seu plano para combinar visitas e batalhas com você. Os lembretes do app ficam no <a href="{% url 'profile' %}#lembretes">Perfil</a>.</p>
 {% endblock %}

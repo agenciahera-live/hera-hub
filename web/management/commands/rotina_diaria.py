@@ -54,6 +54,9 @@ class Command(BaseCommand):
                     ShippingAddress.objects.filter(creator=c).delete()  # endereço do troféu e da placa (passo 5.3)
                     c.notes.all().delete()
                     plan_rules.forget(c)  # Meu plano: dias e objetivos escritos pelo criador
+                    from crm import about as about_rules
+
+                    about_rules.forget(c)  # "Sobre mim" do Perfil (02/12/2026)
                     from engage.models import FirstLiveCheckin
 
                     FirstLiveCheckin.objects.filter(creator=c).delete()  # respostas sobre a 1ª LIVE (passo 5.1)

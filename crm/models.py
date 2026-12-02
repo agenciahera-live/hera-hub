@@ -810,3 +810,36 @@ class PixInfo(models.Model):
             user, dom = k.split("@", 1)
             return f"{user[:2]}***@{dom}"
         return f"***{k[-4:]}" if len(k) > 4 else "***"
+
+
+class AboutQuestion(models.Model):
+    """Pergunta do "Sobre mim" do Perfil (avaliação da Mariana de 02/12/2026, item 11). As sócias editam e acrescentam
+    em Configurações; para tirar uma pergunta, desmarque "ativa" (as respostas ficam guardadas). Regras em crm/about.py."""
+
+    agency = models.ForeignKey(Agency, on_delete=models.CASCADE, related_name="about_questions")
+    text = models.CharField("pergunta", max_length=160)
+    help = models.CharField("exemplo (aparece apagadinho no campo)", max_length=120, blank=True)
+    order = models.PositiveSmallIntegerField("ordem", default=0)
+    active = models.BooleanField("ativa", default=True)
+
+    class Meta:
+        ordering = ["order", "pk"]
+        verbose_name = "pergunta do Sobre mim"
+        verbose_name_plural = "perguntas do Sobre mim"
+
+    def __str__(self):
+        return self.text
+
+
+class AboutAnswer(models.Model):
+    """Resposta do criador no "Sobre mim". Opcional. Só o próprio criador grava; leem ele, a gestora dele (ou a gestora
+    parceira do grupo) e as sócias (RLS em web/migrations/0024). Apagada na anonimização (LGPD)."""
+
+    creator = models.ForeignKey(Creator, on_delete=models.CASCADE, related_name="about_answers")
+    question = models.ForeignKey(AboutQuestion, on_delete=models.PROTECT, related_name="answers")
+    text = models.CharField("resposta", max_length=300)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        unique_together = [("creator", "question")]
+        verbose_name = "resposta do Sobre mim"

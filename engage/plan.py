@@ -3,7 +3,8 @@
 Regras (visão, "As outras áreas" e "Risco trabalhista"):
 - Tudo é escolha do criador e pode ser mudado ou apagado a qualquer momento. O app nunca sugere dias, horas,
   horário ou número, e nunca compara o plano com o que aconteceu (nada de "cumpriu" ou "não cumpriu").
-- Lembretes começam desligados. Por enquanto chegam no sininho do app, pela rotina diária (decisão da Mariana de
+- Lembretes começam desligados, menos "campanha nova", que começa ligado (decisão da Mariana de 02/12/2026; desde
+  então os lembretes ficam no Perfil). Por enquanto chegam no sininho do app, pela rotina diária (decisão de
   19/11/2026); quando houver notificação no celular, as mesmas chaves valem para ela.
 - A gestão lê o plano na ficha (decisão de 19/11/2026), mas não edita. Só o criador grava (regra também no banco).
 """
@@ -18,12 +19,20 @@ from .models import BattleRequest, CreatorGoal, CreatorPlan, Notification
 WEEKDAYS = ["Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado", "Domingo"]
 WEEKDAYS_SHORT = ["seg", "ter", "qua", "qui", "sex", "sáb", "dom"]
 MAX_GOALS = 3  # objetivos em aberto ao mesmo tempo
+# Desde 02/12/2026 os lembretes ficam no Perfil (avaliação da Mariana, item 3); "campanha nova" é o único que começa ligado.
 REMINDERS = [
-    ("remind_live_day", "Hoje é um dos meus dias de LIVE", "No dia que você marcou acima."),
+    ("remind_new_campaign", "Campanha nova para mim", "Quando uma campanha nova aparecer para você no app."),
+    ("remind_live_day", "Hoje é um dos meus dias de LIVE", "Nos dias que você marcou no Meu plano."),
     ("remind_battle", "Minha batalha oficial é amanhã", "Na véspera da batalha confirmada pela Hera."),
     ("remind_campaign", "Campanha que fecha hoje", "No último dia de uma campanha em que você participa."),
     ("remind_lesson", "Módulo novo na Hera Academy", "Quando um módulo novo abrir para você."),
 ]
+
+
+def reminders_for(creator):
+    """Os lembretes com o que o criador escolheu (para a tela do Perfil)."""
+    plan = plan_of(creator)
+    return [{"field": f, "label": l, "help": h, "on": getattr(plan, f)} for f, l, h in REMINDERS]
 NOTIFY_KIND = "plano"
 
 
@@ -126,8 +135,7 @@ def for_creator(creator):
     return {
         "plan": plan, "days": [{"n": n, "name": WEEKDAYS[n], "short": WEEKDAYS_SHORT[n], "on": n in chosen} for n in range(7)],
         "days_label": days_label(plan), "goals": [r for r in rows if not r["g"].done_at],
-        "done_goals": [r for r in rows if r["g"].done_at], "reminders": [{"field": f, "label": l, "help": h, "on": getattr(plan, f)}
-                                                                           for f, l, h in REMINDERS],
+        "done_goals": [r for r in rows if r["g"].done_at],
         "can_add": sum(1 for r in rows if not r["g"].done_at) < MAX_GOALS, "max_goals": MAX_GOALS,
         "levels": level_choices(creator), "has_plan": bool(chosen or goals),
     }
@@ -156,12 +164,26 @@ def daily_reminders(agency, today=None):
     from .campaigns import creator_campaigns
     from .services import creator_facts
 
+    from crm.models import Creator
+
     today = today or timezone.localdate()
     sent = 0
-    plans = (CreatorPlan.objects.filter(creator__agency=agency, creator__user__isnull=False)
-             .exclude(creator__status__in=[CreatorStatus.SAIU, CreatorStatus.ANONIMIZADO]).select_related("creator"))
-    for plan in plans:
-        c = plan.creator
+    # todo criador com acesso ao app entra, mesmo sem ter aberto o Meu plano: "campanha nova" começa ligado (02/12/2026)
+    creators = (Creator.objects.filter(agency=agency, user__isnull=False)
+                .exclude(status__in=[CreatorStatus.SAIU, CreatorStatus.ANONIMIZADO]).select_related("plan"))
+    for c in creators:
+        plan = plan_of(c)
+        # campanha nova: compara com as que o criador via na última rotina (na primeira vez, só guarda)
+        visible = creator_campaigns(c, creator_facts(c), today)
+        seen = sorted(item["c"].pk for item in visible)
+        if plan.known_campaigns is not None and plan.remind_new_campaign:
+            for item in visible:
+                if item["c"].pk not in plan.known_campaigns:
+                    sent += _send(c, f"Campanha nova para você: {item['c'].name} 🏆", "Já está em Campanhas, no app.",
+                                  f"/campanhas/{item['c'].pk}/", today)
+        if plan.known_campaigns != seen or plan.pk is None:
+            plan.known_campaigns = seen
+            plan.save()
         if plan.remind_live_day and today.weekday() in day_list(plan):
             sent += _send(c, "Hoje é um dos seus dias de LIVE 💜", "Você escolheu este dia no Meu plano. Dá para mudar quando quiser.",
                           "/meu-plano/", today)
@@ -170,7 +192,7 @@ def daily_reminders(agency, today=None):
             if b:
                 sent += _send(c, f"Sua batalha oficial é amanhã, às {b.time:%H:%M} ⚔️", "O checklist da batalha está em Batalhas.", "/batalhas/", today)
         if plan.remind_campaign:
-            for item in creator_campaigns(c, creator_facts(c), today):
+            for item in visible:
                 if item["c"].end == today:
                     sent += _send(c, f"A campanha {item['c'].name} fecha hoje 🏆", "", f"/campanhas/{item['c'].pk}/", today)
         # módulo novo: compara com o que estava aberto na última rotina (na primeira vez, só guarda)

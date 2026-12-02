@@ -117,6 +117,9 @@ def setup_agency(name="Agência Hera", slug="hera"):
     from crm.referrals import ensure_bands
 
     ensure_bands(agency)  # faixas do regulamento do Indique e ganhe (passo 4.7), editáveis em Configurações
+    from crm.about import ensure_questions
+
+    ensure_questions(agency)  # perguntas do "Sobre mim" (02/12/2026), editáveis em Configurações
     if not FaqItem.objects.filter(agency=agency).exists():
         FaqItem.objects.bulk_create(
             [FaqItem(agency=agency, category=c, question=q, answer=a, keywords=k) for c, q, a, k in D.FAQ]

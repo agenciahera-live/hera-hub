@@ -4,7 +4,7 @@ from django.contrib import admin
 
 from core.access import get_agency
 from core.models import Agency, AgencySettings, AuditLog, Membership, PartnerGroup
-from crm.models import OnboardingItem, ReferralBand
+from crm.models import AboutQuestion, OnboardingItem, ReferralBand
 from data.models import GroupRule, ImportTemplate, TierRule
 from engage import models as M
 from engage.services import publish_announcement
@@ -199,6 +199,34 @@ class OnboardingItemAdmin(AgencyScopedAdmin):
 @admin.register(PartnerGroup)
 class PartnerGroupAdmin(AgencyScopedAdmin):
     list_display = ("name", "is_direct", "streamer_access_enabled", "outside_auto_portfolio")
+
+
+class AboutQuestionForm(forms.ModelForm):
+    """A pergunta aparece na tela do criador: passa pelo verificador de tom (sem meta, prazo, horário, texto só no
+    feminino, "gestora" etc.)."""
+
+    class Meta:
+        model = AboutQuestion
+        exclude = ("agency",)
+
+    def clean(self):
+        from engage.tom import verificar_tom
+
+        data = super().clean()
+        problems = verificar_tom(" ".join(filter(None, [data.get("text"), data.get("help")])))
+        if problems:
+            raise forms.ValidationError(f"O app do criador não usa {', '.join(problems)}. Ajuste o texto.")
+        return data
+
+
+@admin.register(AboutQuestion)
+class AboutQuestionAdmin(AgencyScopedAdmin):
+    """“Sobre mim” do Perfil (02/12/2026): as sócias acrescentam e mudam as perguntas. Para tirar uma, desmarque “ativa”
+    (as respostas ficam guardadas na ficha)."""
+
+    form = AboutQuestionForm
+    list_display = ("text", "order", "active")
+    list_editable = ("order", "active")
 
 
 @admin.register(ReferralBand)

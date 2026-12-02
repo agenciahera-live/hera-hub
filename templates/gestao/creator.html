@@ -153,6 +153,11 @@
     {% endif %}
     {% if referred and not partner_only %}<p style="margin-top:8px"><small>Indicou: {% for h in referred %}@{{ h }}{% if not forloop.last %}, {% endif %}{% endfor %}</small></p>{% endif %}
   </section>
+  {% if about is not None %}<section class="card" id="sobre-mim"><h2>Sobre mim <small>escrito pelo criador</small></h2>
+    {% if about %}<ul class="list">{% for a in about %}<li><small class="muted">{{ a.question.text }}</small><br>{{ a.text }}</li>{% endfor %}</ul>
+    <p style="margin:6px 0 0"><small class="muted">Para presentes e surpresas. Só a gestora dele e as sócias leem; o criador muda no Perfil do app.</small></p>
+    {% else %}<p style="margin:0"><small class="muted">Ainda não preencheu o “Sobre mim” no Perfil do app.</small></p>{% endif %}
+  </section>{% endif %}
   <section class="card"><h2>Campanha do momento</h2>
     {% if campaign_pick %}{% if campaign_pick.campaign %}<p><b>{{ campaign_pick.campaign.name }}</b><br><small>Escolhida por {{ campaign_pick.picked_by.first_name|default:campaign_pick.picked_by.email|default:"a gestão" }} em {{ campaign_pick.picked_at|date:"d/m" }}. A escolha da gestão vence a sugestão do app.</small></p>
       {% else %}<p><small>Nenhuma campanha do momento por escolha da gestão ({{ campaign_pick.picked_at|date:"d/m" }}).</small></p>{% endif %}

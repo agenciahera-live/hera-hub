@@ -627,7 +627,7 @@ class CreatorPlan(models.Model):
 
     É do criador: só ele grava (regra também no banco, web/migrations/0009). A gestão lê, sem editar.
     O app nunca sugere dias nem compara o plano com o que aconteceu. Lembretes começam desligados (visão,
-    "Risco trabalhista"). Regras em engage/plan.py."""
+    "Risco trabalhista"), menos "campanha nova", que começa ligado (decisão de 02/12/2026). Regras em engage/plan.py."""
 
     creator = models.OneToOneField(Creator, on_delete=models.CASCADE, related_name="plan")
     live_days = models.CharField("dias de LIVE escolhidos", max_length=7, blank=True,
@@ -636,7 +636,10 @@ class CreatorPlan(models.Model):
     remind_battle = models.BooleanField("lembrete: minha batalha oficial é amanhã", default=False)
     remind_campaign = models.BooleanField("lembrete: campanha que fecha hoje", default=False)
     remind_lesson = models.BooleanField("lembrete: módulo novo na Hera Academy", default=False)
+    # decisão da Mariana de 02/12/2026: o único lembrete que começa ligado (os lembretes ficam no Perfil)
+    remind_new_campaign = models.BooleanField("lembrete: campanha nova para mim", default=True)
     known_modules = models.JSONField("módulos já abertos na última rotina", null=True, blank=True)
+    known_campaigns = models.JSONField("campanhas já vistas na última rotina", null=True, blank=True)
     updated_at = models.DateTimeField(auto_now=True)
 
 

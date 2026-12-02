@@ -374,6 +374,10 @@ def creator_detail(request, pk):
         ctx["private"] = getattr(c, "private", None)
         ctx["referred_by"] = referrals.handle_of(c.referred_by_id)
         ctx["referred"] = referrals.referred_handles(c)
+        # "Sobre mim" escrito pelo criador (02/12/2026): lê quem edita o criador (gestora dele, gestora parceira, sócias)
+        from crm import about as about_rules
+
+        ctx["about"] = about_rules.for_staff(c) if ctx["can_edit"] else None
         ctx["today"] = timezone.localdate()
         ctx["campaigns"] = M.CampaignStanding.objects.filter(creator_id_ref=c.pk).select_related("campaign")
         ctx["lessons_done"] = M.LessonProgress.objects.filter(creator=c).select_related("lesson")

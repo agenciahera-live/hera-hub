@@ -10,12 +10,18 @@
     <li class="row between"><span>Seu contato na Hera</span><span>{% if manager %}{{ manager.first_name|default:manager.email }}{% else %}—{% endif %}</span></li>
   </ul>
 </section>
+{% if about %}{# "Sobre mim" (02/12/2026): perguntas em Configurações; tudo opcional; regras em crm/about.py #}
+<form method="post" class="card" id="sobre-mim">{% csrf_token %}<input type="hidden" name="a" value="about">
+  <h2 style="margin-bottom:4px">Sobre mim</h2>
+  <p style="margin:0 0 4px"><small>Conte um pouco sobre você, se quiser. A Hera usa para conhecer você melhor e preparar surpresas. Só você e a Hera veem. Nada é obrigatório, e não precisa colocar informação de saúde.</small></p>
+  {% for x in about %}<label for="ab-{{ x.q.pk }}">{{ x.q.text }}</label>
+  <textarea id="ab-{{ x.q.pk }}" name="q{{ x.q.pk }}" maxlength="{{ about_max }}" rows="2" style="min-height:52px" placeholder="{{ x.q.help }}">{{ x.answer }}</textarea>{% endfor %}
+  <button class="btn btn-primary btn-block" style="margin-top:12px">Salvar</button>
+</form>
+{% endif %}
 <form method="post" class="card">{% csrf_token %}
   <h2>Meus dados</h2>
   <label for="wa">WhatsApp</label><input id="wa" type="text" name="whatsapp" value="{{ priv.whatsapp }}" inputmode="tel">
-  {% if prof %}
-  <label for="about">Sobre mim</label><textarea id="about" name="about" maxlength="1000">{{ prof.about }}</textarea>
-  {% endif %}
   {% if godparent_on %}
   <label for="godparent">Na conquista de Indicações, aparecer como</label>
   <select id="godparent" name="godparent">
@@ -40,6 +46,13 @@
   <button class="btn btn-primary btn-block" style="margin-top:12px">Guardar endereço</button>
 </form>
 {% endif %}
+<form method="post" class="card" id="lembretes">{% csrf_token %}<input type="hidden" name="a" value="reminders">
+  <h2 style="margin-bottom:4px">Lembretes do app</h2>
+  <p style="margin:0 0 6px"><small>Ligue ou desligue quando quiser. Eles aparecem nas notificações do app 🔔.</small></p>
+  {% for r in reminders %}<label class="check" style="margin:10px 0"><input type="checkbox" name="on" value="{{ r.field }}" {% if r.on %}checked{% endif %}>
+    <span>{{ r.label }}<br><small class="muted" style="font-weight:400">{{ r.help }}</small></span></label>{% endfor %}
+  <button class="btn btn-purple btn-block" style="margin-top:8px">Salvar lembretes</button>
+</form>
 <section class="card">
   <h2>Atalhos</h2>
   <ul class="list">
