@@ -31,7 +31,7 @@ A especificação é `docs/hera-app-visao.md`. A versão de 11/11 foi arquivada 
 | 3. App do criador (Meu progresso como tela inicial, página educacional, pedir batalha, campanha do momento; teste com ~10 criadores) | Em andamento desde 15/11: passos 3.1 e 3.2 feitos (plano dos passos abaixo, em "Etapa 3") |
 | 4. Gestão completa (batalhas com agenda, campanhas com aprovação, 1:1 com template novo, premiações, Indique e ganhe, painel das sócias) | Em andamento desde 19/11: passo 4.1 feito (plano dos passos abaixo, em "Etapa 4") |
 | 5. Crescimento do criador (conquistas, marco da 1ª LIVE, calculadora "Onde posso chegar", cursos extras, IA nos rascunhos) | Em andamento desde 23/11: passo 5.1 feito (plano dos passos abaixo, em "Etapa 5") |
-| 6. Login para as gestoras de Lunow e Impulse | A fazer |
+| 6. Login para as gestoras de Lunow e Impulse | ✅ 02/12, feito no computador, não publicado, esperando aprovação (detalhes em "Etapa 6") |
 
 ### Correções feitas em 14/11 (erros encontrados no mapeamento)
 
@@ -594,6 +594,19 @@ Lembrete: quase tudo aparece no app do criador, e o teste do app (passo 3.7) ain
 | 5.3 Conquistas e prêmios | Plano de 26/11 (`HERA\creator-hub\conquistas\`): 6 trilhas em cartas colecionáveis, Próximas, prêmios com a situação da entrega, gestão | Em andamento desde 26/11: etapas a (cartas), b (cálculo) e c (quem entrou antes do app e rotina diária, 29/11) d (tela do criador, 29/11), e (gestão, 30/11) e f (sininho e fila, 30/11) feitas: passo completo, não publicado (detalhes abaixo) |
 | 5.4 Cursos extras | Liberação para vários de uma vez e seção na Hera Academy | ✅ 30/11, não publicado (detalhes abaixo) |
 | 5.5 IA nos rascunhos | Trecho da mensagem, resumo antes do 1:1, anotações em plano de ação; só na gestão, nunca envia | Pulado por enquanto (decisão da Mariana de 30/11); volta só com pedido dela |
+
+### Etapa 6: login para as gestoras de Lunow e Impulse (02/12/2026)
+
+- **Decisões da Mariana (02/12):** **1A** a gestora parceira vê o grupo inteiro dela, sem divisão em carteiras; **2A** as sócias continuam vendo tudo, e as gestoras da Hera deixam de ver os criadores do grupo que tem gestora parceira; **3A** ela vê as campanhas do TikTok dos criadores dela (sem avaliar campanha nova nem editar) e **confirma as batalhas oficiais dos criadores dela**.
+- **Como cadastrar:** Configurações → Papéis → Adicionar: o usuário, o papel **"Gestora parceira (Lunow, Impulse)"** e o **grupo parceiro**. Sem grupo, ou com a Hera direta, o cadastro é recusado; o grupo só vale para esse papel (`web/admin.py:MembershipForm`). Para os criadores do grupo entrarem no app, o grupo precisa de "streamers deste grupo acessam o app" marcado em Grupos parceiros (regra de antes).
+- **O que ela usa:** Painel (a fila do dia, com o teto do dia contado para ela), Criadores, a ficha (nota, mensagens, "Enviei", 1:1, onboarding, Hera Academy, código de acesso, restrição, saída, pedido de decisão às sócias), Onboarding, Graduação, 1:1, Campanhas (só as do TikTok, só leitura), Mensagens (leitura), Batalhas (confirma) e Dúvidas. Ela conduz os próprios 1:1 (a lista de quem conduziu não mostra a equipe da Hera).
+- **O que ela não vê:** Painel das sócias, Carteiras, Teste do app, Conquistas (menu e aba da ficha), Premiações, Indicações, Hera Academy (cadastro), Cursos extras, Conteúdos, Importar, Relatórios e Configurações. Na ficha some o botão Carteira, o "Registrar prêmio", a recrutadora e o "Indicado por" (o cadastro dela não mexe nesses dois).
+- **Grupo com gestora parceira:** sai das carteiras da Hera (as carteiras antigas ficam guardadas e voltam a valer se a gestora parceira for desativada); quem cobre uma gestora ausente também não vê esses criadores; a carteira automática não pega esses criadores; "quem cuida" (`Creator.current_manager`, usado nos avisos do sininho e no "Falar com a Hera" sem grupo) passa a ser a gestora parceira. Na tela Carteiras, cada grupo aparece numa linha com o nome da gestora parceira e o total de criadores.
+- **Onde:** `core/access.py` (`partner_managers`, `partner_group_ids`, `partner_only`; `scoped_creators`, `can_edit_creator`, cobertura e carteira automática); banco em `web/migrations/0023_rls_gestora_parceira.py` (`hera_partner_managed`, `hera_partner_manager_of`; `hera_staff_edits` passou a receber o grupo; a versão antiga foi apagada); telas em `web/views_gestao.py` (`staff_required(partner=True)` libera a tela; sem isso, a gestora parceira recebe 403; `PARTNER_BLOCKED_ACTIONS` na ficha); menu em `templates/gestao/base.html` (`hera_partner_only`). Nome do papel: migração `core/0021`.
+- **Decisões pequenas:** a gestora parceira pode pedir às sócias a decisão de manter ou encerrar (as sócias continuam decidindo); ela não tem "Hoje não trabalho" (a cobertura é das carteiras da Hera); a analista e o financeiro continuam vendo todos os criadores, como antes; a recrutadora continua vendo quem ela recrutou, mesmo de grupo parceiro.
+- **Testes:** `tests/test_gestora_parceira.py` (14: banco, aplicação, telas, ficha, batalha, campanhas, Carteiras e cadastro do papel). 464 testes ok, 2 pulados (os mesmos de antes). **Telas não conferidas no Chrome.**
+- **Depois de publicar:** cadastrar as gestoras de Lunow e Impulse em Configurações → Papéis; conferir na tela Carteiras se os grupos aparecem com o nome delas; conferir se a gestora parceira vê só os criadores do grupo dela.
+- **Em aberto (visão):** o acesso delas é cortesia ou cobrado? Não muda nada no app.
 
 ### Carteira automática (pedido de 01/12/2026)
 

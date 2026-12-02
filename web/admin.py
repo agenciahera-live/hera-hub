@@ -204,12 +204,39 @@ class AgencySettingsAdmin(AgencyScopedAdmin):
         return super().formfield_for_foreignkey(db_field, request, **kwargs)
 
 
+class MembershipForm(forms.ModelForm):
+    """Gestora parceira (etapa 6): o papel precisa do grupo dela (Lunow, Impulse), e só ela usa o campo grupo."""
+
+    class Meta:
+        model = Membership
+        exclude = ("agency", "covered_by")
+
+    def clean(self):
+        data = super().clean()
+        role, pg = data.get("role"), data.get("partner_group")
+        if role == "gestor_parceira":
+            if pg is None:
+                self.add_error("partner_group", "Escolha o grupo parceiro desta gestora (ex.: Lunow ou Impulse).")
+            elif pg.is_direct:
+                self.add_error("partner_group", "A gestora parceira cuida de um grupo parceiro, não dos criadores diretos da Hera.")
+        elif pg is not None:
+            self.add_error("partner_group", "O grupo parceiro só vale para o papel Gestora parceira. Deixe em branco.")
+        return data
+
+
 @admin.register(Membership)
 class MembershipAdmin(AgencyScopedAdmin):
+    form = MembershipForm
     exclude = ("agency", "covered_by")  # "quem cobre" é definido na tela Carteiras (só sócia ou recrutadora)
-    list_display = ("user", "role", "phone", "active")
+    list_display = ("user", "role", "partner_group", "phone", "active")
     list_filter = ("role", "active")
     search_fields = ("user__email",)
+
+    def formfield_for_foreignkey(self, db_field, request, **kwargs):
+        if db_field.name == "partner_group":  # só grupos parceiros da agência (a Hera direta fica de fora)
+            kwargs["queryset"] = PartnerGroup.objects.filter(agency=get_agency(request.user), is_direct=False).order_by("name")
+            kwargs["help_text"] = "Só para o papel Gestora parceira: ela vê e cuida de todos os criadores deste grupo."
+        return super().formfield_for_foreignkey(db_field, request, **kwargs)
 
 
 @admin.register(ImportTemplate)

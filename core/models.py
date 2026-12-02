@@ -161,7 +161,7 @@ class Role(models.TextChoices):
     CONTEUDO = "conteudo", "Conteúdo"
     FINANCEIRO = "financeiro", "Financeiro"
     ANALISTA = "analista", "Analista (somente leitura)"
-    GESTOR_PARCEIRA = "gestor_parceira", "Gestor de parceira (V2)"
+    GESTOR_PARCEIRA = "gestor_parceira", "Gestora parceira (Lunow, Impulse)"  # etapa 6: escolha o grupo no papel
     STREAMER = "streamer", "Streamer"
 
 

@@ -11,6 +11,7 @@ def hera_context(request):
         "hera_roles": roles,
         "is_staff_user": bool(roles),
         "is_admin_user": "admin" in roles,
+        "hera_partner_only": roles == {"gestor_parceira"},  # gestora parceira (etapa 6): menu só com o método
         "unread_notifications": user.notifications.filter(read_at__isnull=True).count(),
         "agency": get_agency(user),
     })

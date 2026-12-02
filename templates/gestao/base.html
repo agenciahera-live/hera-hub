@@ -15,19 +15,19 @@
       <a href="{% url 'g_graduation' %}" class="{% if nav == 'grad' %}on{% endif %}">Graduação</a>
       <a href="{% url 'g_1a1_agenda' %}" class="{% if nav == '1a1' %}on{% endif %}">1:1</a>
       <a href="{% url 'g_campaigns' %}" class="{% if nav == 'camp' %}on{% endif %}">Campanhas</a>
-      <a href="{% url 'g_awards' %}" class="{% if nav == 'awards' %}on{% endif %}">Premiações</a>
+      {% if not hera_partner_only %}<a href="{% url 'g_awards' %}" class="{% if nav == 'awards' %}on{% endif %}">Premiações</a>
       <a href="{% url 'g_referrals' %}" class="{% if nav == 'referrals' %}on{% endif %}">Indicações</a>
-      <a href="/gestao/admin/engage/course/">Hera Academy</a>
+      <a href="/gestao/admin/engage/course/">Hera Academy</a>{% endif %}
       {% if 'admin' in hera_roles or 'gestora' in hera_roles %}<a href="{% url 'g_extra_courses' %}" class="{% if nav == 'extras' %}on{% endif %}">Cursos extras</a>{% endif %}
-      <a href="{% url 'g_content' %}" class="{% if nav == 'content' %}on{% endif %}">Conteúdos</a>
+      {% if not hera_partner_only %}<a href="{% url 'g_content' %}" class="{% if nav == 'content' %}on{% endif %}">Conteúdos</a>{% endif %}
       <a href="{% url 'g_messages' %}" class="{% if nav == 'msgs' %}on{% endif %}">Mensagens</a>
       <a href="{% url 'g_battles' %}" class="{% if nav == 'battles' %}on{% endif %}">Batalhas</a>
       <a href="{% url 'g_tickets' %}" class="{% if nav == 'tickets' %}on{% endif %}">Dúvidas</a>
       {% if 'admin' in hera_roles or 'gestora' in hera_roles or 'financeiro' in hera_roles %}<a href="{% url 'g_imports' %}" class="{% if nav == 'import' %}on{% endif %}">Importar dados</a>{% endif %}
-      <a href="{% url 'g_reports' %}" class="{% if nav == 'reports' %}on{% endif %}">Relatórios</a>
+      {% if not hera_partner_only %}<a href="{% url 'g_reports' %}" class="{% if nav == 'reports' %}on{% endif %}">Relatórios</a>{% endif %}
       {% if user.is_staff %}<a href="/gestao/admin/">Configurações</a>{% endif %}
     </nav>
-    <div class="who">{{ user.get_full_name|default:user.email }}<br>{{ hera_roles|join:", " }}
+    <div class="who">{{ user.get_full_name|default:user.email }}<br>{% if hera_partner_only %}gestora parceira{% else %}{{ hera_roles|join:", " }}{% endif %}
       <form method="post" action="{% url 'account_logout' %}" style="margin-top:8px">{% csrf_token %}<button class="btn btn-sm">Sair</button></form></div>
   </aside>
   <main class="g-main">

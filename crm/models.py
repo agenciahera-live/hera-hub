@@ -103,6 +103,14 @@ class Creator(models.Model):
         return (today - self.joined_at.date()).days + 1
 
     def current_manager(self):
+        """Quem cuida do criador: a gestora parceira do grupo, se o grupo tiver uma (etapa 6); senão, a carteira."""
+        if self.partner_group_id:
+            from core.models import Membership
+
+            m = (Membership.objects.filter(agency_id=self.agency_id, role="gestor_parceira", active=True,
+                                           partner_group_id=self.partner_group_id).select_related("user").order_by("pk").first())
+            if m:
+                return m.user
         a = self.assignments.filter(valid_to__isnull=True).select_related("manager").first()
         return a.manager if a else None
 

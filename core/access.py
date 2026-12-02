@@ -40,6 +40,33 @@ def require_roles(user, *roles):
         raise PermissionDenied
 
 
+# ------------------------------------------------------------------ gestora parceira (etapa 6, decisões de 02/12/2026)
+# A gestora de Lunow ou Impulse entra com login próprio e enxerga o grupo inteiro dela (1A). Quando um grupo tem
+# gestora parceira ativa, as gestoras da Hera deixam de ver os criadores desse grupo; as sócias continuam vendo tudo
+# (2A). Espelha as funções hera_partner_managed e hera_partner_manager_of do banco (web/migrations/0023).
+def partner_managers(agency):
+    """{grupo parceiro: gestora parceira} dos grupos que têm gestora parceira ativa (a mais antiga, se houver duas)."""
+    out = {}
+    for pg, uid in (Membership.objects.filter(agency=agency, role=Role.GESTOR_PARCEIRA, active=True, partner_group__isnull=False)
+                    .order_by("pk").values_list("partner_group_id", "user_id")):
+        out.setdefault(pg, uid)
+    return out
+
+
+def partner_group_ids(user):
+    """Grupos parceiros de que este usuário é gestora parceira ativa."""
+    if not user.is_authenticated:
+        return set()
+    return set(Membership.objects.filter(user=user, role=Role.GESTOR_PARCEIRA, active=True, partner_group__isnull=False)
+               .values_list("partner_group_id", flat=True))
+
+
+def partner_only(user):
+    """Só gestora parceira (sem outro papel da Hera): usa a fila, a ficha, as mensagens, o 1:1 e a Academy dos criadores
+    dela; não vê campanhas internas, premiações, Indique e ganhe, Painel das sócias, Carteiras, Configurações e Importar."""
+    return staff_roles(user) == {Role.GESTOR_PARCEIRA}
+
+
 def scoped_creators(user):
     """Creators que este usuário pode ver na gestão (espelha as políticas de RLS)."""
     from crm.models import Creator
@@ -51,12 +78,12 @@ def scoped_creators(user):
         return qs
     q = Creator.objects.none()
     if Role.GESTORA in roles:
-        q = q | qs.filter(assignments__manager=user, assignments__valid_to__isnull=True)
+        q = q | qs.filter(assignments__manager=user, assignments__valid_to__isnull=True).exclude(
+            partner_group_id__in=list(partner_managers(agency)))
     if Role.RECRUTADORA in roles:
         q = q | qs.filter(recruited_by=user)
     if Role.GESTOR_PARCEIRA in roles:
-        pg_ids = Membership.objects.filter(user=user, role=Role.GESTOR_PARCEIRA).values_list("partner_group_id", flat=True)
-        q = q | qs.filter(partner_group_id__in=list(pg_ids))
+        q = q | qs.filter(partner_group_id__in=list(partner_group_ids(user)))
     return q.distinct()
 
 
@@ -64,7 +91,9 @@ def can_edit_creator(user, creator):
     roles = staff_roles(user)
     if Role.ADMIN in roles:
         return True
-    if Role.GESTORA in roles:
+    if Role.GESTOR_PARCEIRA in roles and creator.partner_group_id and creator.partner_group_id in partner_group_ids(user):
+        return True
+    if Role.GESTORA in roles and creator.partner_group_id not in partner_managers(creator.agency_id):
         return creator.assignments.filter(manager=user, valid_to__isnull=True).exists()
     return False
 
@@ -92,12 +121,15 @@ def covering_creators(user):
     ids = covered_manager_ids(user)
     if not ids:
         return Creator.objects.none()
-    return Creator.objects.filter(agency=get_agency(user), assignments__manager_id__in=ids, assignments__valid_to__isnull=True).distinct()
+    agency = get_agency(user)
+    return (Creator.objects.filter(agency=agency, assignments__manager_id__in=ids, assignments__valid_to__isnull=True)
+            .exclude(partner_group_id__in=list(partner_managers(agency))).distinct())
 
 
 def covers_creator(user, creator):
     ids = covered_manager_ids(user)
-    return bool(ids) and creator.assignments.filter(manager_id__in=ids, valid_to__isnull=True).exists()
+    return (bool(ids) and creator.partner_group_id not in partner_managers(creator.agency_id)
+            and creator.assignments.filter(manager_id__in=ids, valid_to__isnull=True).exists())
 
 
 def visible_creators(user):
@@ -111,7 +143,7 @@ def visible_creators(user):
     if not ids:
         return scoped_creators(user)
     return Creator.objects.filter(agency=get_agency(user)).filter(
-        Q(pk__in=scoped_creators(user).values("pk")) | Q(assignments__manager_id__in=ids, assignments__valid_to__isnull=True)).distinct()
+        Q(pk__in=scoped_creators(user).values("pk")) | Q(pk__in=covering_creators(user).values("pk"))).distinct()
 
 
 def can_contact_creator(user, creator):
@@ -157,6 +189,8 @@ def auto_assign_new(creator, settings_=None):
     uma escolha das sócias. Devolve a carteira criada ou None."""
     pg = creator.partner_group
     if pg is None or pg.outside_auto_portfolio or creator.assignments.exists():
+        return None
+    if pg.pk in partner_managers(creator.agency_id):  # grupo com gestora parceira (etapa 6): fica com ela
         return None
     mgr = default_manager(creator.agency, settings_)
     return assign_manager(creator, mgr, automatic=True) if mgr else None

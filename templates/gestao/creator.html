@@ -9,7 +9,7 @@
     <div><h1 class="creator-handle">@{{ c.username|lower }}</h1><small>{{ c.display_name }} · {{ facts.group }} · {{ c.get_status_display }}{% if c.partner_group.name %} · {{ c.partner_group.name }}{% endif %} · ID {{ c.tiktok_id }}</small></div></div>
   <div class="row head-actions">
     {# Carteira, Acesso ao app e Tags saíram da coluna da direita e abrem em janela (01/12/2026); no celular, de baixo para cima #}
-    <button type="button" class="btn btn-sm btn-ghost" onclick="heraOpen('dlg-carteira')">Carteira</button>
+    {% if not partner_only %}<button type="button" class="btn btn-sm btn-ghost" onclick="heraOpen('dlg-carteira')">Carteira</button>{% endif %}
     <button type="button" class="btn btn-sm btn-ghost" onclick="heraOpen('dlg-acesso')">Acesso ao app</button>
     <button type="button" class="btn btn-sm btn-ghost" onclick="heraOpen('dlg-tags')">Tags</button>
     {% if phone %}<a class="btn btn-wa btn-sm" href="https://wa.me/{{ phone|cut:' '|cut:'+'|cut:'-'|cut:'('|cut:')' }}" target="_blank" rel="noopener">WhatsApp</a>{% endif %}
@@ -32,7 +32,7 @@
   <a href="?tab=onboarding" class="{% if tab == 'onboarding' %}on{% endif %}">Onboarding</a>
   <a href="?tab=batalhas" class="{% if tab == 'batalhas' %}on{% endif %}">Batalhas</a>
   <a href="?tab=mensagens" class="{% if tab == 'mensagens' %}on{% endif %}">Mensagens</a>
-  <a href="?tab=conquistas" class="{% if tab == 'conquistas' %}on{% endif %}">Conquistas</a>
+  {% if not partner_only %}<a href="?tab=conquistas" class="{% if tab == 'conquistas' %}on{% endif %}">Conquistas</a>{% endif %}
   <a href="?tab=saida" class="{% if tab == 'saida' %}on{% endif %}">Saída</a>
 </nav>
 
@@ -137,9 +137,11 @@
       <select name="does_battles">{% for k, l in battles_choices %}<option value="{{ k }}" {% if c.does_battles == k %}selected{% endif %}>{{ l }}</option>{% endfor %}</select>
       <small>A trilha e o “faz batalha” escolhem a versão certa de cada mensagem do roteiro.</small>
       {% if not c.first_live_at %}<label>Data combinada para a 1ª LIVE</label><input type="date" name="first_live_planned" value="{{ c.first_live_planned|date:'Y-m-d' }}" style="max-width:170px">{% endif %}
+      {% if not partner_only %}{# recrutadora e Indique e ganhe são da Hera (etapa 6) #}
       <label>Recrutadora</label>
       <select name="recruited_by"><option value="">Não informada</option>{% for r in recruiters %}<option value="{{ r.pk }}" {% if c.recruited_by_id == r.pk %}selected{% endif %}>{{ r.get_full_name|default:r.email }}</option>{% endfor %}</select>
       <label>Indicado por (@ de um criador da Hera)</label><input type="text" name="referred_by" value="{% if referred_by %}@{{ referred_by }}{% endif %}" placeholder="@ de quem indicou, se houver" autocapitalize="none">
+      {% endif %}
       <label>Aniversário (dia e mês)</label>
       <div class="row" style="gap:6px"><input type="number" name="birth_day" min="1" max="31" placeholder="dia" value="{{ private.birth_day|default_if_none:'' }}" style="width:90px"><input type="number" name="birth_month" min="1" max="12" placeholder="mês" value="{{ private.birth_month|default_if_none:'' }}" style="width:90px"></div>
       <button class="btn btn-sm btn-purple" style="margin-top:10px">Salvar cadastro</button>
@@ -149,7 +151,7 @@
       <li><small>Recrutadora: {% if c.recruited_by %}{{ c.recruited_by.get_full_name|default:c.recruited_by.email }}{% else %}—{% endif %}</small></li>
       <li><small>Indicado por: {% if referred_by %}@{{ referred_by }}{% else %}—{% endif %}</small></li></ul>
     {% endif %}
-    {% if referred %}<p style="margin-top:8px"><small>Indicou: {% for h in referred %}@{{ h }}{% if not forloop.last %}, {% endif %}{% endfor %}</small></p>{% endif %}
+    {% if referred and not partner_only %}<p style="margin-top:8px"><small>Indicou: {% for h in referred %}@{{ h }}{% if not forloop.last %}, {% endif %}{% endfor %}</small></p>{% endif %}
   </section>
   <section class="card"><h2>Campanha do momento</h2>
     {% if campaign_pick %}{% if campaign_pick.campaign %}<p><b>{{ campaign_pick.campaign.name }}</b><br><small>Escolhida por {{ campaign_pick.picked_by.first_name|default:campaign_pick.picked_by.email|default:"a gestão" }} em {{ campaign_pick.picked_at|date:"d/m" }}. A escolha da gestão vence a sugestão do app.</small></p>
@@ -186,7 +188,7 @@
     <p style="margin-top:6px"><small>Playbook: um sinal, anotar e observar. Dois ou mais, conversa em até 48 horas e aviso às sócias (a fila e o sininho fazem isso sozinhos).</small></p>
   </section>{% endif %}
   {% if empty_line %}<section class="card empty-line" id="vazios"><p style="margin:0"><small class="muted">{{ empty_line|join:" · "|capfirst }}</small></p>
-    {% if empty.awards and can_edit %}{% include "gestao/_award_form.html" %}{% endif %}
+    {% if empty.awards and can_edit and not partner_only %}{% include "gestao/_award_form.html" %}{% endif %}
     {% if empty.academy and academy_mods %}<details style="margin-top:6px"><summary><small>Módulos da Hera Academy</small></summary>{% include "gestao/_academy_modules.html" %}</details>{% endif %}
   </section>{% endif %}
   {% if not empty.awards %}<section class="card" id="premios"><h2>Prêmios <small>premiações de campanha</small></h2>

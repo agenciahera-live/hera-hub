@@ -16,8 +16,8 @@ from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
-from core.access import (assign_manager, can_contact_creator, can_edit_creator, can_reassign, covers_creator, get_agency, scoped_creators,
-                         staff_roles, unassign_manager, visible_creators)
+from core.access import (assign_manager, can_contact_creator, can_edit_creator, can_reassign, covers_creator, get_agency, partner_managers,
+                         scoped_creators, staff_roles, unassign_manager, visible_creators)
 from core.models import AgencySettings, AppEvent, AuditLog, Role
 from crm import absence, first_access, referrals
 from crm import models as C
@@ -38,7 +38,10 @@ from . import services as S
 User = get_user_model()
 
 
-def staff_required(*roles):
+def staff_required(*roles, partner=False):
+    """Telas da gestão. Sem papéis na lista, vale para toda a equipe da Hera; a gestora parceira (etapa 6) só entra nas
+    telas marcadas com partner=True ou que a listam nos papéis. Fora delas: campanhas internas, premiações, Indique e
+    ganhe, Painel das sócias, Carteiras, Configurações, Importar, Conteúdos e Relatórios."""
     def deco(view):
         @wraps(view)
         @login_required
@@ -46,8 +49,11 @@ def staff_required(*roles):
             mine = staff_roles(request.user)
             if not mine or (roles and not mine & set(roles)):
                 raise PermissionDenied
+            if not roles and not partner and mine == {Role.GESTOR_PARCEIRA}:
+                raise PermissionDenied
             request.agency = get_agency(request.user)
             request.roles = mine
+            request.partner_only = mine == {Role.GESTOR_PARCEIRA}
             return view(request, *args, **kwargs)
 
         return wrapper
@@ -77,6 +83,9 @@ def _require_contact(request, c):
 # O que quem cobre a carteira pode registrar na ficha. O resto (cadastro, saída, adiar, código de acesso) é de quem edita.
 COVER_ACTIONS = {"note", "responded", "wrote"}
 
+# O que a gestora parceira (etapa 6) não faz na ficha: carteira, premiações e conquistas são da Hera.
+PARTNER_BLOCKED_ACTIONS = {"assign", "award_add", "award_delivered", "cq_special", "cq_milestone", "cq_old_delivery", "cq_exclusion"}
+
 
 IMPORT_ROLES = {
     "backstage": {Role.ADMIN, Role.GESTORA},  # importação diária: gestão ou sócias
@@ -99,7 +108,7 @@ def _msg(request, body, c):
 
 
 # ================================================================== dashboard
-@staff_required()
+@staff_required(partner=True)
 def dashboard(request):
     creators = scoped_creators(request.user)
     queue = S.action_queue(creators, request.agency)
@@ -159,7 +168,7 @@ def absence_toggle(request):
 
 
 @require_POST
-@staff_required(Role.ADMIN, Role.GESTORA)
+@staff_required(Role.ADMIN, Role.GESTORA, Role.GESTOR_PARCEIRA)
 def dismiss(request, pk, code):
     """Adiar um item da fila, com motivo. Ele volta no dia escolhido (amanhã, se nada for informado)."""
     c = _creator(request, pk)
@@ -174,7 +183,7 @@ def dismiss(request, pk, code):
 
 
 # ================================================================== creators
-@staff_required()
+@staff_required(partner=True)
 def creators(request):
     qs = scoped_creators(request.user).select_related("partner_group")
     f = request.GET
@@ -297,17 +306,20 @@ def _last_closed_month(c, today, months):
     return None
 
 
-@staff_required()
+@staff_required(partner=True)
 def creator_detail(request, pk):
     c = _creator(request, pk)
     tab = request.GET.get("tab", "visao")
+    if request.partner_only and tab == "conquistas":  # conquistas e prêmios são da Hera (etapa 6)
+        tab = "visao"
     today = E.tiktok_today()
     snaps = list(c.snapshots.all())
     snap = E.latest_in_month(c, E.month_start(today))
     settings_ = AgencySettings.objects.get(agency=c.agency)
     ctx = {"nav": "creators", "c": c, "tab": tab, "snap": snap, "can_edit": can_edit_creator(request.user, c),
            "manager": c.current_manager(), "facts": creator_facts(c), "phone": _phone(c),
-           "group_url": getattr(getattr(c, "private", None), "whatsapp_group_url", "")}
+           "group_url": getattr(getattr(c, "private", None), "whatsapp_group_url", ""),
+           "partner_only": request.partner_only}
     # quem cobre a carteira hoje ("Hoje não trabalho") só registra o contato: Enviei, Respondeu e nota
     ctx["covering"] = not ctx["can_edit"] and covers_creator(request.user, c)
     ctx["can_contact"] = ctx["can_edit"] or ctx["covering"]
@@ -406,7 +418,9 @@ def creator_detail(request, pk):
                         "plan": not ctx["creator_plan"]["has_plan"], "academy": not ctx["academy_sum"].total}
         ctx["empty_line"] = [txt for key, txt in (("campaigns", "sem campanhas"), ("awards", "sem prêmios"),
                                                   ("plan", "plano não montado"), ("academy", "Academy sem aulas abertas"))
-                             if ctx["empty"][key]]
+                             if ctx["empty"][key] and not (key == "awards" and request.partner_only)]
+        if request.partner_only:  # premiações são da Hera (etapa 6): a gestora parceira não vê nem registra
+            ctx["empty"]["awards"], ctx["awards"] = True, []  # sem cartão de prêmios; o formulário some no modelo
     elif tab == "1a1":
         from crm import one_on_one
 
@@ -416,8 +430,9 @@ def creator_detail(request, pk):
         ctx["b1_default"] = one_on_one.performance_text(c, today)  # bloco 1 preenchido pelo sistema (passo 4.2)
         ctx["today"] = timezone.localdate()
         ctx["channels"] = C.OneOnOne.CHANNELS
-        ctx["conductors"] = User.objects.filter(memberships__agency=c.agency, memberships__active=True,
-                                                memberships__role__in=[Role.ADMIN, Role.GESTORA]).distinct().order_by("first_name", "email")
+        ctx["conductors"] = ([request.user] if request.partner_only else  # a gestora parceira não vê a equipe da Hera
+                             User.objects.filter(memberships__agency=c.agency, memberships__active=True,
+                                                 memberships__role__in=[Role.ADMIN, Role.GESTORA]).distinct().order_by("first_name", "email"))
     elif tab == "onboarding":
         ctx["ob"] = E.onboarding_status(c, snaps, settings_)
         E.update_onboarding(c, snaps, settings_) if ctx["can_edit"] else None
@@ -491,8 +506,10 @@ def _save_profile(request, c):
     if battles in dict(C.BATTLES) and battles != c.does_battles:
         changes.append(f"Faz batalha: {c.get_does_battles_display()} → {dict(C.BATTLES)[battles]}")
         c.does_battles = battles
-    rec = None
-    if P.get("recruited_by"):
+    # a gestora parceira (etapa 6) não mexe na recrutadora da Hera nem no Indique e ganhe: os dois ficam como estão
+    partner = getattr(request, "partner_only", False)
+    rec = c.recruited_by if partner else None
+    if P.get("recruited_by") and not partner:
         rec = User.objects.filter(pk=_int(P["recruited_by"]), memberships__agency=c.agency, memberships__role=Role.RECRUTADORA).first()
         if rec is None:
             messages.error(request, "Recrutadora não encontrada. Confira em Configurações → Papéis.")
@@ -502,13 +519,13 @@ def _save_profile(request, c):
         changes.append(f"Recrutadora: {(old.first_name or old.email) if old else '—'} → {(rec.first_name or rec.email) if rec else '—'}")
         c.recruited_by = rec
     ref = None
-    handle = P.get("referred_by", "").strip().lstrip("@")
+    handle = "" if partner else P.get("referred_by", "").strip().lstrip("@")
     if handle:
         ref = referrals.find_by_handle(c.agency, handle, exclude_pk=c.pk)  # pode ser de outra carteira
         if ref is None:
             messages.error(request, f"Não achei o criador @{handle} na agência. Confira o @ de quem indicou.")
             return
-    if (ref["pk"] if ref else None) != c.referred_by_id:
+    if not partner and (ref["pk"] if ref else None) != c.referred_by_id:
         old = referrals.handle_of(c.referred_by_id)
         try:  # Indique e ganhe (passo 4.7): a indicação acompanha o "indicado por"
             referrals.register(c, ref["pk"] if ref else None, request.user)
@@ -638,10 +655,12 @@ def _academy_action(request, c, a):
 
 
 @require_POST
-@staff_required()
+@staff_required(partner=True)
 def creator_action(request, pk):
     c = _creator(request, pk)
     a = request.POST.get("a")
+    if request.partner_only and a in PARTNER_BLOCKED_ACTIONS:
+        raise PermissionDenied
     if a in COVER_ACTIONS:
         _require_contact(request, c)  # quem edita, ou quem cobre a carteira hoje
     else:
@@ -871,7 +890,7 @@ def _group_url(c):
     return getattr(getattr(c, "private", None), "whatsapp_group_url", "")
 
 
-@staff_required()
+@staff_required(partner=True)
 def open_chat(request, pk, code):
     """Abre o grupo individual do criador (link guardado na ficha). Sem link, abre o WhatsApp com o texto preenchido.
 
@@ -895,7 +914,7 @@ def open_chat(request, pk, code):
 
 
 @require_POST
-@staff_required()
+@staff_required(partner=True)
 def mark_sent(request, pk, code):
     """A gestora (ou quem cobre a carteira hoje) marca "Enviei": vira uma linha nova no histórico de contatos e avança
     a cadência de não-resposta."""
@@ -934,7 +953,7 @@ def _same_text(s):
 
 
 @require_POST
-@staff_required()
+@staff_required(partner=True)
 def tone_check(request):
     """Aviso enquanto a gestora edita uma mensagem: o que a edição trouxe de palavra vetada, "ranking" ou @ de outro
     criador. Só avisa; quem decide é a gestora (decisão da Mariana de 23/11)."""
@@ -949,7 +968,7 @@ def tone_check(request):
     return HttpResponse('<p class="qwarn"><small>⚠️ Confira antes de enviar: ' + escape("; ".join(flags)) + ".</small></p>")
 
 
-@staff_required()
+@staff_required(partner=True)
 def one_on_ones(request):
     """Agenda de 1:1 (passo 4.2): quem precisa de 1:1 todo mês, os marcados e os atrasados, na carteira de quem vê."""
     from crm import one_on_one
@@ -961,13 +980,15 @@ def one_on_ones(request):
 
 
 @require_POST
-@staff_required(Role.ADMIN, Role.GESTORA)
+@staff_required(Role.ADMIN, Role.GESTORA, Role.GESTOR_PARCEIRA)
 def one_on_one_new(request, pk):
     c = _creator(request, pk)
     _require_edit(request, c)
     P = request.POST
-    conductor = User.objects.filter(pk=_int(P.get("conducted_by")) or 0, memberships__agency=c.agency, memberships__active=True,
-                                    memberships__role__in=[Role.ADMIN, Role.GESTORA]).first() or request.user
+    conductor = None if request.partner_only else User.objects.filter(  # a gestora parceira conduz os 1:1 dela
+        pk=_int(P.get("conducted_by")) or 0, memberships__agency=c.agency, memberships__active=True,
+        memberships__role__in=[Role.ADMIN, Role.GESTORA]).first()
+    conductor = conductor or request.user
     with transaction.atomic():
         o = C.OneOnOne.objects.create(
             creator=c, manager=request.user, conducted_by=conductor, date=_date(P.get("date")) or timezone.localdate(),
@@ -989,7 +1010,7 @@ def one_on_one_new(request, pk):
 
 
 @require_POST
-@staff_required(Role.ADMIN, Role.GESTORA)
+@staff_required(Role.ADMIN, Role.GESTORA, Role.GESTOR_PARCEIRA)
 def access_code_new(request, pk):
     """Gera o código de acesso ao app (primeiro acesso ou senha nova). A gestora envia no grupo individual."""
     c = _creator(request, pk)
@@ -1004,7 +1025,7 @@ def access_code_new(request, pk):
 
 
 # ================================================================== onboarding
-@staff_required()
+@staff_required(partner=True)
 def onboarding(request):
     today = E.tiktok_today()
     st = AgencySettings.objects.get(agency=request.agency)
@@ -1066,6 +1087,7 @@ def _move_creators(request, managers):
             return
     ids = [n for n in (_int(x) for x in request.POST.getlist("creator")) if n]
     chosen = (C.Creator.objects.filter(agency=ag, pk__in=ids).exclude(status__in=[C.CreatorStatus.SAIU, C.CreatorStatus.ANONIMIZADO])
+              .exclude(partner_group_id__in=list(partner_managers(ag)))  # com gestora parceira: ficam com ela (etapa 6)
               .prefetch_related("assignments__manager"))
     moved, left = [], {}  # criadores que mudaram; de quem saíram (gestora anterior → quantos)
     with transaction.atomic():
@@ -1201,7 +1223,7 @@ def partners_panel(request):
 
 
 @require_POST
-@staff_required(Role.ADMIN, Role.GESTORA)
+@staff_required(Role.ADMIN, Role.GESTORA, Role.GESTOR_PARCEIRA)
 def approval_request(request, pk, code):
     """Na fila: "Pedir decisão às sócias" (manter ou encerrar). Quem pede é quem edita o criador."""
     from . import panel
@@ -1336,6 +1358,15 @@ def portfolios(request):
     today = E.tiktok_today()
     st = AgencySettings.objects.get(agency=ag)
     qs = C.Creator.objects.filter(agency=ag).exclude(status__in=[C.CreatorStatus.SAIU, C.CreatorStatus.ANONIMIZADO])
+    # grupos com gestora parceira (etapa 6): ficam com ela; a tela mostra só uma linha por grupo
+    pmgr = partner_managers(ag)
+    partner_rows = []
+    if pmgr:
+        counts = dict(qs.filter(partner_group_id__in=list(pmgr)).order_by().values_list("partner_group_id").annotate(n=Count("pk")))
+        users = {u.pk: u for u in User.objects.filter(pk__in=pmgr.values())}
+        for g in ag.partner_groups.filter(pk__in=list(pmgr)).order_by("name"):
+            partner_rows.append({"group": g, "manager": absence.name_of(users.get(pmgr[g.pk])), "n": counts.get(g.pk, 0)})
+        qs = qs.exclude(partner_group_id__in=list(pmgr))
     which = f.get("gestora", "")
     if which == "sem":
         qs = qs.exclude(pk__in=C.PortfolioAssignment.objects.filter(valid_to__isnull=True).values("creator_id"))
@@ -1353,6 +1384,7 @@ def portfolios(request):
                        "group": g.group_name if g else "—", "day": c.days_in_agency(today)})
     return render(request, "gestao/portfolios.html", {
         "nav": "port", "rows": rows, "unassigned": unassigned, "managers": managers, "people": people, "f": f, "which": which,
+        "partner_rows": partner_rows,
         "covers": list(absence.cover_candidates(ag)), "cap": st.daily_message_cap, "today": absence.today(),
         "history": AuditLog.objects.filter(agency=ag, action="carteira_troca").select_related("actor")[:15]})
 
@@ -1365,7 +1397,7 @@ def _template_row(t):
     return {"t": t, "problems": t.tone_problems, "tracks": [dict(C.TRACKS)[k] for k in t.tracks if k in dict(C.TRACKS)]}
 
 
-@staff_required()
+@staff_required(partner=True)
 def message_library(request):
     """Todos os scripts do Playbook, por etapa, com as variações por trilha e por "faz batalha"."""
     f = request.GET
@@ -1389,7 +1421,7 @@ def message_library(request):
         "niche_guide": playbook.NICHE_GUIDE, "can_edit": bool(request.roles & LIBRARY_EDITORS)})
 
 
-@staff_required()
+@staff_required(partner=True)
 def message_detail(request, pk):
     """Uma mensagem: texto, variáveis, variações, edição (com verificador de tom) e histórico de versões."""
     from django.core.exceptions import ValidationError
@@ -1430,7 +1462,7 @@ def message_detail(request, pk):
 
 
 # ================================================================== radar de graduação
-@staff_required()
+@staff_required(partner=True)
 def graduation(request):
     """Quem está na janela de graduação (regra do TikTok), com o ritmo do mês e a agenda de gestão de cada um."""
     today = E.tiktok_today()
@@ -1562,13 +1594,14 @@ def _battle_confirm(request, b):
     return was_confirmed
 
 
-@staff_required()
+@staff_required(partner=True)
 def battles(request):
     """Pedidos de batalha oficial da carteira: confirmar com o oponente e a faixa (texto pronto da BAT-CONF para o
-    grupo), sugerir outro dia ou hora, ou recusar. Passo 3.3."""
+    grupo), sugerir outro dia ou hora, ou recusar. Passo 3.3. A gestora parceira confirma as dos criadores dela
+    (decisão de 02/12/2026)."""
     ids = scoped_creators(request.user).values_list("pk", flat=True)
     if request.method == "POST":
-        if not staff_roles(request.user) & {Role.ADMIN, Role.GESTORA}:
+        if not staff_roles(request.user) & {Role.ADMIN, Role.GESTORA, Role.GESTOR_PARCEIRA}:
             raise PermissionDenied
         b = get_object_or_404(M.BattleRequest.objects.select_related("creator"), pk=request.POST.get("id"), creator_id__in=ids)
         if request.POST.get("a") == "confirm":
@@ -1609,7 +1642,7 @@ def battles(request):
         "notice_days": AgencySettings.objects.get(agency=request.agency).battle_notice_days})
 
 
-@staff_required()
+@staff_required(partner=True)
 def tickets(request):
     ids = scoped_creators(request.user).values_list("pk", flat=True)
     items = M.SupportTicket.objects.filter(creator_id__in=ids).select_related("creator").order_by("status", "-created_at")[:100]
@@ -1652,9 +1685,10 @@ def _campaign_edit(request):
     AuditLog.objects.create(agency=request.agency, actor=request.user, action=f"campanha_{a}", target=camp.name[:200])
 
 
-@staff_required()
+@staff_required(partner=True)
 def campaigns(request):
-    """Campanhas (passo 3.4): as lidas do Backstage pelo Claude, para a gestão escolher o foco, e as outras."""
+    """Campanhas (passo 3.4): as lidas do Backstage pelo Claude, para a gestão escolher o foco, e as outras.
+    A gestora parceira só vê as campanhas do TikTok, sem editar (decisão 3A de 02/12/2026)."""
     today = E.tiktok_today()
     can_edit = bool(staff_roles(request.user) & CAMPAIGN_EDITORS)
     if request.method == "POST":
@@ -1662,7 +1696,10 @@ def campaigns(request):
             raise PermissionDenied
         _campaign_edit(request)
         return redirect(reverse("g_campaigns") + (f"#c{request.POST.get('id')}" if request.POST.get("id") else ""))
-    items = list(M.Campaign.objects.filter(agency=request.agency, end__gte=today - dt.timedelta(days=30)).order_by("end", "name"))
+    items = M.Campaign.objects.filter(agency=request.agency, end__gte=today - dt.timedelta(days=30))
+    if request.partner_only:
+        items = items.filter(read_at__isnull=False)
+    items = list(items.order_by("end", "name"))
     mine = set(scoped_creators(request.user).values_list("pk", flat=True))
     by_camp = {}
     for p in M.CampaignParticipant.objects.filter(campaign__in=items, creator_id__in=mine).values("campaign_id", "status"):
@@ -1697,9 +1734,11 @@ def campaigns(request):
                           ("queda", "Pode perder posição", "Caiu na classificação desde a leitura do dia anterior. Avise sem citar quem passou.")]})
 
 
-@staff_required()
+@staff_required(partner=True)
 def campaign_detail(request, pk):
     camp = get_object_or_404(M.Campaign, pk=pk, agency=request.agency)
+    if request.partner_only and not camp.read_at:  # gestora parceira: só as campanhas do TikTok (3A)
+        raise Http404
     visible = set(scoped_creators(request.user).values_list("pk", flat=True))
     rows = [s for s in camp.standings.all() if s.creator_id_ref in visible]
     return render(request, "gestao/campaign.html", {"nav": "camp", "camp": camp, "rows": rows})

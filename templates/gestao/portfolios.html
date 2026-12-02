@@ -31,6 +31,11 @@
     <tr><td><b>Sem gestora</b><br><small>Só as sócias veem.</small></td>
       <td><a href="?gestora=sem"><b class="num">{{ unassigned.n }}</b> criador{{ unassigned.n|pluralize:"es" }}</a></td>
       <td><span class="num">{{ unassigned.messages }}</span> mensage{{ unassigned.messages|pluralize:"m,ns" }}<br><small>sem teto: ninguém está cuidando</small></td><td>—</td><td>—</td><td>—</td></tr>
+    {% for p in partner_rows %}
+    <tr><td><b>{{ p.group.name }}</b><br><small>gestora parceira: {{ p.manager }}</small></td>
+      <td><b class="num">{{ p.n }}</b> criador{{ p.n|pluralize:"es" }}</td>
+      <td colspan="4"><small>Ficam com a gestora parceira, fora das carteiras da Hera. As gestoras da Hera não veem esses criadores; as sócias veem tudo.</small></td></tr>
+    {% endfor %}
     </tbody></table></div>
   <p><small><b>Quem cobre:</b> quando a gestora avisa “Hoje não trabalho”, os itens que não podem esperar (D10, D12, D14, encerramento, batalha oficial e restrição) vão para essa pessoa, que enxerga a carteira só naquele dia. Pode ser uma sócia ou uma recrutadora. Os outros itens passam para o dia seguinte. Para uma ausência longa, passe os criadores para outra carteira.</small></p>
 </section>

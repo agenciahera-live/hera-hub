@@ -632,13 +632,17 @@ def action_queue(creators, agency, today=None, now=None, raw=False):
     pm = E.prev_month(analysed_sunday(today))
     lm = {m.creator_id: m for m in MonthlyResult.objects.filter(creator_id__in=ids, month=pm)}
     contacted_today, manager_of, info = set(), {}, {}
+    from core.access import partner_managers
+
+    partner_mgr = partner_managers(agency)  # grupo com gestora parceira (etapa 6): o teto do dia é o dela
     for c in creators:
         dismissed = {d.code for d in c.dismissals.all() if d.until > now}
         snaps = list(c.snapshots.all())
         contacts = list(c.contacts.all())  # mais recente primeiro
         if contacts and contacts[0].sent_at >= day_start:
             contacted_today.add(c.pk)
-        manager_of[c.pk] = next((a.manager_id for a in c.assignments.all() if a.valid_to is None), None)
+        manager_of[c.pk] = partner_mgr.get(c.partner_group_id) or next(
+            (a.manager_id for a in c.assignments.all() if a.valid_to is None), None)
         cur = [s for s in snaps if E.month_start(s.period_start) == E.month_start(today)]
         snap = cur[-1] if cur else None
         day = c.days_in_agency(today)
@@ -820,8 +824,11 @@ def action_queue(creators, agency, today=None, now=None, raw=False):
 
 # ------------------------------------------------------------------ ausência da gestora e carteiras
 def portfolio_of(agency, manager_id):
-    """Criadores da carteira vigente de uma gestora."""
-    return Creator.objects.filter(agency=agency, assignments__manager_id=manager_id, assignments__valid_to__isnull=True).distinct()
+    """Criadores da carteira vigente de uma gestora (sem os grupos que têm gestora parceira, etapa 6)."""
+    from core.access import partner_managers
+
+    return (Creator.objects.filter(agency=agency, assignments__manager_id=manager_id, assignments__valid_to__isnull=True)
+            .exclude(partner_group_id__in=list(partner_managers(agency))).distinct())
 
 
 def coverage_blocks(user, agency, is_admin, today=None, now=None):
@@ -854,7 +861,11 @@ def portfolio_overview(agency, today=None, now=None):
     User = get_user_model()
     st = AgencySettings.objects.get(agency=agency)
     today = today or E.tiktok_today()
-    active = Creator.objects.filter(agency=agency).exclude(status__in=[CreatorStatus.SAIU, CreatorStatus.ANONIMIZADO])
+    from core.access import partner_managers
+
+    # grupos com gestora parceira (etapa 6) ficam com ela, fora das carteiras da Hera
+    active = (Creator.objects.filter(agency=agency).exclude(status__in=[CreatorStatus.SAIU, CreatorStatus.ANONIMIZADO])
+              .exclude(partner_group_id__in=list(partner_managers(agency))))
     by_manager, newcomers = {}, {}
     current = PortfolioAssignment.objects.filter(creator__in=active, valid_to__isnull=True).values_list("manager_id", "creator__joined_at")
     for mid, joined in current:
