@@ -612,7 +612,7 @@ A Mariana olhou todas as telas do criador (demonstração local, no computador e
 | 9. Marcar 1:1 pelo app | Todos os criadores; 1 por mês; pelo Meet, com o link enviado no grupo individual; o criador pode remarcar e cancelar; lembrete um dia antes ("Salvar na minha agenda" + sininho + fila da gestora). Decisões de 02/12: a) 30 minutos; b) marcar com 3 dias de antecedência; c) remarcar ou cancelar até 3 horas antes; d) em Perfil › Atalhos, e na tela inicial só o cartão da conversa marcada | ✅ feito, conferido pela Mariana no celular e aprovado em 02/12 (detalhes abaixo) |
 | 10. Calendário de campanhas | Só as campanhas que o criador já vê (a regra de 18/11 continua) | ✅ feito, conferido pela Mariana no celular e aprovado em 02/12 (detalhes abaixo) |
 | 11. "Sobre mim" no Perfil | Perguntas configuráveis em Configurações (a Mariana acrescenta depois) | ✅ feito (detalhes abaixo), esperando aprovação |
-| 12. Momentos da Hera (galeria) | Não agora (confirmado em 02/12) | — |
+| 12. Momentos da Hera (galeria) | **Não terá** (decisão da Mariana de 02/12/2026): saiu dos próximos passos; não construir sem novo pedido | — |
 | 13. Botões de inglês e espanhol | Na Academy, acima das aulas, como botões pequenos (sem o cartão) | ✅ feito |
 | 14. Logo Hera no topo | Topo fixo, fundo sólido creme | ✅ feito |
 | 15. Menu de baixo | Fundo bem mais sólido | ✅ feito |
