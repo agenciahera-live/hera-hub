@@ -2,6 +2,31 @@
 {% block title %}Campanhas · Hera{% endblock %}
 {% block content %}
 <h1>Campanhas</h1>
+{# Lista ou calendário (02/12/2026, item 10): o calendário mostra as mesmas campanhas da lista; regras em web/campaign_calendar.py #}
+<nav class="seg" aria-label="Ver as campanhas em lista ou em calendário">
+  <a href="{% url 'campaigns' %}" class="{% if not cal %}on{% endif %}">Lista</a>
+  <a href="{% url 'campaigns' %}?ver=calendario" class="{% if cal %}on{% endif %}">Calendário</a>
+</nav>
+
+{% if cal %}
+<section class="card compact-card camp-cal">
+  <div class="row between cal-head">
+    <a class="btn btn-sm btn-ghost" href="?ver=calendario&mes={{ cal.prev }}" aria-label="Mês anterior">‹</a>
+    <b>{{ cal.label|capfirst }}</b>
+    <a class="btn btn-sm btn-ghost" href="?ver=calendario&mes={{ cal.next }}" aria-label="Próximo mês">›</a>
+  </div>
+  <div class="cal-grid" role="grid" aria-label="Campanhas em {{ cal.label }}">
+    {% for w in cal.weekdays %}<span class="cal-wd">{{ w }}</span>{% endfor %}
+    {% for week in cal.weeks %}{% for d in week %}<span class="cal-day{% if not d.in_month %} out{% endif %}{% if d.today %} today{% endif %}">{% if d.in_month %}<span class="n">{{ d.date.day }}</span><span class="dots">{% for col in d.dots %}<i style="background:{{ col }}"></i>{% endfor %}{% if d.more %}<small>+{{ d.more }}</small>{% endif %}</span>{% endif %}</span>{% endfor %}{% endfor %}
+  </div>
+  {% if cal.legend %}<ul class="list cal-legend">
+    {% for x in cal.legend %}<li><a {% if x.c.tiktok_url and not x.ended %}href="{{ x.c.tiktok_url }}" target="_blank" rel="noopener"{% elif not x.ended %}href="{% url 'campaign' x.c.pk %}"{% endif %} class="row" style="gap:8px;color:inherit">
+      <i class="cal-chip" style="background:{{ x.color }}"></i>
+      <span style="flex:1">{{ x.c.name }}<br><small class="muted">{{ x.start|date:"d/m" }} a {{ x.end|date:"d/m" }}{% if x.ended %} · encerrada{% endif %}</small></span></a></li>{% endfor %}
+  </ul>{% else %}<p class="empty" style="margin:8px 0 0">Nenhuma das suas campanhas neste mês.</p>{% endif %}
+  {% if not cal.is_current %}<a class="btn btn-sm btn-block" style="margin-top:8px" href="?ver=calendario">Voltar para este mês</a>{% endif %}
+</section>
+{% else %}
 <p class="hint">As campanhas em que você participa, do TikTok e da Hera. Toque no card para abrir a campanha no TikTok e acompanhar por lá.</p>
 
 <div class="stack">
@@ -19,6 +44,7 @@
   <p class="card empty">Nenhuma campanha para você agora. Quando abrir uma que combina com você, ela aparece aqui.</p>
 {% endfor %}
 </div>
+{% endif %}
 
 {% if manager_link %}<a class="btn btn-wa btn-block" href="{{ manager_link }}" target="_blank" rel="noopener">💬 Dúvida sobre campanha? Falar com a Hera</a>{% endif %}
 

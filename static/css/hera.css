@@ -654,3 +654,18 @@ dialog.sheet .sheet-body { padding: 4px 20px 22px; overflow-y: auto; max-height:
 .calc-more summary::-webkit-details-marker { display: none; }
 .calc-more summary::after { content: " ›"; }
 .calc-more[open] summary::after { content: " ⌄"; }
+/* calendário das campanhas (02/12/2026, item 10; web/campaign_calendar.py) */
+.camp-cal .cal-head { align-items: center; margin-bottom: 6px; }
+.camp-cal .cal-head b { text-transform: none; }
+.cal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 3px; }
+.cal-wd { text-align: center; font-size: .68rem; font-weight: 600; color: var(--muted); padding: 2px 0 4px; }
+.cal-day { min-height: 44px; border-radius: 10px; background: rgba(255,255,255,.7); padding: 3px 2px; display: flex; flex-direction: column; align-items: center; gap: 3px; }
+.cal-day.out { background: transparent; }
+.cal-day .n { font-size: .78rem; line-height: 1; }
+.cal-day.today { outline: 2px solid var(--purple); }
+.cal-day.today .n { font-weight: 700; }
+.cal-day .dots { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px; }
+.cal-day .dots i { width: 7px; height: 7px; border-radius: 50%; display: block; }
+.cal-day .dots small { font-size: .6rem; color: var(--muted); }
+.cal-legend { margin-top: 10px; }
+.cal-chip { width: 12px; height: 12px; border-radius: 50%; display: inline-block; flex: none; margin-top: 4px; }

@@ -152,10 +152,19 @@ def campaigns(request):
     moment = campaign_rules.campaign_of_the_moment(c, items)
     if moment:
         items = [moment["item"]] + [x for x in items if x is not moment["item"]]
-    past = [x for x in M.Campaign.objects.filter(agency=c.agency, published=True, end__lt=today, end__gte=today - dt.timedelta(days=45))
-            .exclude(source="backstage", featured=False).order_by("-end")
-            if x.participants.filter(creator=c).exists() or (not x.read_at and not x.participants.exists() and matches_audience(x, facts))][:5]
-    return render(request, "streamer/campaigns.html", {"nav": "camp", "items": items, "moment": moment["item"] if moment else None, "past": past})
+    # encerradas: a mesma regra (lista fechada vale só para quem está nela; ver campaign_rules.mark_closed_lists)
+    ended = campaign_rules.mark_closed_lists(list(
+        M.Campaign.objects.filter(agency=c.agency, published=True, end__lt=today, end__gte=today - dt.timedelta(days=45))
+        .exclude(source="backstage", featured=False).order_by("-end")))
+    past = [x for x in ended if x.participants.filter(creator=c).exists()
+            or (not x.read_at and not x._has_list and matches_audience(x, facts))][:5]
+    ctx = {"nav": "camp", "items": items, "moment": moment["item"] if moment else None, "past": past}
+    # calendário (avaliação da Mariana de 02/12/2026, item 10): as mesmas campanhas da lista, um mês por vez
+    if request.GET.get("ver") == "calendario":
+        from . import campaign_calendar
+
+        ctx["cal"] = campaign_calendar.build(items, past, campaign_calendar.parse_month(request.GET.get("mes"), today), today)
+    return render(request, "streamer/campaigns.html", ctx)
 
 
 @streamer_required

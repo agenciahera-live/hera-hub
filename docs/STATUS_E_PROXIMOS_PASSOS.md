@@ -610,7 +610,7 @@ A Mariana olhou todas as telas do criador (demonstração local, no computador e
 | 7. Indique e ganhe na barra de baixo | No lugar de Batalhas, para quem tem o programa (`request.referral_ok`); grupo parceiro e "Fora do Indique e ganhe" continuam com Batalhas. Batalhas segue no botão da tela inicial e em Perfil › Atalhos | ✅ feito |
 | 8. Dois botões de pedir batalha | Um só, o grande "⚔️ Pedir batalha oficial" | ✅ feito |
 | 9. Marcar 1:1 pelo app | Todos os criadores; 1 por mês; pelo Meet, com o link enviado no grupo individual; o criador pode remarcar e cancelar; lembrete um dia antes ("Salvar na minha agenda" + sininho + fila da gestora) | A fazer (depois do 10) |
-| 10. Calendário de campanhas | Só as campanhas que o criador já vê (a regra de 18/11 continua) | A fazer (depois do 11) |
+| 10. Calendário de campanhas | Só as campanhas que o criador já vê (a regra de 18/11 continua) | ✅ feito (detalhes abaixo), esperando aprovação |
 | 11. "Sobre mim" no Perfil | Perguntas configuráveis em Configurações (a Mariana acrescenta depois) | ✅ feito (detalhes abaixo), esperando aprovação |
 | 12. Momentos da Hera (galeria) | Não agora (confirmado em 02/12) | — |
 | 13. Botões de inglês e espanhol | Na Academy, acima das aulas, como botões pequenos (sem o cartão) | ✅ feito |
@@ -634,7 +634,13 @@ A Mariana olhou todas as telas do criador (demonstração local, no computador e
 - **3-B. Sobre mim no primeiro acesso:** depois da etapa de cadastro das boas-vindas, vem a tela `/sobre-mim/?inicio=1` ("Salvar e continuar" ou "Pular por agora", os dois seguem para o passo 3). O formulário saiu do Perfil: em Perfil › Atalhos fica "📝 Sobre mim" (`/sobre-mim/`). Na tela inicial, o cartão pequeno "📝 Conte um pouco sobre você" aparece até o criador responder alguma pergunta ou fechar no ✕ (`CreatorPrivate.about_card_closed_at`, migração `crm/0023`).
 - **4-A. Onde posso chegar mais curto:** título, "Dias de LIVE até o fim de [mês]" com o controle, o resultado ("18.000 a 24.000 💎 · Nível 2") e a frase da estimativa. As 3 referências (no seu ritmo, melhor mês, próximo nível) e a explicação da conta ficam num "ver mais" fechado.
 - **5-A. Resumo do mês como botão:** do dia 1 ao 10, só o botão "📊 Seu mês de [mês] ›" acima do nível; o resumo abre em `/meu-mes/` e, depois de aberto, o botão some (`CreatorPrivate.summary_seen_month`). O resumo continua em "Meses desde a entrada".
-- **Testes:** ajustes em `test_sobre_mim_e_lembretes.py`, `test_resumo_do_mes.py`, `test_calculadora.py` e `test_ficha.py`. 483 testes ok, 2 pulados. **Telas desta rodada não conferidas no Chrome** (o app local foi desligado pelo sistema por falta de memória).
+- **Testes:** ajustes em `test_sobre_mim_e_lembretes.py`, `test_resumo_do_mes.py`, `test_calculadora.py` e `test_ficha.py`. 483 testes ok, 2 pulados. Conferido pela Mariana no celular e publicado em 02/12 (GitHub em `2ba6a35`).
+
+**Calendário de campanhas (item 10, 02/12/2026):**
+- Na tela Campanhas, a troca "Lista | Calendário" (`/campanhas/?ver=calendario`). Um mês por vez, de segunda a domingo, com ‹ › para os outros meses e "Voltar para este mês". Cada dia tem um pontinho colorido por campanha aberta naquele dia; embaixo, a legenda com a cor, o nome e as datas (toque abre a campanha, como na lista). Encerradas ficam em cinza. Regras em `web/campaign_calendar.py`.
+- Só as campanhas que o criador já vê: as abertas da lista (`creator_campaigns`) e as da lista "Encerradas". Sem posição, sem ranking.
+- **Defeito antigo achado no teste e corrigido:** campanha interna com lista fechada de participantes (cadastrada à mão, Configurações → Campanhas → participantes) aparecia também para quem não estava na lista, porque o banco esconde do criador a participação dos outros e o app achava que a lista estava vazia. Agora a pergunta "tem lista?" é feita como sistema e devolve só o número da campanha (`engage/campaigns.py:mark_closed_lists`), na lista, no calendário, na campanha do momento, na fila e nos lembretes. Valia também para a lista "Encerradas".
+- **Testes:** `tests/test_calendario_campanhas.py` (4). 487 testes ok, 2 pulados. **Tela não conferida no Chrome** (app local desligado).
 
 ### Etapa 6: login para as gestoras de Lunow e Impulse (02/12/2026)
 

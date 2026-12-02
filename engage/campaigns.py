@@ -46,6 +46,25 @@ class ReadingError(ValueError):
 
 
 # ---------------------------------------------------------------- o que vale para o criador
+def mark_closed_lists(camps):
+    """Marca em cada campanha (`_has_list`) se ela tem lista fechada de participantes.
+
+    Correção de 02/12/2026 (achada no teste do calendário): no app do criador, o banco esconde a participação dos
+    outros criadores (RLS), então uma campanha interna com lista fechada parecia "sem lista" e aparecia para todos.
+    A pergunta "tem lista?" é feita como sistema e devolve só o número da campanha, nenhum dado de criador.
+    Guarda a resposta no próprio objeto: a fila do dia reaproveita as mesmas campanhas para vários criadores."""
+    from core.rls import system_context
+
+    todo = [c for c in camps if not hasattr(c, "_has_list")]
+    if todo:
+        with system_context():
+            ids = set(CampaignParticipant.objects.filter(campaign_id__in=[c.pk for c in todo])
+                      .values_list("campaign_id", flat=True))
+        for c in todo:
+            c._has_list = c.pk in ids
+    return camps
+
+
 def _visible_qs(agency, today):
     return (Campaign.objects.filter(agency=agency, published=True, do_not_offer=False, start__lte=today, end__gte=today)
             .exclude(approval__in=("aguardando", "recusada")).prefetch_related("participants"))
@@ -61,11 +80,12 @@ def creator_campaigns(creator, facts, today=None, pick=None, include_unfocused=F
     pick = pick if pick is not None else CampaignPick.objects.filter(creator=creator).first()
     picked_id = pick.campaign_id if pick else None
     out = []
-    for c in (camps if camps is not None else _visible_qs(creator.agency, today)):
+    camps = mark_closed_lists(list(camps if camps is not None else _visible_qs(creator.agency, today)))
+    for c in camps:
         if c.source == "backstage" and not c.featured and c.pk != picked_id and not include_unfocused:
             continue  # do TikTok, só o que a gestão escolheu como foco (ou a campanha do momento escolhida para ele)
         rows = list(c.participants.all())
-        if rows or c.read_at:  # campanha lida do Backstage: vale só a situação lida (ninguém listado = ninguém da Hera)
+        if c._has_list or c.read_at:  # lida do Backstage: vale só a situação lida (ninguém listado = ninguém da Hera)
             mine = next((r for r in rows if r.creator_id == creator.pk), None)
             if mine is None or mine.status not in CampaignParticipant.ACTIVE:
                 continue
