@@ -79,7 +79,9 @@ class FichaTests(TestCase):
         self.assertContains(tela, "Você já fez LIVE no TikTok?")
         self.assertContains(tela, "O ano não é pedido")
         r = self.client.post("/boas-vindas/", {"action": "cadastro", "experience": "nivel_publico", "birth_day": "21", "birth_month": "12"})
-        self.assertRedirects(r, "/boas-vindas/?s=3", fetch_redirect_response=False)
+        # depois do cadastro vem o "Sobre mim" (02/12/2026), com "Pular por agora" levando ao passo 3
+        self.assertRedirects(r, "/sobre-mim/?inicio=1", fetch_redirect_response=False)
+        self.assertContains(self.client.get("/sobre-mim/?inicio=1"), 'href="/boas-vindas/?s=3"')
         c = self._a()
         self.assertEqual((c.track_suggested, c.track), ("nivel_publico", ""))  # só sugere: quem define é a gestão
         self.assertEqual((c.private.birth_day, c.private.birth_month), (21, 12))

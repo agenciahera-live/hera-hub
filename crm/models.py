@@ -131,6 +131,10 @@ class CreatorPrivate(models.Model):
     # Conquistas (passo 5.3): como a carta de Indicações chama o criador; ele escolhe no Perfil (vazio = Padrinho/Madrinha)
     GODPARENT = [("padrinho", "Padrinho"), ("madrinha", "Madrinha")]
     godparent = models.CharField("carta de Indicações: Padrinho ou Madrinha", max_length=10, choices=GODPARENT, blank=True)
+    # Avaliação da Mariana de 02/12/2026: o cartão "Conte um pouco sobre você" da tela inicial some quando o criador
+    # responde ou fecha (3-B); o botão do resumo do mês some depois que ele abre o resumo daquele mês (5-A).
+    about_card_closed_at = models.DateTimeField("fechou o cartão do Sobre mim em", null=True, blank=True)
+    summary_seen_month = models.DateField("último resumo do mês aberto", null=True, blank=True)
 
 
 class CreatorUsername(models.Model):

@@ -10,8 +10,8 @@
 {# Marco da primeira LIVE (passo 5.1): na manhã seguinte à leitura, até 7 dias, até responder ou fechar #}
 {% if first_live %}{% include "streamer/_first_live.html" with fl=first_live %}{% endif %}
 
-{# Resumo do mês que fechou: no topo do dia 1 ao 10 (depois, em "Meses desde a entrada") #}
-{% if month_summary %}{% with s=month_summary %}{% include "streamer/_month_summary.html" %}{% endwith %}{% endif %}
+{# Resumo do mês que fechou: do dia 1 ao 10, um botão acima do nível, até o criador abrir (5-A, 02/12/2026); o resumo fica em "Meses desde a entrada" #}
+{% if summary_button %}<a class="btn btn-purple btn-block summary-btn" href="{% url 'my_month' summary_button.month.year summary_button.month.month %}">📊 Seu mês de {{ summary_button.month_name }} ›</a>{% endif %}
 
 {# 1. Topo, que muda com a fase #}
 {% if counting %}
@@ -93,9 +93,17 @@
   <div class="sub">Mudar o plano ›</div>
   {% else %}
   <div class="value" style="font-size:1.05rem">Monte seu plano, se quiser</div>
-  <div class="sub">Seus dias de LIVE, seus objetivos e lembretes. Tudo escolhido por você.</div>
+  <div class="sub">Seus dias de LIVE e seus objetivos. Tudo escolhido por você.</div>
   {% endif %}
 </a>
+
+{# "Conte um pouco sobre você" (3-B, 02/12/2026): até responder alguma pergunta do Sobre mim ou fechar #}
+{% if about_card %}<section class="card compact-card about-card">
+  <div class="row between" style="align-items:flex-start;gap:8px">
+    <a href="{% url 'about_me' %}" style="color:inherit;flex:1"><b>📝 Conte um pouco sobre você</b><br><small class="muted">Pets, sonhos, o que você curte... Tudo opcional. Responder ›</small></a>
+    <form method="post" action="{% url 'about_me' %}">{% csrf_token %}<input type="hidden" name="a" value="close_card"><button class="btn btn-sm btn-ghost" aria-label="Fechar">✕</button></form>
+  </div>
+</section>{% endif %}
 
 {# Conquistas (passo 5.3): as 3 mais recentes ou, sem nenhuma ainda, as Próximas; só depois da estreia #}
 {% if achievements %}
@@ -145,7 +153,7 @@
 
 {# 10. Indique e ganhe (passo 4.7): fecha a tela como o caminho de renda extra #}
 {% if referral_ok %}<a class="tile" style="margin-bottom:14px" href="{% url 'referral' %}">
-  <div class="label">🎁 Indique e ganhe</div>
+  <div class="label">💰 Indique e ganhe</div>
   <div class="value" style="font-size:1.05rem">Indique pessoas para a Hera e ganhe bônus</div>
   <div class="sub">Seu link, suas indicações e quanto já ganhou ›</div>
 </a>{% endif %}

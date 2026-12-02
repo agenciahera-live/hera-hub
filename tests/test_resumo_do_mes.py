@@ -103,6 +103,22 @@ class ResumoDoMesTests(TestCase):
         self.assertContains(self.client.get("/"), reverse("my_month", args=[2026, 10]))
         self.assertEqual(self.client.get(reverse("my_month", args=[2026, 13])).status_code, 404)
 
+    def test_botao_acima_do_nivel_some_depois_de_aberto(self):
+        """Decisão 5-A da Mariana (02/12/2026): do dia 1 ao 10, um botão acima do nível; some depois que o criador abre."""
+        from unittest import mock
+
+        self.client.force_login(self.u1)
+        with mock.patch("data.engine.tiktok_today", return_value=dt.date(2026, 11, 3)):
+            home = self.client.get("/").content.decode()
+            self.assertIn('class="btn btn-purple btn-block summary-btn"', home)
+            self.assertIn("Seu mês de outubro", home)
+            self.assertNotIn('class="card month-summary"', home)  # o resumo inteiro não fica mais na tela inicial
+            self.assertLess(home.index("summary-btn"), home.index("Meu nível"))
+            self.client.get(reverse("my_month", args=[2026, 10]))
+            home = self.client.get("/").content.decode()
+            self.assertNotIn("summary-btn", home)
+            self.assertIn(reverse("my_month", args=[2026, 10]), home)  # continua em "Meses desde a entrada"
+
     # ------------------------------------------------------------ dica da gestora
     def test_dica_da_gestora_entra_no_lugar_da_primeira(self):
         self.client.force_login(self.gestora)

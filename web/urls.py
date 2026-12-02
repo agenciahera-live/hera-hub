@@ -20,6 +20,7 @@ urlpatterns = [
     path("academy/aula/<int:pk>/assistir/", V.lesson_watch, name="lesson_watch"),
     path("academy/aula/<int:pk>/progresso/", V.lesson_event, name="lesson_event"),
     path("perfil/", V.profile, name="profile"),
+    path("sobre-mim/", V.about_me, name="about_me"),
     path("meu-plano/", V.my_plan, name="my_plan"),
     path("meu-mes/<int:year>/<int:month>/", V.my_month, name="my_month"),
     path("indique-e-ganhe/", V.referral, name="referral"),

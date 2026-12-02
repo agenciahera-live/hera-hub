@@ -1,0 +1,16 @@
+{% extends "streamer/base.html" %}
+{% block title %}Sobre mim · Hera{% endblock %}
+{% block content %}
+{# "Sobre mim" (02/12/2026; regras em crm/about.py): no primeiro acesso, depois do cadastro; depois, em Perfil › Atalhos #}
+{% if not first %}<a href="{% url 'profile' %}"><small>← Perfil</small></a>{% endif %}
+<h1>Sobre mim</h1>
+<p class="hint" style="margin:0 2px 12px">Conte um pouco sobre você, se quiser. A Hera usa para conhecer você melhor e preparar surpresas. Só você e a Hera veem. Nada é obrigatório, e não precisa colocar informação de saúde.</p>
+<form method="post" class="card">{% csrf_token %}
+  {% if first %}<input type="hidden" name="inicio" value="1">{% endif %}
+  {% for x in about %}<label for="ab-{{ x.q.pk }}">{{ x.q.text }}</label>
+  <textarea id="ab-{{ x.q.pk }}" name="q{{ x.q.pk }}" maxlength="{{ about_max }}" rows="2" style="min-height:52px" placeholder="{{ x.q.help }}">{{ x.answer }}</textarea>{% endfor %}
+  <button class="btn btn-primary btn-block" style="margin-top:12px">{% if first %}Salvar e continuar{% else %}Salvar{% endif %}</button>
+  {% if first %}<a class="btn btn-block" style="margin-top:8px" href="/boas-vindas/?s=3">Pular por agora</a>{% endif %}
+</form>
+{% if not first %}<p class="hint" style="margin:0 2px 12px">Dá para mudar quando quiser.</p>{% endif %}
+{% endblock %}

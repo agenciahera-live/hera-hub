@@ -10,15 +10,6 @@
     <li class="row between"><span>Seu contato na Hera</span><span>{% if manager %}{{ manager.first_name|default:manager.email }}{% else %}—{% endif %}</span></li>
   </ul>
 </section>
-{% if about %}{# "Sobre mim" (02/12/2026): perguntas em Configurações; tudo opcional; regras em crm/about.py #}
-<form method="post" class="card" id="sobre-mim">{% csrf_token %}<input type="hidden" name="a" value="about">
-  <h2 style="margin-bottom:4px">Sobre mim</h2>
-  <p style="margin:0 0 4px"><small>Conte um pouco sobre você, se quiser. A Hera usa para conhecer você melhor e preparar surpresas. Só você e a Hera veem. Nada é obrigatório, e não precisa colocar informação de saúde.</small></p>
-  {% for x in about %}<label for="ab-{{ x.q.pk }}">{{ x.q.text }}</label>
-  <textarea id="ab-{{ x.q.pk }}" name="q{{ x.q.pk }}" maxlength="{{ about_max }}" rows="2" style="min-height:52px" placeholder="{{ x.q.help }}">{{ x.answer }}</textarea>{% endfor %}
-  <button class="btn btn-primary btn-block" style="margin-top:12px">Salvar</button>
-</form>
-{% endif %}
 <form method="post" class="card">{% csrf_token %}
   <h2>Meus dados</h2>
   <label for="wa">WhatsApp</label><input id="wa" type="text" name="whatsapp" value="{{ priv.whatsapp }}" inputmode="tel">
@@ -56,6 +47,7 @@
 <section class="card">
   <h2>Atalhos</h2>
   <ul class="list">
+    <li><a href="{% url 'about_me' %}">📝 Sobre mim</a></li>
     <li><a href="{% url 'my_plan' %}">🗓️ Meu plano</a></li>
     {% if achievements_on %}<li><a href="{% url 'achievements' %}">🏅 Conquistas e prêmios</a></li>{% endif %}
     <li><a href="{% url 'battles' %}">⚔️ Meus pedidos de batalha</a></li>

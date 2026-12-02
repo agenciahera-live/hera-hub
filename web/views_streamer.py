@@ -77,6 +77,16 @@ def home(request):
     ctx["referral_ok"] = eligible(request.creator)  # Indique e ganhe: só criadores da Hera (passo 4.7)
     ctx["achievements"] = achievement_screen.home_card(request.creator)  # passo 5.3: só depois da estreia
     ctx["has_offers"] = bool(_offers_for(request.creator))  # Benefícios some sem benefício ativo (02/12/2026)
+    # avaliação da Mariana de 02/12/2026: o resumo do mês vira um botão que some depois de aberto (5-A) e o cartão
+    # "Conte um pouco sobre você" fica até o criador responder ou fechar (3-B)
+    from crm.models import AboutAnswer, AboutQuestion
+
+    priv = CreatorPrivate.objects.filter(creator=request.creator).first()
+    s = ctx.get("month_summary")
+    ctx["summary_button"] = s if s and not (priv and priv.summary_seen_month and priv.summary_seen_month >= s["month"]) else None
+    ctx["about_card"] = (not (priv and priv.about_card_closed_at)
+                         and AboutQuestion.objects.filter(agency=request.creator.agency, active=True).exists()
+                         and not AboutAnswer.objects.filter(creator=request.creator).exists())
     return render(request, "streamer/home.html", ctx)
 
 
@@ -255,7 +265,6 @@ def profile(request):
     from crm.referrals import eligible
     from engage import achievement_screen
 
-    from crm import about as about_rules
     from engage import plan as plan_rules
 
     if request.method == "POST" and request.POST.get("a") == "address":  # troféu e placa (passo 5.3, decisão 1)
@@ -265,10 +274,6 @@ def profile(request):
         except awards.AwardError as e:
             messages.error(request, str(e))
         return redirect(reverse("profile") + "#endereco")
-    if request.method == "POST" and request.POST.get("a") == "about":  # "Sobre mim" (02/12/2026, crm/about.py)
-        about_rules.save(c, request.POST)
-        messages.success(request, "Valeu por contar! 💜")
-        return redirect(reverse("profile") + "#sobre-mim")
     if request.method == "POST" and request.POST.get("a") == "reminders":  # lembretes saíram do Meu plano (02/12/2026)
         plan_rules.save_reminders(c, set(request.POST.getlist("on")))
         messages.success(request, "Lembretes salvos.")
@@ -291,7 +296,6 @@ def profile(request):
                                                       "address": ShippingAddress.objects.filter(creator=c).first(),
                                                       "physical": awards.physical_to_receive(c),
                                                       "has_offers": bool(_offers_for(c)),
-                                                      "about": about_rules.for_creator(c), "about_max": about_rules.MAX_LEN,
                                                       "reminders": plan_rules.reminders_for(c)})
 
 
@@ -324,7 +328,36 @@ def my_month(request, year, month):
     if m >= E.month_start(E.tiktok_today()):
         raise Http404  # o mês corrente ainda não fechou
     s = month_summary.for_month(request.creator, m, month_summary.extra_for(request.creator))
+    if s:  # abriu o resumo: o botão da tela inicial some (decisão 5-A da Mariana, 02/12/2026)
+        priv, _ = CreatorPrivate.objects.get_or_create(creator=request.creator)
+        if not priv.summary_seen_month or priv.summary_seen_month < m:
+            priv.summary_seen_month = m
+            priv.save(update_fields=["summary_seen_month"])
     return render(request, "streamer/month.html", {"nav": "home", "s": s})
+
+
+@streamer_required
+def about_me(request):
+    """"Sobre mim" (avaliação da Mariana de 02/12/2026, itens 11 e 3-B; regras em crm/about.py). No primeiro acesso
+    vem depois do cadastro, com "Pular por agora"; depois fica em Perfil › Atalhos. O cartão da tela inicial
+    ("Conte um pouco sobre você") aparece até o criador responder alguma pergunta ou fechar o cartão."""
+    from crm import about as about_rules
+
+    c = request.creator
+    first = (request.POST.get("inicio") or request.GET.get("inicio")) == "1"
+    if request.method == "POST":
+        if request.POST.get("a") == "close_card":
+            priv, _ = CreatorPrivate.objects.get_or_create(creator=c)
+            priv.about_card_closed_at = timezone.now()
+            priv.save(update_fields=["about_card_closed_at"])
+            return redirect("home")
+        about_rules.save(c, request.POST)
+        if first:
+            return redirect("/boas-vindas/?s=3")
+        messages.success(request, "Valeu por contar! 💜")
+        return redirect("about_me")
+    return render(request, "streamer/about_me.html", {"nav": "profile", "about": about_rules.for_creator(c),
+                                                       "about_max": about_rules.MAX_LEN, "first": first})
 
 
 # ---------------------------------------------------------------- Meu plano (passo 3.6)
@@ -688,6 +721,11 @@ def welcome(request):
                 priv, _ = CreatorPrivate.objects.get_or_create(creator=c)
                 priv.birth_day, priv.birth_month = day, month
                 priv.save(update_fields=["birth_day", "birth_month"])
+            # depois do cadastro, o "Sobre mim" (02/12/2026, 3-B), com "Pular por agora"
+            from crm.models import AboutQuestion
+
+            if AboutQuestion.objects.filter(agency=c.agency, active=True).exists():
+                return redirect(reverse("about_me") + "?inicio=1")
             return redirect("/boas-vindas/?s=3")
         if action == "confirm":
             if request.POST.get("is_me") == "1":

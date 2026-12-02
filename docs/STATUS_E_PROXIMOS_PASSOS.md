@@ -628,6 +628,14 @@ A Mariana olhou todas as telas do criador (demonstração local, no computador e
 - **Lembretes:** saíram do Meu plano (que agora aponta para o Perfil) e ficaram em Perfil → "Lembretes do app". Novo lembrete **"Campanha nova para mim"**, ligado por padrão (`CreatorPlan.remind_new_campaign`, migração `engage/0036`, que liga também para quem já tinha plano): a rotina diária compara as campanhas que o criador vê com as da rodada anterior (`known_campaigns`; na primeira rodada só guarda) e avisa no sininho as que entraram. A rotina agora passa por todo criador com acesso ao app, mesmo sem Meu plano. Os outros 4 lembretes continuam desligados por padrão.
 - **Testes:** `tests/test_sobre_mim_e_lembretes.py` (10). 480 testes ok, 2 pulados. Conferido no Chrome em largura de celular (Perfil e Meu plano).
 
+**Segunda rodada da avaliação (02/12/2026), decisões 1 ok, 2 ok, 3-B, 4-A, 5-A:**
+- **1. Topo arredondado:** o topo com o logo tem as pontas de baixo arredondadas (24 px), como o menu de baixo, que agora também fica arredondado no celular.
+- **2. Ícone do Indique:** 💰 na barra de baixo e no cartão "Indique e ganhe" da tela inicial (o 🎁 fica para Benefícios).
+- **3-B. Sobre mim no primeiro acesso:** depois da etapa de cadastro das boas-vindas, vem a tela `/sobre-mim/?inicio=1` ("Salvar e continuar" ou "Pular por agora", os dois seguem para o passo 3). O formulário saiu do Perfil: em Perfil › Atalhos fica "📝 Sobre mim" (`/sobre-mim/`). Na tela inicial, o cartão pequeno "📝 Conte um pouco sobre você" aparece até o criador responder alguma pergunta ou fechar no ✕ (`CreatorPrivate.about_card_closed_at`, migração `crm/0023`).
+- **4-A. Onde posso chegar mais curto:** título, "Dias de LIVE até o fim de [mês]" com o controle, o resultado ("18.000 a 24.000 💎 · Nível 2") e a frase da estimativa. As 3 referências (no seu ritmo, melhor mês, próximo nível) e a explicação da conta ficam num "ver mais" fechado.
+- **5-A. Resumo do mês como botão:** do dia 1 ao 10, só o botão "📊 Seu mês de [mês] ›" acima do nível; o resumo abre em `/meu-mes/` e, depois de aberto, o botão some (`CreatorPrivate.summary_seen_month`). O resumo continua em "Meses desde a entrada".
+- **Testes:** ajustes em `test_sobre_mim_e_lembretes.py`, `test_resumo_do_mes.py`, `test_calculadora.py` e `test_ficha.py`. 483 testes ok, 2 pulados. **Telas desta rodada não conferidas no Chrome** (o app local foi desligado pelo sistema por falta de memória).
+
 ### Etapa 6: login para as gestoras de Lunow e Impulse (02/12/2026)
 
 - **Decisões da Mariana (02/12):** **1A** a gestora parceira vê o grupo inteiro dela, sem divisão em carteiras; **2A** as sócias continuam vendo tudo, e as gestoras da Hera deixam de ver os criadores do grupo que tem gestora parceira; **3A** ela vê as campanhas do TikTok dos criadores dela (sem avaliar campanha nova nem editar) e **confirma as batalhas oficiais dos criadores dela**.

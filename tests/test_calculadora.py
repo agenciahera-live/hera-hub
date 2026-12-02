@@ -75,8 +75,10 @@ class CalculadoraTests(TestCase):
         with mock.patch("data.engine.tiktok_today", return_value=HOJE):
             tela = self.client.get("/")
         self.assertContains(tela, "Onde posso chegar")
-        self.assertContains(tela, "Em quantos dos 8 dias que faltam em setembro você pretende fazer LIVE?")
+        self.assertContains(tela, "Dias de LIVE até o fim de setembro")  # versão curta (02/12/2026, 4-A)
         self.assertContains(tela, "Estimativa pelo seu histórico, não é garantia.")
-        self.assertContains(tela, "Seu melhor mês: ago/26")
+        html = tela.content.decode()
+        ver_mais = html.index('class="calc-more"')
+        self.assertGreater(html.index("Seu melhor mês: ago/26"), ver_mais)  # as referências ficam em "ver mais"
         dados = json.loads(re.search(r'id="calc-data"[^>]*>(.*?)</script>', tela.content.decode(), re.S).group(1))
         self.assertEqual((dados["current"], dados["remaining"], dados["default"], dados["low"], dados["high"]), (8000, 8, 3, 950, 1300))

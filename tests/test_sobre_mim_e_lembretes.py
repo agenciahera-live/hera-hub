@@ -50,20 +50,43 @@ class SobreMimTests(TestCase):
         with system_context():
             self.assertEqual(A.ensure_questions(self.ag), 0)  # não duplica nem mexe nas que existem
 
-    def test_criador_responde_no_perfil_e_apaga_deixando_em_branco(self):
+    def test_criador_responde_em_atalhos_e_apaga_deixando_em_branco(self):
         q1, q2 = self.qs[1], self.qs[6]
         self.client.force_login(self.u1)
-        r = self.client.get(reverse("profile"))
-        self.assertContains(r, 'id="sobre-mim"')
+        perfil = self.client.get(reverse("profile"))
+        self.assertContains(perfil, reverse("about_me"))  # Perfil › Atalhos (02/12/2026, 3-B)
+        self.assertNotContains(perfil, q1.text)  # o formulário não fica mais no Perfil
+        r = self.client.get(reverse("about_me"))
         self.assertContains(r, q1.text)
-        self.client.post(reverse("profile"), {"a": "about", f"q{q1.pk}": "A Mel, vira-lata", f"q{q2.pk}": "  Gosto de conversar  "})
+        self.assertNotContains(r, "Pular por agora")
+        self.client.post(reverse("about_me"), {f"q{q1.pk}": "A Mel, vira-lata", f"q{q2.pk}": "  Gosto de conversar  "})
         with system_context():
             self.assertEqual(dict(AboutAnswer.objects.filter(creator=self.c1).values_list("question_id", "text")),
                              {q1.pk: "A Mel, vira-lata", q2.pk: "Gosto de conversar"})
-        self.assertContains(self.client.get(reverse("profile")), "A Mel, vira-lata")
-        self.client.post(reverse("profile"), {"a": "about", f"q{q1.pk}": "", f"q{q2.pk}": "Gosto de conversar"})
+        self.assertContains(self.client.get(reverse("about_me")), "A Mel, vira-lata")
+        self.client.post(reverse("about_me"), {f"q{q1.pk}": "", f"q{q2.pk}": "Gosto de conversar"})
         with system_context():
             self.assertEqual(list(AboutAnswer.objects.filter(creator=self.c1).values_list("question_id", flat=True)), [q2.pk])
+
+    def test_primeiro_acesso_salva_ou_pula_e_segue_para_o_passo_3(self):
+        self.client.force_login(self.u2)
+        r = self.client.get(reverse("about_me") + "?inicio=1")
+        self.assertContains(r, "Pular por agora")
+        r = self.client.post(reverse("about_me"), {"inicio": "1", f"q{self.qs[0].pk}": "Du"})
+        self.assertRedirects(r, "/boas-vindas/?s=3", fetch_redirect_response=False)
+
+    def test_cartao_da_tela_inicial_ate_responder_ou_fechar(self):
+        self.client.force_login(self.u1)
+        self.assertContains(self.client.get("/"), "Conte um pouco sobre você")
+        self.client.post(reverse("about_me"), {f"q{self.qs[0].pk}": "Lu"})
+        self.assertNotContains(self.client.get("/"), "Conte um pouco sobre você")  # respondeu
+        self.client.force_login(self.u2)
+        self.assertContains(self.client.get("/"), "Conte um pouco sobre você")
+        r = self.client.post(reverse("about_me"), {"a": "close_card"})
+        self.assertRedirects(r, reverse("home"), fetch_redirect_response=False)
+        self.assertNotContains(self.client.get("/"), "Conte um pouco sobre você")  # fechou
+        with system_context():
+            self.assertFalse(AboutAnswer.objects.filter(creator=self.c2).exists())
 
     def test_pergunta_desativada_some_da_tela_e_a_resposta_fica_na_ficha(self):
         q = self.qs[4]
@@ -71,7 +94,7 @@ class SobreMimTests(TestCase):
             AboutAnswer.objects.create(creator=self.c1, question=q, text="Lilás")
             AboutQuestion.objects.filter(pk=q.pk).update(active=False)
         self.client.force_login(self.u1)
-        self.assertNotContains(self.client.get(reverse("profile")), q.text)
+        self.assertNotContains(self.client.get(reverse("about_me")), q.text)
         self.client.force_login(self.gx)
         r = self.client.get(reverse("g_creator", args=[self.c1.pk]))
         self.assertContains(r, "Sobre mim")
