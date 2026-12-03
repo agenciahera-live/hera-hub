@@ -1978,6 +1978,66 @@ def extra_courses_view(request):
     return render(request, "gestao/extra_courses.html", ctx)
 
 
+# ================================================================== marca do grupo parceiro
+@staff_required(Role.ADMIN, Role.GESTOR_PARCEIRA)
+def partner_brand_view(request):
+    """Logo e cor do app para os criadores de um grupo parceiro (pedido de 03/12/2026; regras em core/branding.py).
+    A gestora parceira mexe só no grupo dela; a sócia escolhe o grupo e pode voltar ao padrão da Hera. O banco também
+    barra quem não pode (web/migrations/0026)."""
+    from core import branding as B
+    from core.access import partner_group_ids
+    from core.models import PartnerBrand, PartnerGroup
+
+    ag = request.agency
+    groups = PartnerGroup.objects.filter(agency=ag, is_direct=False).order_by("name")
+    if Role.ADMIN not in request.roles:
+        groups = groups.filter(pk__in=partner_group_ids(request.user))
+    groups = list(groups)
+    if not groups:
+        raise Http404
+    pick = request.POST.get("group") or request.GET.get("grupo")
+    group = next((g for g in groups if str(g.pk) == str(pick)), groups[0])
+    brand = PartnerBrand.objects.filter(partner_group=group).first()
+    if request.method == "POST":
+        a = request.POST.get("a")
+        if brand is None:
+            brand = PartnerBrand(agency=ag, partner_group=group)
+        try:
+            if a == "save":
+                color = request.POST.get("color", "")
+                if color not in B.COLORS:
+                    raise B.BrandError("Escolha uma cor da paleta.")
+                upload = request.FILES.get("logo")
+                if upload:
+                    brand.logo = B.process_logo(upload)
+                    brand.logo_updated_at = timezone.now()
+                brand.color = "" if color == B.DEFAULT_COLOR else color
+                msg = "Marca salva. O app dos criadores do grupo já mostra a mudança."
+            elif a == "remove_logo":
+                brand.logo, brand.logo_updated_at = None, timezone.now()
+                msg = "Logo tirado. O topo do app volta a mostrar só a Hera."
+            elif a == "reset":
+                brand.logo, brand.logo_updated_at, brand.color = None, timezone.now(), ""
+                msg = "Pronto: o app do grupo voltou ao padrão da Hera."
+            else:
+                raise PermissionDenied
+            brand.updated_by = request.user
+            brand.save()
+            messages.success(request, msg)
+        except B.BrandError as e:
+            messages.error(request, str(e))
+        return redirect(f"{reverse('g_partner_brand')}?grupo={group.pk}")
+    current = (brand.color if brand and brand.color else B.DEFAULT_COLOR)
+    palette = [{"key": k, "name": n, "main": h, "accent": (B.color_vars(k).get("--accent-2") or "#c9a03d"),
+                "on": k == current} for k, n, h in B.PALETTE]
+    creators = scoped_creators(request.user).filter(partner_group=group).exclude(
+        status__in=(C.CreatorStatus.SAIU, C.CreatorStatus.ANONIMIZADO)).count()
+    return render(request, "gestao/partner_brand.html", {
+        "nav": "marca", "groups": groups, "group": group, "brand": brand, "palette": palette,
+        "current": next(p for p in palette if p["on"]), "creators": creators, "is_admin": Role.ADMIN in request.roles,
+    })
+
+
 @staff_required()
 def survey_results(request, pk):
     sv = get_object_or_404(M.Survey, pk=pk, agency=request.agency)

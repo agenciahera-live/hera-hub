@@ -52,6 +52,10 @@ def streamer_required(view):
         from crm.referrals import eligible
 
         request.referral_ok = eligible(creator)
+        # logo e cor do grupo parceiro no app (03/12/2026; core/branding.py). Hera direta: None, o app fica como sempre.
+        from core.branding import brand_for
+
+        request.brand = brand_for(creator)
         log_use(request)  # quem abriu o app no dia e quais áreas usou (passo 3.7, web/app_test.py)
         return view(request, *args, **kwargs)
 
@@ -805,6 +809,21 @@ def welcome(request):
     if not has_consent:
         step = "1"
     return render(request, "streamer/welcome.html", {"c": c, "step": step, "lesson": first, "consent_version": settings.CONSENT_VERSION})
+
+
+@login_required
+def partner_logo(request, pk):
+    """O logo do grupo parceiro (core.PartnerBrand.logo, PNG guardado no banco). Só para quem é da agência: o RLS de
+    core_partnerbrand esconde o resto (web/migrations/0026)."""
+    from core.models import PartnerBrand
+
+    b = PartnerBrand.objects.filter(partner_group_id=pk).only("logo").first()
+    if not b or not b.logo:
+        raise Http404
+    r = HttpResponse(bytes(b.logo), content_type="image/png")
+    r["Cache-Control"] = "private, max-age=604800"  # o endereço muda (?v=) quando o logo muda
+    r["X-Content-Type-Options"] = "nosniff"
+    return r
 
 
 def manifest(request):

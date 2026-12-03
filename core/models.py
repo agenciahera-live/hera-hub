@@ -154,6 +154,45 @@ class PartnerGroup(models.Model):
         return self.name
 
 
+class PartnerBrand(models.Model):
+    """Logo e cor principal do app para os criadores de um grupo parceiro (03/12/2026; regras em core/branding.py).
+
+    Quem muda: a gestora parceira do grupo ou uma sócia (também no banco: web/migrations/0026). O logo fica no banco,
+    e não em arquivo, porque o Railway apaga os arquivos enviados a cada versão nova."""
+
+    agency = models.ForeignKey(Agency, on_delete=models.CASCADE, related_name="partner_brands")
+    partner_group = models.OneToOneField(PartnerGroup, on_delete=models.CASCADE, related_name="brand")
+    logo = models.BinaryField("logo (PNG reduzido)", null=True, blank=True, editable=False)
+    logo_updated_at = models.DateTimeField(null=True, blank=True)
+    color = models.CharField("cor principal", max_length=20, blank=True, default="")
+    updated_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = "marca do grupo parceiro"
+        verbose_name_plural = "marcas dos grupos parceiros"
+
+    def __str__(self):
+        return f"Marca · {self.partner_group}"
+
+    @property
+    def has_logo(self):
+        if hasattr(self, "_has_logo"):  # anotado em core.branding.brand_for, que não carrega a imagem a cada tela
+            return self._has_logo
+        return bool(self.logo)
+
+    @property
+    def logo_version(self):
+        return int(self.logo_updated_at.timestamp()) if self.logo_updated_at else 0
+
+    @property
+    def css_vars(self):
+        """Variáveis de cor do tema que a cor escolhida troca (só cores da paleta; vazio = cor da Hera)."""
+        from .branding import color_vars
+
+        return color_vars(self.color)
+
+
 class Role(models.TextChoices):
     ADMIN = "admin", "Admin/CEO"
     GESTORA = "gestora", "Gestora de creators"

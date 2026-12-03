@@ -193,6 +193,143 @@ class GestoraParceiraTests(TestCase):
             self.assertFalse(Creator.objects.get(pk=self.l2.pk).assignments.exists())
 
 
+def _png(size=(800, 300), color=(30, 90, 160, 255)):
+    import io
+
+    from django.core.files.uploadedfile import SimpleUploadedFile
+    from PIL import Image
+
+    buf = io.BytesIO()
+    Image.new("RGBA", size, color).save(buf, "PNG")
+    return SimpleUploadedFile("logo.png", buf.getvalue(), content_type="image/png")
+
+
+class MarcaDoGrupoTests(TestCase):
+    """Logo e cor do app para o grupo parceiro (pedido de 03/12/2026; core/branding.py e web/migrations/0026)."""
+
+    @classmethod
+    def setUpTestData(cls):
+        set_context(system=True)
+        cls.ag = F.agency()
+        cls.lunow = PartnerGroup.objects.create(agency=cls.ag, name="Lunow Demo", streamer_access_enabled=True)
+        cls.impulse = PartnerGroup.objects.create(agency=cls.ag, name="Impulse Demo", streamer_access_enabled=True)
+        cls.pl = _parceira(cls.ag, cls.lunow, first_name="Lu")
+        cls.gx = F.user(role="gestora", ag=cls.ag)
+        cls.admin = F.user(role="admin", ag=cls.ag)
+        cls.su = F.user()
+        cls.l1 = F.creator(cls.ag, username="lunow.app.demo", partner_group=cls.lunow, streamer_user=cls.su)
+        cls.hu = F.user()
+        cls.hera = F.creator(cls.ag, username="hera.app.demo", streamer_user=cls.hu)
+        set_context()
+
+    def tearDown(self):
+        set_context()
+
+    def _brand(self, group):
+        from core.models import PartnerBrand
+
+        with system_context():
+            return PartnerBrand.objects.filter(partner_group=group).first()
+
+    def test_paleta_com_contraste_para_texto_branco(self):
+        from core import branding as B
+
+        for key, _, hexa in B.PALETTE:
+            self.assertGreaterEqual(B.contrast_with_white(hexa), 4.5, key)
+        self.assertEqual(B.color_vars(B.DEFAULT_COLOR), {})
+        self.assertEqual(B.color_vars("qualquer"), {})
+        self.assertEqual(B.color_vars("azul")["--purple"], "#1f5fa8")
+
+    def test_logo_e_reduzido_e_arquivo_que_nao_e_imagem_e_recusado(self):
+        import io
+
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        from PIL import Image
+
+        from core import branding as B
+
+        png = B.process_logo(_png((1200, 400)))
+        im = Image.open(io.BytesIO(png))
+        self.assertEqual(im.format, "PNG")
+        self.assertLessEqual(im.size[0], 600)
+        self.assertLessEqual(im.size[1], 240)
+        with self.assertRaises(B.BrandError):
+            B.process_logo(SimpleUploadedFile("logo.png", b"<svg onload=alert(1)>", content_type="image/png"))
+        grande = SimpleUploadedFile("logo.png", b"0" * (B.MAX_UPLOAD + 1), content_type="image/png")
+        with self.assertRaises(B.BrandError):
+            B.process_logo(grande)
+
+    def test_quem_abre_a_tela(self):
+        self.client.force_login(self.pl)
+        r = self.client.get(reverse("g_partner_brand"))
+        self.assertEqual(r.status_code, 200)
+        self.assertContains(r, "Lunow Demo")
+        self.assertNotContains(r, "Impulse Demo")
+        self.client.force_login(self.gx)
+        self.assertEqual(self.client.get(reverse("g_partner_brand")).status_code, 403)
+        self.client.force_login(self.admin)
+        r = self.client.get(reverse("g_partner_brand"))
+        self.assertContains(r, "Lunow Demo")
+        self.assertContains(r, "Impulse Demo")
+
+    def test_parceira_salva_so_no_grupo_dela(self):
+        self.client.force_login(self.pl)
+        # tentar mandar o grupo de outra parceira cai no grupo dela
+        self.client.post(reverse("g_partner_brand"), {"group": self.impulse.pk, "a": "save", "color": "azul", "logo": _png()})
+        self.assertIsNone(self._brand(self.impulse))
+        b = self._brand(self.lunow)
+        self.assertEqual(b.color, "azul")
+        self.assertTrue(b.has_logo)
+        self.assertEqual(b.updated_by, self.pl)
+        # cor fora da paleta é recusada
+        self.client.post(reverse("g_partner_brand"), {"group": self.lunow.pk, "a": "save", "color": "#ff0000"})
+        self.assertEqual(self._brand(self.lunow).color, "azul")
+
+    def test_banco_barra_quem_nao_cuida_do_grupo(self):
+        from core.models import PartnerBrand
+
+        with as_user(self.pl):
+            PartnerBrand.objects.create(agency=self.ag, partner_group=self.lunow, color="verde")
+            with self.assertRaises(DatabaseError):
+                with transaction.atomic():
+                    PartnerBrand.objects.create(agency=self.ag, partner_group=self.impulse, color="verde")
+        with as_user(self.gx):
+            self.assertEqual(PartnerBrand.objects.filter(partner_group=self.lunow).update(color="rosa"), 0)
+        with as_user(self.admin):
+            self.assertEqual(PartnerBrand.objects.filter(partner_group=self.lunow).update(color="rosa"), 1)
+
+    def test_app_do_grupo_com_logo_e_cor_e_hera_igual(self):
+        self.client.force_login(self.pl)
+        self.client.post(reverse("g_partner_brand"), {"group": self.lunow.pk, "a": "save", "color": "azul", "logo": _png()})
+        self.client.force_login(self.su)
+        r = self.client.get(reverse("faq"))
+        self.assertContains(r, reverse("partner_logo", args=[self.lunow.pk]))
+        self.assertContains(r, "com <img")
+        self.assertContains(r, "--purple:#1f5fa8")
+        logo = self.client.get(reverse("partner_logo", args=[self.lunow.pk]))
+        self.assertEqual((logo.status_code, logo["Content-Type"]), (200, "image/png"))
+        # criador da Hera: tudo como sempre
+        self.client.force_login(self.hu)
+        r = self.client.get(reverse("faq"))
+        self.assertNotContains(r, "partner-logo")
+        self.assertNotContains(r, "--purple:")
+        # quem não é da agência não vê o logo
+        self.client.force_login(F.user())
+        self.assertEqual(self.client.get(reverse("partner_logo", args=[self.lunow.pk])).status_code, 404)
+
+    def test_voltar_ao_padrao_da_hera(self):
+        self.client.force_login(self.pl)
+        self.client.post(reverse("g_partner_brand"), {"group": self.lunow.pk, "a": "save", "color": "vinho", "logo": _png()})
+        self.client.force_login(self.admin)
+        self.client.post(reverse("g_partner_brand"), {"group": self.lunow.pk, "a": "reset"})
+        b = self._brand(self.lunow)
+        self.assertEqual((b.color, b.has_logo), ("", False))
+        self.client.force_login(self.su)
+        r = self.client.get(reverse("faq"))
+        self.assertNotContains(r, "partner-logo")
+        self.assertNotContains(r, "--purple:")
+
+
 class CadastroDoPapelTests(TestCase):
     def setUp(self):
         set_context(system=True)

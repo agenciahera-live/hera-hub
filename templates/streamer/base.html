@@ -1,8 +1,11 @@
 {% extends "base.html" %}{% load static %}
 {% block body %}
+{% with b=request.brand %}{% comment %}Marca do grupo parceiro (03/12/2026; core/branding.py): cor só da paleta pronta.{% endcomment %}
+{% if b.css_vars %}<style>:root{ {% for k, v in b.css_vars.items %}{{ k }}:{{ v }};{% endfor %} } .btn-purple{background:var(--accent-2);border-color:var(--accent-2)} .btn-purple:hover{background:var(--purple)}</style>{% endif %}
 <div class="app">
   <header class="topbar">
-    <a class="brand" href="/"><img class="brand-logo" src="{% static 'img/logo-hera.png' %}" alt="">Hera</a>
+    {% if b.has_logo %}<a class="brand brand-partner" href="/"><img class="partner-logo" src="{% url 'partner_logo' b.partner_group_id %}?v={{ b.logo_version }}" alt="{{ b.partner_group.name }}"><span class="with-hera">com <img src="{% static 'img/logo-hera.png' %}" alt="Hera"></span></a>
+    {% else %}<a class="brand" href="/"><img class="brand-logo" src="{% static 'img/logo-hera.png' %}" alt="">Hera</a>{% endif %}
     <div class="top-actions">
       <a class="icon-btn" href="{% url 'notifications' %}" aria-label="Notificações">🔔{% if unread_notifications %}<span class="badge">{{ unread_notifications }}</span>{% endif %}</a>
       <a class="avatar {% if nav == 'profile' %}on{% endif %}" href="{% url 'profile' %}" aria-label="Meu perfil">{{ user.first_name|default:user.email|slice:":1"|upper }}</a>
@@ -11,6 +14,7 @@
   {% if messages %}<ul class="messages">{% for m in messages %}<li class="{{ m.tags }}">{{ m }}</li>{% endfor %}</ul>{% endif %}
   {% block content %}{% endblock %}
 </div>
+{% endwith %}
 {% block nav %}
 <nav class="nav-bottom" aria-label="Navegação principal">
   <a href="/" class="{% if nav == 'home' %}on{% endif %}"><span class="i">🏠</span>Início</a>

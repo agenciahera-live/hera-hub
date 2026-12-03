@@ -1,0 +1,77 @@
+{% extends "gestao/base.html" %}{% load static %}
+{% block title %}Marca do app · Hera{% endblock %}
+{% block content %}
+{% comment %}Pedido de 03/12/2026. Regras em core/branding.py; tela em web/views_gestao.py:partner_brand_view.{% endcomment %}
+<h1>Marca do app</h1>
+<p><small>O logo e a cor que os criadores {% if is_admin %}de cada grupo parceiro{% else %}do seu grupo{% endif %} veem no app. O logo aparece no topo, com “com Hera” ao lado. A cor muda os botões, os links e o item marcado na barra de baixo. Os textos continuam iguais, e a gestão não muda.</small></p>
+
+{% if is_admin and groups|length > 1 %}
+<form method="get" class="card row" style="gap:10px;align-items:end;flex-wrap:wrap">
+  <div><label for="grupo">Grupo parceiro</label>
+    <select name="grupo" id="grupo" onchange="this.form.submit()">{% for g in groups %}<option value="{{ g.pk }}"{% if g.pk == group.pk %} selected{% endif %}>{{ g.name }}</option>{% endfor %}</select></div>
+  <noscript><button class="btn btn-sm">Abrir</button></noscript>
+</form>
+{% endif %}
+
+<div class="brand-grid">
+<form method="post" enctype="multipart/form-data" class="card">{% csrf_token %}
+  <input type="hidden" name="group" value="{{ group.pk }}">
+  <h2>{{ group.name }}</h2>
+  <p style="margin:0 0 10px"><small>Vale para {{ creators }} criador{{ creators|pluralize:"es" }} do grupo.{% if not group.streamer_access_enabled %} O app ainda não está liberado para este grupo: a marca aparece quando for liberado.{% endif %}</small></p>
+
+  <label for="logo">Logo do grupo</label>
+  <input type="file" name="logo" id="logo" accept="image/png,image/jpeg,image/webp">
+  <p style="margin:4px 0 12px"><small>PNG, JPG ou WEBP, até 2 MB. Melhor: PNG com fundo transparente e o logo deitado (mais largo que alto).{% if brand.has_logo %} Já tem um logo; enviar outro troca.{% endif %}</small></p>
+
+  <fieldset class="swatches"><legend><b>Cor principal</b></legend>
+    {% for p in palette %}<label class="swatch"><input type="radio" name="color" value="{{ p.key }}" data-main="{{ p.main }}" data-accent="{{ p.accent }}"{% if p.on %} checked{% endif %}><i style="background:{{ p.main }}"></i>{{ p.name }}</label>{% endfor %}
+  </fieldset>
+  <p style="margin:6px 0 0"><small>Todas as cores foram testadas para o texto branco dos botões ficar fácil de ler.</small></p>
+
+  <button class="btn btn-primary" name="a" value="save" style="margin-top:14px">Salvar</button>
+</form>
+
+<section class="card">
+  <h2>Como fica no app</h2>
+  <div class="brand-preview" id="bp" style="--purple:{{ current.main }};--accent-2:{{ current.accent }}">
+    <div class="bp-top">
+      <span class="brand brand-partner" id="bp-brand">
+        <img class="partner-logo" id="bp-logo" alt="" {% if brand.has_logo %}src="{% url 'partner_logo' group.pk %}?v={{ brand.logo_version }}"{% else %}hidden{% endif %}>
+        <span class="with-hera" id="bp-with"{% if not brand.has_logo %} hidden{% endif %}>com <img src="{% static 'img/logo-hera.png' %}" alt="Hera"></span>
+        <span id="bp-hera"{% if brand.has_logo %} hidden{% endif %}><img class="brand-logo" src="{% static 'img/logo-hera.png' %}" alt="">Hera</span>
+      </span>
+    </div>
+    <p class="bp-link">Ver todas as aulas ›</p>
+    <span class="btn btn-primary btn-block">Pedir batalha oficial</span>
+    <span class="btn btn-purple btn-block" style="margin-top:8px">Salvar dias</span>
+    <div class="bp-nav"><span class="on">Início</span><span>Academy</span><span>Campanhas</span><span>Batalhas</span><span>Ajuda</span></div>
+  </div>
+  <p style="margin:10px 0 0"><small>Prévia: muda na hora quando você escolhe outra cor ou outro arquivo. Só vale depois de “Salvar”.</small></p>
+  {% if brand and brand.updated_by %}<p style="margin:6px 0 0"><small>Última mudança: {{ brand.updated_by.get_full_name|default:brand.updated_by.email }}, {{ brand.updated_at|date:"d/m/Y H:i" }}.</small></p>{% endif %}
+  <div class="row" style="gap:8px;margin-top:12px;flex-wrap:wrap">
+    {% if brand.has_logo %}<form method="post">{% csrf_token %}<input type="hidden" name="group" value="{{ group.pk }}"><button class="btn btn-sm" name="a" value="remove_logo">Tirar o logo</button></form>{% endif %}
+    {% if brand.has_logo or brand.color %}<form method="post">{% csrf_token %}<input type="hidden" name="group" value="{{ group.pk }}"><button class="btn btn-sm btn-ghost" name="a" value="reset">Voltar ao padrão da Hera</button></form>{% endif %}
+  </div>
+</section>
+</div>
+
+<script>
+(function () {
+  const bp = document.getElementById('bp');
+  document.querySelectorAll('.swatches input').forEach(r => r.addEventListener('change', () => {
+    bp.style.setProperty('--purple', r.dataset.main);
+    bp.style.setProperty('--accent-2', r.dataset.accent);
+  }));
+  const file = document.getElementById('logo');
+  file.addEventListener('change', () => {
+    const f = file.files[0];
+    if (!f) return;
+    const img = document.getElementById('bp-logo');
+    img.src = URL.createObjectURL(f);
+    img.hidden = false;
+    document.getElementById('bp-with').hidden = false;
+    document.getElementById('bp-hera').hidden = true;
+  });
+})();
+</script>
+{% endblock %}
