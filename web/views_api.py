@@ -113,3 +113,55 @@ def campaigns_pending(request):
     with system_context():
         data = campaigns.pending(key.agency)
     return _json({"ok": True, **data}, 200)
+
+
+@csrf_exempt
+def leads(request):
+    """Leads de recrutamento (16/12/2026; regras em crm/leads.py), com a mesma chave da leitura diária.
+
+        POST /api/importacao/leads/   {"leads": [...]}   → criados, atualizados, reabertos, origem_mantida, erros
+        GET  /api/importacao/leads/?desde=AAAA-MM-DD&canal_origem=julia&situacao=livre   (filtros opcionais)
+
+    O telefone e as observações nunca saem por aqui, e o conteúdo dos leads não vai para o log (dado pessoal).
+    """
+    import datetime as dt
+    import json
+
+    from core.models import AuditLog
+    from core.rls import system_context
+    from crm import leads as L
+
+    if request.method not in ("GET", "POST"):
+        return _fail(405, "Use GET ou POST.")
+    kind, _, token = request.headers.get("Authorization", "").partition(" ")
+    key = port.key_for_token(token) if kind.lower() == "bearer" else None
+    if key is None:
+        return _fail(401, "Chave inválida ou cancelada. Peça às sócias uma chave nova em Importar dados.")
+    if request.method == "GET":
+        try:
+            desde = dt.date.fromisoformat(request.GET["desde"]) if request.GET.get("desde") else None
+        except ValueError:
+            return _fail(400, "“desde” precisa ser uma data AAAA-MM-DD.")
+        situacao = request.GET.get("situacao") or None
+        if situacao and situacao not in L.SITUATION_LABEL:
+            return _fail(400, "“situacao” vale em_atendimento, livre, agenciado ou bloqueado.")
+        with system_context():
+            data = L.read_for_routine(key.agency, desde=desde, canal=request.GET.get("canal_origem") or None, situacao=situacao)
+        return _json({"ok": True, "leads": data}, 200)
+    if len(request.body) > MAX_JSON_BYTES:
+        return _fail(413, "Envio grande demais. Mande os leads em partes.")
+    try:
+        payload = json.loads(request.body.decode("utf-8-sig"))
+    except (UnicodeDecodeError, ValueError):
+        return _fail(400, "Envie os leads em JSON (UTF-8).")
+    try:
+        with system_context():
+            out = L.receive_from_routine(key.agency, payload)
+            AuditLog.objects.create(agency=key.agency, action="leads_da_rotina", target="leads",
+                                    detail={k: len(v) for k, v in out.items()})  # só as contagens: sem @ nem telefone
+    except L.LeadError as e:
+        return _fail(422, str(e))
+    except Exception:
+        logger.exception("Porta de leads: erro ao gravar")
+        return _fail(500, "Erro interno ao gravar os leads.")
+    return _json({"ok": True, **out}, 200)

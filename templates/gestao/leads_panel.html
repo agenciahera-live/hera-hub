@@ -1,0 +1,60 @@
+{% extends "gestao/base.html" %}
+{% block title %}Painel dos leads · Hera{% endblock %}
+{% block content %}
+<div class="row between page-head" style="flex-wrap:wrap">
+  <div><h1>Painel dos leads</h1>
+    <p class="page-sub">Quem originou e quem converteu cada agenciado, pelo atendimento que estava ativo quando o lead virou criador.</p></div>
+  <div class="row" style="gap:6px"><a class="btn btn-sm" href="{% url 'g_leads' %}">Todos os leads</a><a class="btn btn-sm" href="{% url 'g_leads_export' %}">Exportar CSV</a></div>
+</div>
+<form class="filters card" method="get">
+  <label>De <input type="date" name="de" value="{{ start|date:'Y-m-d' }}"></label>
+  <label>Até <input type="date" name="ate" value="{{ end|date:'Y-m-d' }}"></label>
+  <button class="btn btn-purple">Ver período</button>
+</form>
+<p><small class="muted">Contam os atendimentos que <b>começaram</b> no período. “Conversaram” = chegaram a Em conversa, Live teste ou agenciado. Agenciados = desses atendimentos, quantos viraram criador (entre parênteses, quantos o hub já confirmou na importação do Backstage). Conversão = agenciados ÷ atendidos. Tempo até agenciar = do início do atendimento ao dia em que virou agenciado. Convites enviados chegam com a fila de convites (segunda entrega).</small></p>
+
+{% with rows=p.rows %}
+<section class="card table-wrap"><h2>Canal × recrutadora</h2>
+<table class="t"><thead><tr><th>Canal</th><th>Recrutadora</th><th>Atendidos</th><th>Conversaram</th><th>Convites enviados</th><th>Agenciados</th><th>Conversão</th><th>Tempo até agenciar</th></tr></thead><tbody>
+{% for k, r in rows %}<tr><td>{{ k.0 }}</td><td>{{ k.1 }}</td>{% include "gestao/_leads_panel_cells.html" %}</tr>
+{% empty %}<tr><td colspan="8" class="empty">Nenhum atendimento começou neste período.</td></tr>{% endfor %}
+</tbody></table></section>
+{% endwith %}
+
+<div class="grid-2" style="align-items:start">
+<section class="card table-wrap"><h2>Por canal</h2>
+<table class="t"><thead><tr><th>Canal</th><th>Atendidos</th><th>Conversaram</th><th>Convites</th><th>Agenciados</th><th>Conversão</th><th>Tempo</th></tr></thead><tbody>
+{% for k, r in p.by_channel %}<tr><td>{{ k }}</td>{% include "gestao/_leads_panel_cells.html" %}</tr>{% empty %}<tr><td colspan="7" class="empty">—</td></tr>{% endfor %}
+</tbody></table></section>
+<section class="card table-wrap"><h2>Por recrutadora</h2>
+<table class="t"><thead><tr><th>Recrutadora</th><th>Atendidos</th><th>Conversaram</th><th>Convites</th><th>Agenciados</th><th>Conversão</th><th>Tempo</th></tr></thead><tbody>
+{% for k, r in p.by_recruiter %}<tr><td>{{ k }}</td>{% include "gestao/_leads_panel_cells.html" %}</tr>{% empty %}<tr><td colspan="7" class="empty">—</td></tr>{% endfor %}
+</tbody></table></section>
+<section class="card table-wrap"><h2>Por potencial do perfil</h2>
+<table class="t"><thead><tr><th>Potencial</th><th>Atendidos</th><th>Conversaram</th><th>Convites</th><th>Agenciados</th><th>Conversão</th><th>Tempo</th></tr></thead><tbody>
+{% for k, r in p.by_potential %}<tr><td>{{ k }}</td>{% include "gestao/_leads_panel_cells.html" %}</tr>{% empty %}<tr><td colspan="7" class="empty">—</td></tr>{% endfor %}
+</tbody></table></section>
+<section class="card table-wrap"><h2>Ficaram livres no período</h2>
+<p><small class="muted">Por recrutadora que atendia, e quantos outra pessoa assumiu (ou a rotina reabriu).</small></p>
+<table class="t"><thead><tr><th>Recrutadora</th><th>Ficaram livres</th><th>Assumidos</th></tr></thead><tbody>
+{% for k, r in p.freed %}<tr><td>{{ k }}</td><td class="num">{{ r.livres }}</td><td class="num">{{ r.assumidos }}</td></tr>{% empty %}<tr><td colspan="3" class="empty">Nenhum.</td></tr>{% endfor %}
+</tbody></table></section>
+</div>
+
+<section class="card"><h2>Reativados <span class="pill">{{ p.reactivated|length }}</span></h2>
+<p><small class="muted">Agenciados no período cuja origem inicial era outro canal ou outra recrutadora.</small></p>
+{% for l in p.reactivated %}<p style="margin:0 0 4px"><a href="{% url 'g_lead' l.pk %}">{{ l.handle }}</a> · primeiro: {{ l.first_att.channel.name }} com {{ l.first_att.recruiter.get_full_name|default:l.first_att.recruiter.email }} ({{ l.first_att.started_on|date:"d/m/Y" }}) → converteu: {{ l.att.channel.name }} com {{ l.att.recruiter.get_full_name|default:l.att.recruiter.email }} ({{ l.agenciado_on|date:"d/m/Y" }})</p>
+{% empty %}<p class="empty">Nenhum neste período.</p>{% endfor %}
+</section>
+
+<section class="card"><h2>Qualidade dos agenciados do período</h2>
+{% with q=p.quality %}
+<div class="kpis">
+  <div class="kpi"><b class="num">{{ q.agenciados }}</b><span>agenciados no período</span></div>
+  <div class="kpi"><b class="num">{{ q.com_criador }}</b><span>já ligados à base de criadores</span></div>
+  <div class="kpi"><b class="num">{{ q.primeira_live }}</b><span>fizeram a 1ª LIVE</span></div>
+  <div class="kpi"><b class="num">{{ q.cinco_dias }}</b><span>fecharam {{ st.onboarding_valid_days }} dias válidos nos primeiros {{ st.onboarding_window_days }} dias</span></div>
+</div>{% endwith %}
+<p><small class="muted">Pelos dados do Backstage já importados. Prazos dos leads (protegido por quanto tempo) ficam em Configurações → Configurações da agência; canais de origem em Configurações → Canais de origem dos leads.</small></p>
+</section>
+{% endblock %}

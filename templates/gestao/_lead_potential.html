@@ -1,0 +1,1 @@
+{% if lead.potential %}<span class="pill {% if lead.potential == 'alto' %}cyan{% elif lead.potential == 'a_conferir' %}gold{% else %}gray{% endif %}">potencial {{ lead.get_potential_display|lower }}</span>{% if lead.potential_reason %}<br><small>{{ lead.potential_reason }}</small>{% endif %}{% else %}<small class="muted">sem análise do perfil</small>{% endif %}

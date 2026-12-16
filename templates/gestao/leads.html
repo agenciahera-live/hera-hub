@@ -1,0 +1,52 @@
+{% extends "gestao/base.html" %}
+{% block title %}{% if everyone %}Leads{% else %}Meus leads{% endif %} · Hera{% endblock %}
+{% block content %}
+<div class="row between page-head" style="flex-wrap:wrap">
+  <div><h1>{% if everyone %}Leads{% else %}Meus leads{% endif %}</h1>
+    <p class="page-sub">{% if everyone %}Todos os leads da Hera. Você vê o telefone e as observações de todos.{% else %}Os leads que você atende. Novos e contatos para hoje primeiro; dentro disso, potencial alto antes.{% endif %}</p></div>
+  <div class="row" style="gap:6px;flex-wrap:wrap">
+    {% if is_recruiter %}<a class="btn btn-sm btn-primary" href="{% url 'g_lead_new' %}">+ Adicionar lead</a>{% endif %}
+    <a class="btn btn-sm" href="{% url 'g_leads_free' %}">Leads livres</a>
+    {% if is_admin %}<a class="btn btn-sm" href="{% url 'g_leads_panel' %}">Painel dos leads</a>
+    {% if is_recruiter %}<a class="btn btn-sm" href="?ver={% if everyone %}meus{% else %}todos{% endif %}">{% if everyone %}Só os meus{% else %}Ver todos{% endif %}</a>{% endif %}{% endif %}
+  </div>
+</div>
+
+{% for n in alerts %}<ul class="messages"><li>🔔 <b>{{ n.title }}</b>{% if n.body %} · {{ n.body }}{% endif %}{% if n.url and n.url != request.path %} · <a href="{{ n.url }}">abrir</a>{% endif %}</li></ul>{% endfor %}
+
+<div class="kpis">
+  <div class="kpi"><b class="num">{{ new_count }}</b><span>lead{{ new_count|pluralize }} novo{{ new_count|pluralize }}</span></div>
+  <div class="kpi"><b class="num">{{ rows|length }}</b><span>na lista</span></div>
+  {% if not everyone %}<div class="kpi"><b class="num">{{ warn_count }}</b><span>perto de ficar livre{{ warn_count|pluralize:"s" }} (até {{ st.lead_warn_days }} dias)</span></div>{% endif %}
+</div>
+
+<form class="filters card" method="get">
+  {% if is_admin %}<input type="hidden" name="ver" value="{% if everyone %}todos{% else %}meus{% endif %}">{% endif %}
+  <select name="status"><option value="">Status</option>{% for k, l in statuses %}<option value="{{ k }}" {% if f.status == k %}selected{% endif %}>{{ l }}</option>{% endfor %}</select>
+  <select name="canal"><option value="">Canal</option>{% for c in channels %}<option value="{{ c.code }}" {% if f.canal == c.code %}selected{% endif %}>{{ c.name }}</option>{% endfor %}</select>
+  <select name="potencial"><option value="">Potencial do perfil</option>{% for k, l in potentials %}<option value="{{ k }}" {% if f.potencial == k %}selected{% endif %}>{{ l }}</option>{% endfor %}<option value="sem" {% if f.potencial == 'sem' %}selected{% endif %}>Sem análise</option></select>
+  <select name="situacao"><option value="">Situação</option>{% for k, l in situations %}<option value="{{ k }}" {% if f.situacao == k %}selected{% endif %}>{{ l }}</option>{% endfor %}</select>
+  {% if everyone %}<select name="recrutadora"><option value="">Recrutadora</option>{% for r in recruiters %}<option value="{{ r.pk }}" {% if f.recrutadora == r.pk|stringformat:"s" %}selected{% endif %}>{{ r.get_full_name|default:r.email }}</option>{% endfor %}</select>{% endif %}
+  <button class="btn btn-purple">Filtrar</button>
+  {% if is_admin %}<a class="btn btn-sm" href="{% url 'g_leads_export' %}">Exportar CSV</a>{% endif %}
+</form>
+
+<div class="card table-wrap list-card"><table class="t">
+<thead><tr><th>Lead</th><th>Potencial do perfil</th><th>Status</th><th>Canal</th>{% if everyone %}<th>Recrutadora</th>{% endif %}<th>Próximo contato</th><th>Situação</th></tr></thead>
+<tbody>
+{% for l in rows %}
+<tr>
+  <td><a href="{% url 'g_lead' l.pk %}"><b>{{ l.handle }}</b></a>{% if l.name %}<br><small>{{ l.name }}</small>{% endif %}</td>
+  <td style="max-width:320px">{% include "gestao/_lead_potential.html" with lead=l %}</td>
+  <td>{% if l.att %}<span class="pill {% if l.att.status == 'novo' %}pink{% elif l.att.status == 'agenciado' %}cyan{% elif l.att.status == 'nao_elegivel' or l.att.status == 'sem_interesse' %}gray{% endif %}">{{ l.att.get_status_display }}</span>{% endif %}
+    {% if l.att.next_step %}<br><small>{{ l.att.next_step }}</small>{% endif %}</td>
+  <td>{{ l.att.channel.name }}</td>
+  {% if everyone %}<td>{{ l.att.recruiter.get_full_name|default:l.att.recruiter.email }}</td>{% endif %}
+  <td>{% if l.att.next_contact_on %}{{ l.att.next_contact_on|date:"d/m" }}{% if l.overdue %} <span class="pill pink">atrasado</span>{% elif l.due %} <span class="pill gold">hoje</span>{% endif %}{% else %}—{% endif %}</td>
+  <td><span class="pill {% if l.sit == 'livre' %}gold{% elif l.sit == 'agenciado' %}cyan{% elif l.sit == 'bloqueado' %}gray{% endif %}">{{ l.sit_label }}</span>
+    {% if l.warn %}<br><small><b>fica livre em {{ l.left }} dia{{ l.left|pluralize }}</b> sem atividade</small>{% elif l.sit == 'livre' and not everyone %}<br><small>outra recrutadora pode assumir; registre uma atividade para retomar</small>{% endif %}</td>
+</tr>
+{% empty %}<tr><td colspan="7" class="empty">Nenhum lead com esses filtros.</td></tr>{% endfor %}
+</tbody></table></div>
+<p><small class="muted">Um lead fica protegido para quem atende: “Novo” por {{ st.lead_new_days }} dias; em andamento, por {{ st.lead_active_days }} dias depois da última atividade (mudar o status, escrever uma observação ou marcar o próximo contato); “Sem interesse”, por {{ st.lead_no_interest_days }} dias; e até a data do próximo contato marcado. Depois disso, outra recrutadora pode assumir.</small></p>
+{% endblock %}

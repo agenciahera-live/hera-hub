@@ -124,6 +124,21 @@ class AgencySettings(models.Model):
         "conquistas: prêmio em Pix por marco de Indicações (marco:valor em R$, separados por vírgula)", max_length=120,
         blank=True, help_text="Ex.: 10:100,20:50,50:50,100:50. Vazio = a trilha Indicações não gera prêmio. Os valores são "
                               "decididos pelas sócias e vêm além do que o regulamento do Indique e ganhe já paga.")
+    # Leads de recrutamento (pedido de 16/12/2026; regras em crm/leads.py). Lead parado fica livre para outra recrutadora.
+    lead_new_days = models.PositiveSmallIntegerField(
+        "leads: dias que um lead “Novo” fica protegido", default=7,
+        help_text="Depois disso, sem atividade da recrutadora, o lead fica livre para outra recrutadora assumir.")
+    lead_active_days = models.PositiveSmallIntegerField(
+        "leads: dias sem atividade até o lead em andamento ficar livre", default=15,
+        help_text="Vale para Em conversa, Não respondeu, Live teste agendada e Fez live teste. Atividade = mudar o status, "
+                  "escrever uma observação ou marcar o próximo contato.")
+    lead_no_interest_days = models.PositiveSmallIntegerField(
+        "leads: dias até um lead “Sem interesse” ficar livre", default=60)
+    lead_next_contact_max_days = models.PositiveSmallIntegerField(
+        "leads: próximo contato no máximo a quantos dias", default=30,
+        help_text="Um próximo contato marcado protege o lead até a data dele, até este limite.")
+    lead_warn_days = models.PositiveSmallIntegerField(
+        "leads: avisar a recrutadora quando faltarem (dias) para o lead ficar livre", default=3)
 
     class Meta:
         verbose_name = "configurações da agência"
@@ -218,6 +233,11 @@ class Membership(models.Model):
     # Vazio = as sócias. Definido pelas sócias na tela Carteiras (uma sócia ou uma recrutadora).
     covered_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+",
                                    verbose_name="quem cobre quando não trabalha")
+    # Só no papel Recrutadora (leads, 16/12/2026): o nome curto que a rotina dos leads usa para mandar o lead para ela.
+    lead_code = models.SlugField(
+        "identificador nos leads", max_length=40, blank=True,
+        help_text="Só para o papel Recrutadora: o nome curto, sem espaço nem acento, que a rotina dos leads usa para "
+                  "mandar o lead para ela (ex.: adrielly).")
 
     class Meta:
         unique_together = [("user", "agency", "role")]

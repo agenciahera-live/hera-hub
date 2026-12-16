@@ -1,0 +1,99 @@
+{% extends "gestao/base.html" %}{% load hera %}
+{% block title %}{{ lead.handle }} · Leads · Hera{% endblock %}
+{% block content %}
+<div class="row between page-head" style="flex-wrap:wrap">
+  <div><h1>{{ lead.handle }}</h1>
+    <p class="page-sub">{% if lead.name %}{{ lead.name }} · {% endif %}<span class="pill {% if lead.sit == 'livre' %}gold{% elif lead.sit == 'agenciado' %}cyan{% elif lead.sit == 'bloqueado' %}gray{% endif %}">{{ lead.sit_label }}</span>
+      {% if lead.warn and owner %} · <b>fica livre em {{ lead.left }} dia{{ lead.left|pluralize }}</b> sem atividade{% endif %}</p></div>
+  <div class="row" style="gap:6px;flex-wrap:wrap">
+    {% if wa %}<a class="btn btn-sm btn-wa" href="{{ wa }}" target="_blank" rel="noopener">Abrir WhatsApp</a>{% endif %}
+    {% if lead.link %}<a class="btn btn-sm" href="{{ lead.link }}" target="_blank" rel="noopener">Perfil</a>{% endif %}
+    <a class="btn btn-sm" href="{% url 'g_leads' %}">Meus leads</a>
+  </div>
+</div>
+
+{% if not sees_private %}
+<section class="card" style="border-left:4px solid var(--pink)">
+  <p style="margin:0">{{ info.texto }}</p>
+  {% if can_assume %}<p style="margin:8px 0 0"><small>Ao assumir, você passa a ver o telefone e as observações antigas, e quem atendia antes recebe um aviso.</small></p>
+    {% include "gestao/_lead_assume_form.html" with lead=lead %}{% endif %}
+</section>
+{% elif can_assume %}
+<section class="card" style="border-left:4px solid var(--pink)"><p style="margin:0">{{ info.texto }}</p>{% include "gestao/_lead_assume_form.html" with lead=lead %}</section>
+{% endif %}
+
+<div class="grid-2" style="align-items:start">
+<section class="card">
+  <h2>Análise do perfil</h2>
+  <p>{% include "gestao/_lead_potential.html" with lead=lead %}</p>
+  <p><small>{% if lead.niche %}Nicho: {{ lead.niche }} · {% endif %}{% if lead.followers is not None %}{{ lead.followers }} seguidores · {% endif %}{% if lead.does_live is True %}já faz live{% elif lead.does_live is False %}ainda não faz live{% else %}não se sabe se já faz live{% endif %}{% if lead.profile_analyzed_on %} · analisado em {{ lead.profile_analyzed_on|date:"d/m/Y" }}{% endif %}</small></p>
+  {% if lead.instagram %}<p><small>Instagram: {{ lead.instagram }}{% if not lead.username %} · <b>peça o @ do TikTok</b>{% endif %}</small></p>{% endif %}
+  {% if is_admin %}<details><summary><small>Ajustar a análise (sócia)</small></summary>
+    <form method="post" class="row" style="gap:6px;flex-wrap:wrap;margin-top:6px">{% csrf_token %}<input type="hidden" name="a" value="profile">
+      <select name="perfil_potencial" style="width:auto"><option value="">Sem análise</option>{% for k, l in potentials %}<option value="{{ k }}" {% if lead.potential == k %}selected{% endif %}>{{ l }}</option>{% endfor %}</select>
+      <input type="text" name="perfil_motivo" value="{{ lead.potential_reason }}" maxlength="300" style="width:280px"><button class="btn btn-sm btn-purple">Salvar</button></form></details>{% endif %}
+</section>
+
+<section class="card">
+  <h2>Atendimento atual</h2>
+  {% if att %}
+  <p><small>Canal <b>{{ att.channel.name }}</b>{% if att.account_used %} (conta {{ att.account_used }}){% endif %} · originado por <b>{{ origin_label }}</b> · recrutadora <b>{{ att.recruiter.get_full_name|default:att.recruiter.email }}</b> · desde {{ att.started_on|date:"d/m/Y" }}{% if att.origin_detail %} · {{ att.origin_detail }}{% endif %}</small></p>
+  {% if sees_private %}
+    {% if contact %}<p><small>WhatsApp: <b>{{ contact.whatsapp|default:"não informado" }}</b>{% if contact.incomplete %} <span class="pill pink">número incompleto</span>{% endif %}</small></p>{% endif %}
+    {% if att.summary or att.qualification or att.best_time %}
+    <div style="background:var(--cream,#fffaf1);border-radius:12px;padding:10px 12px;margin:8px 0">
+      <small>{% if att.lead_on %}Lead em {{ att.lead_on|date:"d/m/Y" }}. {% endif %}{% if att.summary %}{{ att.summary|linebreaksbr }}{% endif %}
+      {% if att.qualified is False %}<br><b>Deixou o número sem passar pelas perguntas: confirme idade e agência.</b>{% elif att.qualified %}<br>Qualificado(a){% endif %}{% if att.qualification %}: {{ att.qualification }}{% endif %}
+      {% if att.best_time %}<br>Melhor horário para contato: {{ att.best_time }}{% endif %}</small></div>
+    {% endif %}
+  {% endif %}
+  <p><small>Status: <b>{{ att.get_status_display }}</b> desde {{ att.status_since|date:"d/m" }}{% if att.next_step %} · próximo passo: {{ att.next_step }}{% endif %}{% if att.next_contact_on %} · próximo contato {{ att.next_contact_on|date:"d/m" }}{% endif %}{% if att.agenciado_confirmed %} · <span class="pill cyan">confirmado pela base de criadores</span>{% endif %}</small></p>
+  {% else %}<p class="empty">Sem atendimento.</p>{% endif %}
+
+  {% if owner %}
+  <form method="post" class="grid-2" style="align-items:end;margin-top:8px">{% csrf_token %}<input type="hidden" name="a" value="update">
+    <div><label for="l-status">Status</label><select id="l-status" name="status">{% for k, l in statuses %}<option value="{{ k }}" {% if att.status == k %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></div>
+    <div><label for="l-next">Próximo contato</label><input id="l-next" type="date" name="proximo_contato_em" value="{{ att.next_contact_on|date:'Y-m-d' }}" min="{{ today }}" max="{{ max_next }}"></div>
+    <div style="grid-column:1/-1"><label for="l-step">Próximo passo</label><input id="l-step" type="text" name="proximo_passo" value="{{ att.next_step }}" maxlength="300"></div>
+    <div style="grid-column:1/-1"><label for="l-obs">Observação nova</label><textarea id="l-obs" name="observacao" rows="2" maxlength="4000" placeholder="Fica com a data e o seu nome; anotação antiga não se apaga."></textarea></div>
+    <div style="grid-column:1/-1"><button class="btn btn-primary">Salvar</button>
+      <small class="muted">“Aprovado(a) / agenciado(a)” encerra o atendimento e conta como conversão sua. Quando o @ aparecer na importação do Backstage, o hub confirma sozinho.</small></div>
+  </form>
+  {% endif %}
+
+  {% if is_admin and att %}
+  <details style="margin-top:10px"><summary><small>Corrigir canal ou trocar recrutadora (sócia; fica no histórico)</small></summary>
+    <form method="post" class="row" style="gap:6px;flex-wrap:wrap;margin-top:6px">{% csrf_token %}<input type="hidden" name="a" value="correct">
+      <select name="canal_origem" style="width:auto">{% for c in channels %}<option value="{{ c.code }}" {% if att.channel.code == c.code %}selected{% endif %}>{{ c.name }}</option>{% endfor %}</select>
+      <select name="recrutadora" style="width:auto">{% for r in recruiters %}<option value="{{ r.pk }}" {% if att.recruiter_id == r.pk %}selected{% endif %}>{{ r.get_full_name|default:r.email }}</option>{% endfor %}</select>
+      <button class="btn btn-sm btn-purple">Corrigir</button></form></details>
+  {% if lead.sit == 'bloqueado' %}<form method="post" style="margin-top:8px">{% csrf_token %}<input type="hidden" name="a" value="reopen"><button class="btn btn-sm">Reabrir lead bloqueado</button> <small class="muted">O lead fica livre para qualquer recrutadora.</small></form>{% endif %}
+  {% endif %}
+</section>
+</div>
+
+{% if sees_private %}
+<section class="card">
+  <h2>Observações <span class="pill">{{ notes|length }}</span></h2>
+  {% for n in notes %}<p style="margin:0 0 8px"><small class="muted">{{ n.created_at|date:"d/m/Y H:i" }} · {{ n.author.get_full_name|default:n.author.email }}</small><br>{{ n.body|linebreaksbr }}</p>
+  {% empty %}<p class="empty">Nenhuma observação ainda.</p>{% endfor %}
+</section>
+{% endif %}
+
+<section class="card">
+  <h2>Atendimentos <span class="pill">{{ history|length }}</span></h2>
+  <div class="table-wrap"><table class="t"><thead><tr><th>Início</th><th>Canal</th><th>Originado por</th><th>Recrutadora</th><th>Último status</th><th>Encerrado</th></tr></thead><tbody>
+  {% for a in history %}<tr><td>{{ a.started_on|date:"d/m/Y" }}{% if forloop.last %} <span class="pill gray">origem inicial</span>{% endif %}</td><td>{{ a.channel.name }}</td>
+    <td>{% if a.origin == 'recrutadora' %}{{ a.originated_by.get_full_name|default:a.originated_by.email }}{% else %}{{ a.get_origin_display }}{% endif %}</td>
+    <td>{{ a.recruiter.get_full_name|default:a.recruiter.email }}</td><td>{{ a.get_status_display }}</td>
+    <td>{% if a.ended_on %}{{ a.ended_on|date:"d/m/Y" }} · {{ a.get_end_reason_display }}{% else %}em aberto{% endif %}</td></tr>{% endfor %}
+  </tbody></table></div>
+</section>
+
+{% if events %}
+<section class="card">
+  <h2>Histórico</h2>
+  {% for e, label in events %}<p style="margin:0 0 4px"><small><span class="muted">{{ e.at|date:"d/m/Y H:i" }} · {% if e.author %}{{ e.author.get_full_name|default:e.author.email }}{% else %}rotina / sistema{% endif %}</span> · {{ label }}{% if e.old or e.new %}: {% if e.old %}{% if e.kind == 'status' %}{{ status_label|get:e.old|default:e.old }}{% else %}{{ e.old }}{% endif %} → {% endif %}{% if e.kind == 'status' %}{{ status_label|get:e.new|default:e.new }}{% else %}{{ e.new }}{% endif %}{% endif %}</small></p>{% endfor %}
+</section>
+{% endif %}
+{% endblock %}

@@ -4,7 +4,7 @@ from django.contrib import admin
 
 from core.access import get_agency
 from core.models import Agency, AgencySettings, AuditLog, Membership, PartnerGroup
-from crm.models import AboutQuestion, OnboardingItem, ReferralBand
+from crm.models import AboutQuestion, Lead, LeadChannel, OnboardingItem, ReferralBand
 from data.models import GroupRule, ImportTemplate, TierRule
 from engage import models as M
 from engage.services import publish_announcement
@@ -268,6 +268,22 @@ class MembershipForm(forms.ModelForm):
                 self.add_error("partner_group", "A gestora parceira cuida de um grupo parceiro, não dos criadores diretos da Hera.")
         elif pg is not None:
             self.add_error("partner_group", "O grupo parceiro só vale para o papel Gestora parceira. Deixe em branco.")
+        # Leads (16/12/2026): o identificador é da recrutadora e não pode repetir entre as recrutadoras da agência.
+        code = (data.get("lead_code") or "").strip().lower()
+        data["lead_code"] = code
+        if code and role != "recrutadora":
+            self.add_error("lead_code", "O identificador nos leads só vale para o papel Recrutadora. Deixe em branco.")
+        elif code:
+            agency = self.instance.agency_id or getattr(self, "_agency_id", None)
+            same = Membership.objects.filter(role="recrutadora", lead_code__iexact=code)
+            if agency:
+                same = same.filter(agency_id=agency)
+            if self.instance.pk:
+                same = same.exclude(pk=self.instance.pk)
+            if data.get("user"):
+                same = same.exclude(user=data["user"])
+            if same.exists():
+                self.add_error("lead_code", "Outra recrutadora já usa este identificador.")
         return data
 
 
@@ -275,15 +291,55 @@ class MembershipForm(forms.ModelForm):
 class MembershipAdmin(AgencyScopedAdmin):
     form = MembershipForm
     exclude = ("agency", "covered_by")  # "quem cobre" é definido na tela Carteiras (só sócia ou recrutadora)
-    list_display = ("user", "role", "partner_group", "phone", "active")
+    list_display = ("user", "role", "partner_group", "lead_code", "phone", "active")
     list_filter = ("role", "active")
     search_fields = ("user__email",)
+
+    def get_form(self, request, obj=None, **kwargs):
+        form = super().get_form(request, obj, **kwargs)
+        ag = get_agency(request.user)
+        form._agency_id = ag.pk if ag else None  # identificador dos leads: não repete na agência
+        return form
 
     def formfield_for_foreignkey(self, db_field, request, **kwargs):
         if db_field.name == "partner_group":  # só grupos parceiros da agência (a Hera direta fica de fora)
             kwargs["queryset"] = PartnerGroup.objects.filter(agency=get_agency(request.user), is_direct=False).order_by("name")
             kwargs["help_text"] = "Só para o papel Gestora parceira: ela vê e cuida de todos os criadores deste grupo."
         return super().formfield_for_foreignkey(db_field, request, **kwargs)
+
+
+@admin.register(LeadChannel)
+class LeadChannelAdmin(AgencyScopedAdmin):
+    """Canais de origem dos leads (16/12/2026). Conta oficial e Julia são da rotina; para tirar um canal, desmarque
+    “ativo” (os atendimentos antigos continuam com ele)."""
+
+    list_display = ("name", "code", "routine_only", "asks_account", "detail_required", "active", "order")
+    list_editable = ("active", "order")
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(Lead)
+class LeadAdmin(AgencyScopedAdmin):
+    """Só para apagar um lead (ex.: os leads de teste @teste_hub_...). O dia a dia dos leads fica em Gestão → Leads."""
+
+    list_display = ("username", "instagram", "name", "potential", "agenciado_on", "created_at")
+    search_fields = ("username", "instagram", "name")
+    fields = ("username", "instagram", "name", "potential", "potential_reason", "agenciado_on")
+    readonly_fields = fields
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_view_permission(self, request, obj=None):
+        return request.user.is_superuser
+
+    def has_delete_permission(self, request, obj=None):
+        return request.user.is_superuser  # só as sócias
 
 
 @admin.register(ImportTemplate)

@@ -132,7 +132,7 @@ Dashboard com a fila do dia, ficha do criador, carteiras e "Hoje não trabalho",
 2. **Cadastre as outras sócias e as gestoras.** Para cada pessoa:
    1. Configurações → **Usuários** → Adicionar. Em "Nome de usuário", escreva o **e-mail** da pessoa. Crie uma senha com 8 caracteres ou mais e salve.
    2. Na tela seguinte, preencha **Endereço de e-mail** (o mesmo e-mail) e o nome. Salve.
-   3. Configurações → **Papéis** → Adicionar: escolha a pessoa e o papel ("Admin/CEO" para sócia, "Gestora de creators", "Recrutadora", "Conteúdo", "Financeiro" ou "Analista (somente leitura)"). Salve.
+   3. Configurações → **Papéis** → Adicionar: escolha a pessoa e o papel ("Admin/CEO" para sócia, "Gestora de creators", "Recrutadora", "Conteúdo", "Financeiro" ou "Analista (somente leitura)"). Para **Recrutadora**, preencha também **Identificador nos leads** (o nome curto que a rotina dos leads usa, sem espaço nem acento, ex.: `adrielly`). Salve.
    4. Mande a senha para a pessoa por um canal privado.
 3. **Suba os dados do Backstage.** Em ⬆️ Importar dados, envie os arquivos "Dados do criador" do mais antigo para o mais novo. Depois, os arquivos Task de fechamento de cada mês (só Admin ou Financeiro). Confira a pré-visualização antes de gravar cada um.
 4. **Divida as carteiras.** Em 🗂️ Carteiras (só sócias), passe cada criador para a gestora certa. A coluna Agente do Backstage aparece só como sugestão.

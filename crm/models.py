@@ -1,5 +1,6 @@
 from django.conf import settings
 from django.db import models
+from django.db.models.functions import Lower
 from django.utils import timezone
 
 from core.models import Agency, PartnerGroup
@@ -898,3 +899,180 @@ class MeetingBooking(models.Model):
     class Meta:
         ordering = ["starts_at"]
         verbose_name = "1:1 marcado pelo app"
+
+
+# ------------------------------------------------------------------ leads de recrutamento (16/12/2026)
+# Especificação da Mariana (versão 3, 16/12/2026). Regras em crm/leads.py; RLS em web/migrations/0027.
+# Um @ é um lead só; cada tentativa de conversão é um atendimento (no máximo um aberto por vez). O telefone fica numa
+# tabela própria (LeadContact), que só a recrutadora que atende e a sócia leem.
+LEAD_STATUS = [
+    ("novo", "Novo"),
+    ("em_conversa", "Em conversa no WhatsApp"),
+    ("sem_resposta", "Não respondeu no WhatsApp"),
+    ("live_teste_agendada", "Live teste agendada"),
+    ("fez_live_teste", "Fez live teste"),
+    ("agenciado", "Aprovado(a) / agenciado(a)"),
+    ("sem_interesse", "Sem interesse"),
+    ("nao_elegivel", "Não elegível (menor, outra agência…)"),
+]
+LEAD_POTENTIAL = [("alto", "Alto"), ("a_conferir", "A conferir"), ("baixo", "Baixo")]
+
+
+class LeadChannel(models.Model):
+    """Canal de origem de um atendimento (lista configurável pelas sócias em Configurações)."""
+
+    agency = models.ForeignKey(Agency, on_delete=models.CASCADE, related_name="lead_channels")
+    code = models.SlugField("código", max_length=30, help_text="O nome que a rotina usa (ex.: julia). Não mude depois de usar.")
+    name = models.CharField("nome", max_length=80)
+    routine_only = models.BooleanField(
+        "só a rotina usa", default=False,
+        help_text="Marcado (conta oficial e Julia): só a rotina dos leads usa este canal; a recrutadora não escolhe.")
+    asks_account = models.BooleanField("pede a conta de TikTok usada", default=False)
+    detail_required = models.BooleanField("pede o detalhe da origem (obrigatório)", default=False)
+    detail_label = models.CharField("como pedir o detalhe", max_length=80, blank=True, help_text="Ex.: Quem indicou")
+    active = models.BooleanField("ativo", default=True)
+    order = models.PositiveSmallIntegerField("ordem", default=0)
+
+    class Meta:
+        unique_together = [("agency", "code")]
+        ordering = ["order", "name"]
+        verbose_name = "canal de origem dos leads"
+        verbose_name_plural = "canais de origem dos leads"
+
+    def __str__(self):
+        return self.name
+
+
+class Lead(models.Model):
+    """Pessoa que a Hera tenta trazer como criador. A análise de perfil pertence ao lead (não ao atendimento)."""
+
+    agency = models.ForeignKey(Agency, on_delete=models.CASCADE, related_name="leads")
+    username = models.CharField("@ do TikTok", max_length=120, blank=True,
+                                help_text="Sempre com @, em minúsculas. Vazio só enquanto o criador não tem TikTok.")
+    instagram = models.CharField("@ do Instagram", max_length=120, blank=True)
+    name = models.CharField("nome", max_length=160, blank=True)
+    link = models.URLField("link do perfil", max_length=300, blank=True)
+    potential = models.CharField("potencial do perfil", max_length=12, choices=LEAD_POTENTIAL, blank=True)
+    potential_reason = models.CharField("motivo do potencial", max_length=300, blank=True)
+    niche = models.CharField("nicho", max_length=120, blank=True)
+    followers = models.PositiveIntegerField("seguidores", null=True, blank=True)
+    does_live = models.BooleanField("já faz live", null=True, blank=True)
+    profile_analyzed_on = models.DateField("perfil analisado em", null=True, blank=True)
+    # Recrutadora do atendimento atual. Serve ao RLS do telefone e das observações (web/migrations/0027).
+    current_recruiter = models.ForeignKey(User, null=True, blank=True, on_delete=models.SET_NULL, related_name="+",
+                                          verbose_name="recrutadora atual")
+    agenciado_on = models.DateField("agenciado em", null=True, blank=True)
+    creator = models.ForeignKey(Creator, null=True, blank=True, on_delete=models.SET_NULL, related_name="leads",
+                                verbose_name="criador da Hera")
+    created_by = models.ForeignKey(User, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        verbose_name = "lead"
+        verbose_name_plural = "leads"
+        constraints = [
+            models.UniqueConstraint(Lower("username"), "agency", condition=~models.Q(username=""),
+                                    name="crm_lead_username_unico"),
+            models.UniqueConstraint(Lower("instagram"), "agency", condition=~models.Q(instagram=""),
+                                    name="crm_lead_instagram_unico"),
+        ]
+
+    def __str__(self):
+        return self.username or f"Instagram {self.instagram}"
+
+    @property
+    def handle(self):
+        return self.username or (f"{self.instagram} (Instagram)" if self.instagram else "—")
+
+
+class LeadContact(models.Model):
+    """Telefone do lead (dado pessoal): só a recrutadora que atende e a sócia leem (RLS em web/migrations/0027)."""
+
+    agency = models.ForeignKey(Agency, on_delete=models.CASCADE)
+    lead = models.OneToOneField(Lead, on_delete=models.CASCADE, related_name="contact")
+    whatsapp = models.CharField("WhatsApp", max_length=20, blank=True, help_text="Só dígitos, com DDD, sem o 55.")
+    updated_at = models.DateTimeField(auto_now=True)
+
+    @property
+    def incomplete(self):
+        return bool(self.whatsapp) and len(self.whatsapp) < 10
+
+
+class LeadAttendance(models.Model):
+    """Uma tentativa de conversão do lead. O primeiro atendimento nunca é apagado e define a origem inicial."""
+
+    ORIGIN = [("rotina", "Rotina (conta oficial)"), ("julia", "Julia"), ("recrutadora", "Recrutadora")]
+    OPENED = [("novo", "Lead novo"), ("assumido", "Assumido de outra recrutadora"),
+              ("reaberto", "Voltou pela rotina"), ("socia", "Reaberto pela sócia")]
+    END = [("agenciado", "Agenciado"), ("liberado", "Liberado (outra pessoa assumiu)"), ("encerrado", "Encerrado")]
+
+    agency = models.ForeignKey(Agency, on_delete=models.CASCADE)
+    lead = models.ForeignKey(Lead, on_delete=models.CASCADE, related_name="attendances")
+    channel = models.ForeignKey(LeadChannel, on_delete=models.PROTECT, related_name="+", verbose_name="canal de origem")
+    origin = models.CharField("originado por", max_length=12, choices=ORIGIN)
+    originated_by = models.ForeignKey(User, null=True, blank=True, on_delete=models.SET_NULL, related_name="+",
+                                      help_text="Quando quem originou foi uma recrutadora.")
+    recruiter = models.ForeignKey(User, on_delete=models.PROTECT, related_name="lead_attendances", verbose_name="recrutadora")
+    account_used = models.CharField("conta de TikTok usada", max_length=120, blank=True)
+    origin_detail = models.CharField("detalhe da origem", max_length=200, blank=True)
+    opened_as = models.CharField(max_length=10, choices=OPENED, default="novo")
+    started_on = models.DateField("iniciado em")
+    ended_on = models.DateField("encerrado em", null=True, blank=True)
+    end_reason = models.CharField("motivo do encerramento", max_length=10, choices=END, blank=True)
+    freed_on = models.DateField("ficou livre em", null=True, blank=True)
+    # campos da recrutadora
+    status = models.CharField(max_length=20, choices=LEAD_STATUS, default="novo")
+    status_since = models.DateField("status desde")
+    last_activity_at = models.DateTimeField("última atividade da recrutadora", null=True, blank=True)
+    next_step = models.CharField("próximo passo", max_length=300, blank=True)
+    next_contact_on = models.DateField("próximo contato", null=True, blank=True)
+    reached_conversation = models.BooleanField("chegou a conversar", default=False)
+    agenciado_confirmed = models.BooleanField("agenciado confirmado pela base de criadores", default=False)
+    # dados da rotina nesta tentativa (somente leitura na tela)
+    summary = models.TextField("resumo da conversa", blank=True)
+    qualified = models.BooleanField("qualificado", null=True, blank=True)
+    qualification = models.TextField("qualificação", blank=True)
+    best_time = models.CharField("melhor horário de contato", max_length=120, blank=True)
+    lead_on = models.DateField("lead em", null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["pk"]  # ordem das tentativas = ordem em que foram abertas (a data de início pode ser corrigida)
+        verbose_name = "atendimento de lead"
+        verbose_name_plural = "atendimentos de leads"
+        constraints = [models.UniqueConstraint(fields=["lead"], condition=models.Q(ended_on__isnull=True),
+                                               name="crm_lead_um_atendimento_aberto")]
+
+
+class LeadNote(models.Model):
+    """Observação da recrutadora: com data e autora; nunca se apaga nem se edita."""
+
+    agency = models.ForeignKey(Agency, on_delete=models.CASCADE)
+    lead = models.ForeignKey(Lead, on_delete=models.CASCADE, related_name="notes")
+    attendance = models.ForeignKey(LeadAttendance, null=True, blank=True, on_delete=models.SET_NULL, related_name="notes")
+    author = models.ForeignKey(User, on_delete=models.PROTECT, related_name="+")
+    body = models.TextField("observação")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at", "-pk"]
+
+
+class LeadEvent(models.Model):
+    """Histórico do lead: abertura e encerramento de atendimentos, status, próximo contato e as correções da sócia
+    (quem, quando, valor antigo e novo). Autor vazio = a rotina ou o sistema."""
+
+    agency = models.ForeignKey(Agency, on_delete=models.CASCADE)
+    lead = models.ForeignKey(Lead, on_delete=models.CASCADE, related_name="events")
+    attendance = models.ForeignKey(LeadAttendance, null=True, blank=True, on_delete=models.SET_NULL, related_name="events")
+    kind = models.CharField(max_length=30)
+    author = models.ForeignKey(User, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    old = models.CharField("antes", max_length=200, blank=True)
+    new = models.CharField("depois", max_length=200, blank=True)
+    at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-at", "-pk"]

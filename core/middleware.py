@@ -53,12 +53,15 @@ class AuditMiddleware:
             and response.status_code < 400
         ):
             agency = getattr(request, "agency", None)
+            skip = {"csrfmiddlewaretoken", "file"}  # sem arquivos
+            if request.path.startswith("/gestao/leads"):  # leads (16/12/2026): telefone e observações não vão para o log
+                skip |= {"whatsapp", "observacao"}
             AuditLog.objects.create(
                 agency=agency,
                 actor=request.user,
                 action=f"POST {request.resolver_match.url_name if request.resolver_match else request.path}",
                 target=request.path[:200],
-                detail={k: v for k, v in request.POST.items() if k not in ("csrfmiddlewaretoken", "file")}  # sem arquivos
+                detail={k: v for k, v in request.POST.items() if k not in skip}
                 if len(request.POST) < 40 else {},
             )
         return response

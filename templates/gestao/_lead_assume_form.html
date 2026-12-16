@@ -1,0 +1,11 @@
+{# Formulário "Assumir lead": o atendimento novo abre com o canal e a recrutadora de quem assume. #}
+<form method="post" action="{% url 'g_lead_assume' lead.pk %}" class="row" style="gap:6px;flex-wrap:wrap;margin-top:6px">{% csrf_token %}
+  {% if voltar %}<input type="hidden" name="voltar" value="{{ voltar }}">{% endif %}
+  <select name="canal_origem" required style="width:auto" aria-label="Canal que você vai usar">
+    <option value="">Canal que você vai usar</option>
+    {% for c in manual_channels %}<option value="{{ c.code }}" {% if d.canal_origem == c.code %}selected{% endif %}>{{ c.name }}</option>{% endfor %}
+  </select>
+  <input type="text" name="conta_usada" value="{{ d.conta_usada|default:'' }}" placeholder="Conta de TikTok usada (se for o caso)" maxlength="120" style="width:220px">
+  <input type="text" name="origem_detalhe" value="{{ d.origem_detalhe|default:'' }}" placeholder="Detalhe da origem (quem indicou, qual canal…)" maxlength="200" style="width:240px">
+  <button class="btn btn-sm btn-primary">Assumir lead</button>
+</form>

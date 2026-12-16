@@ -15,6 +15,10 @@ def hera_context(request):
         "unread_notifications": user.notifications.filter(read_at__isnull=True).count(),
         "agency": get_agency(user),
     })
+    if "recrutadora" in roles and ctx["agency"] is not None:  # leads (16/12/2026): contador de leads novos no menu
+        from crm.leads import new_count
+
+        ctx["hera_new_leads"] = new_count(user, ctx["agency"])
     creator = getattr(user, "creator", None) if not roles else None
     if creator is not None:
         from web.services import manager_contact

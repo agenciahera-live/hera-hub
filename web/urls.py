@@ -3,6 +3,7 @@ from django.views.generic import RedirectView
 
 from . import views_api as A
 from . import views_gestao as G
+from . import views_leads as L
 from . import views_streamer as V
 
 urlpatterns = [
@@ -73,6 +74,15 @@ urlpatterns = [
     path("api/importacao/backstage/", A.import_backstage, name="api_import_backstage"),
     path("api/importacao/campanhas/", A.import_campaigns, name="api_import_campaigns"),
     path("api/importacao/campanhas/pendentes/", A.campaigns_pending, name="api_campaigns_pending"),
+    path("api/importacao/leads/", A.leads, name="api_leads"),
+    # leads de recrutamento (16/12/2026)
+    path("gestao/leads/", L.mine, name="g_leads"),
+    path("gestao/leads/livres/", L.free, name="g_leads_free"),
+    path("gestao/leads/novo/", L.new, name="g_lead_new"),
+    path("gestao/leads/painel/", L.panel, name="g_leads_panel"),
+    path("gestao/leads/exportar/", L.export, name="g_leads_export"),
+    path("gestao/leads/<int:pk>/", L.detail, name="g_lead"),
+    path("gestao/leads/<int:pk>/assumir/", L.assume, name="g_lead_assume"),
     path("gestao/importar/", G.imports, name="g_imports"),
     path("gestao/importar/chave/", G.import_key, name="g_import_key"),
     path("gestao/importar/<int:pk>/", G.import_preview, name="g_import_preview"),

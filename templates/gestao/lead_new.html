@@ -1,0 +1,38 @@
+{% extends "gestao/base.html" %}
+{% block title %}Adicionar lead · Hera{% endblock %}
+{% block content %}
+<div class="row between page-head"><div><h1>Adicionar lead</h1>
+  <p class="page-sub">Para criadores que você encontrou por conta própria. Conta oficial e Julia chegam sozinhos pela rotina.</p></div>
+  <a class="btn btn-sm" href="{% url 'g_leads' %}">Meus leads</a></div>
+
+{% if error %}<ul class="messages"><li class="error">{{ error }}</li></ul>{% endif %}
+
+{% if existing %}
+<section class="card" style="border-left:4px solid var(--pink)">
+  <h2>Este lead já existe: nada foi criado</h2>
+  <p><b>{{ existing.handle }}</b> · {{ info.texto }}</p>
+  {% if info.situacao == 'livre' %}
+    <p><small>Ao assumir, o atendimento antigo é encerrado, um novo abre com você e o canal escolhido abaixo, e quem atendia antes recebe um aviso. As observações antigas continuam visíveis para você.</small></p>
+    {% include "gestao/_lead_assume_form.html" with lead=existing d=d %}
+  {% endif %}
+</section>
+{% endif %}
+
+<form method="post" class="card grid-2" style="align-items:end">{% csrf_token %}
+  <div><label for="f-usuario">@ do TikTok *</label><input id="f-usuario" type="text" name="usuario" value="{{ d.usuario }}" placeholder="@exemplo" maxlength="120"></div>
+  <div><label for="f-ig">@ do Instagram (se ainda não tiver TikTok)</label><input id="f-ig" type="text" name="instagram" value="{{ d.instagram }}" placeholder="@exemplo" maxlength="120"></div>
+  <div><label for="f-nome">Nome</label><input id="f-nome" type="text" name="nome" value="{{ d.nome }}" maxlength="160"></div>
+  <div><label for="f-wa">WhatsApp (com DDD)</label><input id="f-wa" type="tel" name="whatsapp" value="{{ d.whatsapp }}" placeholder="61999990000" maxlength="20" autocomplete="off"></div>
+  <div><label for="f-canal">Canal de origem *</label>
+    <select id="f-canal" name="canal_origem" required><option value="">Escolha</option>
+      {% for c in manual_channels %}<option value="{{ c.code }}" {% if d.canal_origem == c.code %}selected{% endif %}>{{ c.name }}</option>{% endfor %}</select></div>
+  <div><label for="f-conta">Conta de TikTok usada (quando o canal for a sua conta)</label><input id="f-conta" type="text" name="conta_usada" value="{{ d.conta_usada }}" maxlength="120"></div>
+  <div style="grid-column:1/-1"><label for="f-det">Detalhe da origem (quem indicou; qual canal, se “Outro”)</label><input id="f-det" type="text" name="origem_detalhe" value="{{ d.origem_detalhe }}" maxlength="200"></div>
+  <div><label for="f-pot">Potencial do perfil</label>
+    <select id="f-pot" name="perfil_potencial"><option value="">Sem análise</option>{% for k, l in potentials %}<option value="{{ k }}" {% if d.perfil_potencial == k %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></div>
+  <div><label for="f-mot">Por quê (uma linha)</label><input id="f-mot" type="text" name="perfil_motivo" value="{{ d.perfil_motivo }}" maxlength="300" placeholder="Ex.: mostra o rosto, rotina de casa, 3 mil seguidores"></div>
+  <div style="grid-column:1/-1"><label for="f-obs">Observação inicial</label><textarea id="f-obs" name="observacao" rows="3" maxlength="4000">{{ d.observacao }}</textarea></div>
+  <div style="grid-column:1/-1"><button class="btn btn-primary">Cadastrar lead</button>
+    <small class="muted">Se o @ já existir, o hub mostra de quem é e não cria nada.</small></div>
+</form>
+{% endblock %}

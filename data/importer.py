@@ -414,6 +414,10 @@ def _commit(batch, recalc=True):
     batch.status = "committed"
     batch.committed_at = timezone.now()
     batch.save(update_fields=["status", "committed_at"])
+    if batch.kind == "backstage":  # leads (16/12/2026): o @ de um lead que aparece como criador vira agenciado
+        from crm.leads import link_creators
+
+        link_creators(agency, touched)
     if recalc:
         from .engine import recalculate
 
@@ -468,6 +472,9 @@ def _revert(batch, recalc=True):
         c = Creator.objects.filter(pk=cid).first()
         if c and not c.snapshots.exists() and not c.task_results.exists() and c.user_id is None:
             touched.discard(cid)
+            from crm.leads import unlink_creator
+
+            unlink_creator(cid)  # o lead que a importação tinha marcado como agenciado volta a como estava
             c.delete()
     batch.status = "reverted"
     batch.reverted_at = timezone.now()
