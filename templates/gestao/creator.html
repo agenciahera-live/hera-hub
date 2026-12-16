@@ -25,7 +25,7 @@
   {% if c.track %}<span class="chip gray">{{ c.get_track_display }}</span>{% endif %}{% if c.niche %}<span class="chip gray">{{ c.get_niche_display }}</span>{% endif %}{% if c.does_battles == 'nao' %}<span class="chip gray">não faz batalha</span>{% endif %}</div>
 {% with sem_live=phase.detail|slice:":8" %}{% if phase.detail and sem_live != "Sem LIVE" or week %}<p class="head-notes"><small>{% if phase.detail and sem_live != "Sem LIVE" %}{{ phase.detail }} {% endif %}
   {% if week %}Semana de {{ week.week.start|date:"d/m" }} a {{ week.week.end|date:"d/m" }}: {{ week.week.diamonds|intbr }} 💎{% if week.pct is not None %} ({% if week.pct >= 0 %}+{% endif %}{{ week.pct }}% contra o normal de {{ week.base|intbr }}){% endif %}, {{ week.week.hours|hours }}h, {{ week.week.valid_days }} dias válidos.{% endif %}</small></p>{% endif %}{% endwith %}
-{% if covering %}<ul class="messages"><li><b>Você está cobrindo esta carteira hoje</b>{% if manager %}: {{ manager.get_full_name|default:manager.email }} avisou que não trabalha{% endif %}. Você pode enviar as mensagens, marcar “Enviei”, registrar a resposta e anotar. O resto da ficha é só para leitura, e o acesso termina hoje.</li></ul>{% endif %}
+{% if covering %}<ul class="messages"><li><b>Você está cobrindo esta carteira hoje</b>{% if manager %}: {% firstof manager.get_full_name manager.email "—" %} avisou que não trabalha{% endif %}. Você pode enviar as mensagens, marcar “Enviei”, registrar a resposta e anotar. O resto da ficha é só para leitura, e o acesso termina hoje.</li></ul>{% endif %}
 <nav class="tabs">
   <a href="?tab=visao" class="{% if tab == 'visao' %}on{% endif %}">Visão geral</a>
   <a href="?tab=1a1" class="{% if tab == '1a1' %}on{% endif %}">1:1 e plano de ação</a>
@@ -120,7 +120,7 @@
     {% endif %}
     <div class="tl-filters" role="tablist" aria-label="Filtrar a linha do tempo">{% for k, l in timeline_filters %}<button type="button" class="btn btn-sm" :class="f === '{{ k }}' && 'on'" @click="f = '{{ k }}'">{{ l }}</button>{% endfor %}</div>
     {% if reminders %}<ul class="list tl-reminders" x-show="f === 'tudo' || f === 'lembrete'">{% for r in reminders %}<li class="row between" style="gap:8px">
-      <span><span class="tl-tag k-lembrete">Lembrete{% if r.due_date < today %} vencido{% elif r.due_date == today %} para hoje{% endif %}</span> {% if r.due_date <= today %}🔔{% else %}⏰{% endif %} <b>{{ r.due_date|date:"d/m" }}</b> · {{ r.text }}<br><small class="muted">criado{% if r.author %} por {{ r.author.first_name|default:r.author.email }}{% endif %} em {{ r.created_at|sp:"%d/%m" }}</small></span>
+      <span><span class="tl-tag k-lembrete">Lembrete{% if r.due_date < today %} vencido{% elif r.due_date == today %} para hoje{% endif %}</span> {% if r.due_date <= today %}🔔{% else %}⏰{% endif %} <b>{{ r.due_date|date:"d/m" }}</b> · {{ r.text }}<br><small class="muted">criado{% if r.author %} por {% firstof r.author.first_name r.author.email "—" %}{% endif %} em {{ r.created_at|sp:"%d/%m" }}</small></span>
       {% if can_edit %}<form method="post" action="{% url 'g_creator_action' c.pk %}">{% csrf_token %}<input type="hidden" name="a" value="reminder_done"><input type="hidden" name="reminder" value="{{ r.pk }}"><input type="hidden" name="next" value="?tab=visao#linha-do-tempo"><button class="btn btn-sm">Concluir</button></form>{% endif %}</li>{% endfor %}</ul>{% endif %}
     <ul class="list tl" style="margin-top:6px">{% for e in timeline %}<li x-show="f === 'tudo' || f === '{{ e.filter_key }}'">{% if e.label %}<span class="tl-tag k-{{ e.kind }}">{{ e.label }}</span> {% endif %}{{ e.icon }} <b>{{ e.title }}</b>{% if e.detail %}<br><small>{{ e.detail|truncatechars:300|linebreaksbr }}</small>{% endif %}{% if e.original %}<details><summary><small>ver o texto pronto (antes da edição)</small></summary><small>{{ e.original|linebreaksbr }}</small></details>{% endif %}<br><small class="muted">{{ e.when|sp }}{% if e.author_name %} · {{ e.author_name }}{% endif %}</small></li>{% empty %}<li class="empty">Nada registrado ainda.</li>{% endfor %}</ul>
   </section>
@@ -139,7 +139,7 @@
       {% if not c.first_live_at %}<label>Data combinada para a 1ª LIVE</label><input type="date" name="first_live_planned" value="{{ c.first_live_planned|date:'Y-m-d' }}" style="max-width:170px">{% endif %}
       {% if not partner_only %}{# recrutadora e Indique e ganhe são da Hera (etapa 6) #}
       <label>Recrutadora</label>
-      <select name="recruited_by"><option value="">Não informada</option>{% for r in recruiters %}<option value="{{ r.pk }}" {% if c.recruited_by_id == r.pk %}selected{% endif %}>{{ r.get_full_name|default:r.email }}</option>{% endfor %}</select>
+      <select name="recruited_by"><option value="">Não informada</option>{% for r in recruiters %}<option value="{{ r.pk }}" {% if c.recruited_by_id == r.pk %}selected{% endif %}>{% firstof r.get_full_name r.email "—" %}</option>{% endfor %}</select>
       <label>Indicado por (@ de um criador da Hera)</label><input type="text" name="referred_by" value="{% if referred_by %}@{{ referred_by }}{% endif %}" placeholder="@ de quem indicou, se houver" autocapitalize="none">
       {% endif %}
       <label>Aniversário (dia e mês)</label>
@@ -148,7 +148,7 @@
     </form>
     {% else %}
     <ul class="list"><li><small>Trilha: {{ c.get_track_display|default:"não definida" }}</small></li><li><small>Nicho: {{ c.get_niche_display|default:"—" }}</small></li>
-      <li><small>Recrutadora: {% if c.recruited_by %}{{ c.recruited_by.get_full_name|default:c.recruited_by.email }}{% else %}—{% endif %}</small></li>
+      <li><small>Recrutadora: {% if c.recruited_by %}{% firstof c.recruited_by.get_full_name c.recruited_by.email "—" %}{% else %}—{% endif %}</small></li>
       <li><small>Indicado por: {% if referred_by %}@{{ referred_by }}{% else %}—{% endif %}</small></li></ul>
     {% endif %}
     {% if referred and not partner_only %}<p style="margin-top:8px"><small>Indicou: {% for h in referred %}@{{ h }}{% if not forloop.last %}, {% endif %}{% endfor %}</small></p>{% endif %}
@@ -159,7 +159,7 @@
     {% else %}<p style="margin:0"><small class="muted">Ainda não preencheu o “Sobre mim” no Perfil do app.</small></p>{% endif %}
   </section>{% endif %}
   <section class="card"><h2>Campanha do momento</h2>
-    {% if campaign_pick %}{% if campaign_pick.campaign %}<p><b>{{ campaign_pick.campaign.name }}</b><br><small>Escolhida por {{ campaign_pick.picked_by.first_name|default:campaign_pick.picked_by.email|default:"a gestão" }} em {{ campaign_pick.picked_at|date:"d/m" }}. A escolha da gestão vence a sugestão do app.</small></p>
+    {% if campaign_pick %}{% if campaign_pick.campaign %}<p><b>{{ campaign_pick.campaign.name }}</b><br><small>Escolhida por {% firstof campaign_pick.picked_by.first_name campaign_pick.picked_by.email "a gestão" %} em {{ campaign_pick.picked_at|date:"d/m" }}. A escolha da gestão vence a sugestão do app.</small></p>
       {% else %}<p><small>Nenhuma campanha do momento por escolha da gestão ({{ campaign_pick.picked_at|date:"d/m" }}).</small></p>{% endif %}
     {% elif campaign_auto %}<p><b>{{ campaign_auto.item.c.name }}</b><br><small>Sugestão do app: {{ campaign_auto.why }}.</small></p>
     {% else %}<p><small>Nenhuma campanha de foco vale para este criador agora.</small></p>{% endif %}
@@ -185,7 +185,7 @@
     <p style="margin:0 0 4px"><b>Pelos números</b> <small class="muted">(última semana completa)</small></p>
     <ul class="list">{% for s in risk.numbers %}<li><small>📉 {{ s }}</small></li>{% empty %}<li><small class="muted">{% if risk.readable %}Nenhum.{% else %}Ainda sem leitura diária nas últimas 4 semanas: os sinais pelos números voltam quando houver.{% endif %}</small></li>{% endfor %}</ul>
     <p style="margin:8px 0 4px"><b>Pela conversa</b> <small class="muted">(valem 30 dias)</small></p>
-    <ul class="list">{% for s in risk.talk %}<li><small>💬 {{ s.get_kind_display }} · {{ s.created_at|date:"d/m" }}{% if s.author %} · {{ s.author.first_name|default:s.author.email }}{% endif %}{% if s.note %} · “{{ s.note }}”{% endif %}</small></li>{% empty %}<li><small class="muted">Nenhum marcado.</small></li>{% endfor %}</ul>
+    <ul class="list">{% for s in risk.talk %}<li><small>💬 {{ s.get_kind_display }} · {{ s.created_at|date:"d/m" }}{% if s.author %} · {% firstof s.author.first_name s.author.email "—" %}{% endif %}{% if s.note %} · “{{ s.note }}”{% endif %}</small></li>{% empty %}<li><small class="muted">Nenhum marcado.</small></li>{% endfor %}</ul>
     {% if can_edit %}<form method="post" action="{% url 'g_creator_action' c.pk %}" class="row" style="gap:6px;flex-wrap:wrap;margin-top:8px">{% csrf_token %}<input type="hidden" name="a" value="risk_signal"><input type="hidden" name="next" value="?tab=visao">
       <select name="kind" aria-label="Sinal">{% for v, l in risk_kinds %}<option value="{{ v }}">{{ l }}</option>{% endfor %}</select>
       <input type="text" name="note" placeholder="O que aconteceu (opcional)" maxlength="240" style="flex:1;min-width:160px">
@@ -226,7 +226,7 @@
       <p><small class="muted">Aulas do YouTube: começou = primeiro play no app; concluída = quase todo o vídeo assistido. Outros links: começou = tocou em “Assistir a aula”; concluída = o criador marcou.</small></p>
     </details>
     <h3 style="margin-top:0">Aula que aparece no app</h3>
-    {% if lesson_pick %}<p><b>{{ lesson_pick.lesson.title }}</b><br><small>Escolhida por {{ lesson_pick.picked_by.first_name|default:lesson_pick.picked_by.email|default:"a gestão" }} em {{ lesson_pick.picked_at|date:"d/m" }}. A escolha da gestão vence a sugestão automática.</small></p>
+    {% if lesson_pick %}<p><b>{{ lesson_pick.lesson.title }}</b><br><small>Escolhida por {% firstof lesson_pick.picked_by.first_name lesson_pick.picked_by.email "a gestão" %} em {{ lesson_pick.picked_at|date:"d/m" }}. A escolha da gestão vence a sugestão automática.</small></p>
     {% elif academy_auto %}<p><b>{{ academy_auto.lesson.title }}</b><br><small>Sugestão automática{% if academy_auto.by == "ponto" %}: {{ academy_auto.why|lower }}{% else %}: próxima aula aberta que ainda não foi vista{% endif %}.</small></p>
     {% else %}<p><small>Nenhuma aula aberta para sugerir.</small></p>{% endif %}
     {% if can_edit and academy_open %}<form method="post" action="{% url 'g_creator_action' c.pk %}" class="row" style="gap:8px;flex-wrap:wrap">{% csrf_token %}<input type="hidden" name="a" value="lesson_pick"><input type="hidden" name="next" value="?tab=visao">
@@ -250,7 +250,7 @@
   <div class="row" style="gap:12px;flex-wrap:wrap">
     <div><label>Data</label><input type="date" name="date" value="{{ today|date:'Y-m-d' }}" style="max-width:200px"></div>
     <div><label>Canal</label><select name="channel" required><option value="">Escolha</option>{% for v, l in channels %}<option value="{{ v }}">{{ l }}</option>{% endfor %}</select></div>
-    <div><label>Quem conduziu</label><select name="conducted_by">{% for u in conductors %}<option value="{{ u.pk }}" {% if u.pk == request.user.pk %}selected{% endif %}>{{ u.get_full_name|default:u.email }}</option>{% endfor %}</select></div>
+    <div><label>Quem conduziu</label><select name="conducted_by">{% for u in conductors %}<option value="{{ u.pk }}" {% if u.pk == request.user.pk %}selected{% endif %}>{% firstof u.get_full_name u.email "—" %}</option>{% endfor %}</select></div>
   </div>
   <label>1. Performance <small class="muted">(preenchido pelo sistema; a média de espectadores ainda não chega na leitura)</small></label><textarea name="b1">{{ b1_default }}</textarea>
   <label>2. Constância e agenda</label><textarea name="b2" placeholder="Dias que fez LIVE, falhas, atrasos"></textarea>
@@ -273,7 +273,7 @@
   <section class="card"><h2>Histórico de 1:1</h2>
   {% for o in items %}
     <details style="padding:8px 0;border-top:1px solid var(--border)"><summary>{{ o.date|date:"d/m/Y" }} · {{ o.get_channel_display|default:"canal não informado" }} · Tier {{ o.tier_at|default:"—" }} {% if o.complete %}<span class="pill cyan">completo</span>{% else %}<span class="pill pink">incompleto</span>{% endif %}</summary>
-      <p><small>Conduziu: {{ o.conductor.get_full_name|default:o.conductor.email|default:"—" }} · {% if o.print_saved %}✅ print guardado no drive{% else %}⬜ print não guardado{% endif %}{% if not o.complete %} · falta: {{ o.missing|join:", " }}{% endif %}</small></p>
+      <p><small>Conduziu: {% firstof o.conductor.get_full_name o.conductor.email "—" %} · {% if o.print_saved %}✅ print guardado no drive{% else %}⬜ print não guardado{% endif %}{% if not o.complete %} · falta: {{ o.missing|join:", " }}{% endif %}</small></p>
       <p><b>1.</b> {{ o.b1_performance }}</p><p><b>2.</b> {{ o.b2_constancia }}</p><p><b>3.</b> {{ o.b3_qualidade }}</p><p><b>4.</b> {{ o.b4_monetizacao }}</p><p><b>5.</b> {{ o.b5_dificuldades }}</p>
       <p><b>6.</b></p><ul>{% for a in o.actions.all %}<li>{% if a.done %}✅{% else %}⬜{% endif %} {{ a.action }} · {{ a.owner }} · {{ a.due_date|date:"d/m" }}</li>{% endfor %}</ul>
       <p><b>7.</b> Próximo: {{ o.b7_next_date|date:"d/m/Y"|default:"—" }}</p>
@@ -324,7 +324,7 @@
   {% if placar.total %}<p><small>{{ placar.total }} batalha{{ placar.total|pluralize }}: {{ placar.venceu }} vitória{{ placar.venceu|pluralize }}, {{ placar.perdeu }} derrota{{ placar.perdeu|pluralize }}, {{ placar.empate }} empate{{ placar.empate|pluralize }}.</small></p>{% endif %}
   <ul class="list">{% for r in records %}<li><b>{{ r.date|date:"d/m/Y" }}</b> · {{ r.get_result_display }} · {{ r.rounds }} round{{ r.rounds|pluralize }}{% if r.diamonds is not None %} · {{ r.diamonds|intbr }}{% if r.opponent_diamonds is not None %} x {{ r.opponent_diamonds|intbr }}{% endif %} 💎{% endif %}
     {% if r.opponent %}<br><small>Oponente: {{ r.opponent }}</small>{% endif %}{% if r.note %}<br><small>{{ r.note|linebreaksbr }}</small>{% endif %}
-    <br><small class="muted">registrado por {{ r.author.first_name|default:r.author.email }} em {{ r.created_at|sp:"%d/%m" }}</small></li>{% empty %}<li class="empty">Nenhuma batalha registrada.</li>{% endfor %}</ul>
+    <br><small class="muted">registrado por {% firstof r.author.first_name r.author.email "—" %} em {{ r.created_at|sp:"%d/%m" }}</small></li>{% empty %}<li class="empty">Nenhuma batalha registrada.</li>{% endfor %}</ul>
 </section>
 </div>
 </div>
@@ -405,7 +405,7 @@
   <section class="card"><h2>Pedidos às sócias</h2>
     <ul class="list">{% for r in cq.requests %}<li><b>{{ r.get_kind_display }}:</b> {{ r.title }}{% if r.month %} · {{ r.month|date:"m/Y" }}{% endif %}{% if r.diamonds %} · {{ r.diamonds|intbr }} 💎{% endif %}
       {% if r.approval.decided_at %}<span class="pill {% if r.approval.decision == 'aprovar' %}cyan{% else %}gray{% endif %}">{{ r.approval.decision_label }}</span>{% else %}<span class="pill pink">Esperando as sócias</span>{% endif %}
-      <br><small class="muted">{{ r.requested_by.first_name|default:r.requested_by.email|default:"—" }} · {{ r.requested_at|sp:"%d/%m/%Y" }}{% if r.approval.decision_note %} · sócias: “{{ r.approval.decision_note }}”{% endif %}</small></li>
+      <br><small class="muted">{% firstof r.requested_by.first_name r.requested_by.email "—" %} · {{ r.requested_at|sp:"%d/%m/%Y" }}{% if r.approval.decision_note %} · sócias: “{{ r.approval.decision_note }}”{% endif %}</small></li>
     {% empty %}<li class="empty">Nenhum pedido.</li>{% endfor %}</ul>
   </section>
   <section class="card" id="cq-indique"><h2>Fora do Indique e ganhe</h2>

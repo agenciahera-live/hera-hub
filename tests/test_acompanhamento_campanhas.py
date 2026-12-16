@@ -130,6 +130,16 @@ class AcompanhamentoTests(TestCase):
         with system_context():
             self.assertTrue(Campaign.objects.get(pk=outra.pk).do_not_offer)
 
+    def test_painel_abre_quando_quem_avaliou_foi_apagado(self):
+        """Erro 500 em produção em 16/12/2026: campanha avaliada por um login que depois foi apagado (approved_by vazio)."""
+        with system_context():
+            Campaign.objects.create(agency=self.ag, name="Sem Avaliadora Demo", rules="-", start=TERCA, end=TERCA,
+                                    approval="aprovada", approved_by=None, approved_at=timezone.now())
+        self.client.force_login(self.admin)
+        tela = self.client.get(reverse("g_panel"))
+        self.assertEqual(tela.status_code, 200)
+        self.assertContains(tela, "Sem Avaliadora Demo")
+
     # ------------------------------------------------------------ listas da gestão
     def test_tres_listas_so_da_carteira_e_sem_ranking(self):
         with system_context():

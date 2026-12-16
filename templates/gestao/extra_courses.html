@@ -46,7 +46,7 @@
 <section class="card"><h2>Lotes liberados</h2>
   <ul class="list">{% for b in batches %}<li class="row between" style="gap:8px;flex-wrap:wrap">
     <span><b>{{ b.course.title }}</b> · {{ b.description }} · {{ b.count }} criador{{ b.count|pluralize:"es" }}
-      <br><small class="muted">{{ b.created_by.first_name|default:b.created_by.email|default:"—" }} · {{ b.created_at|sp:"%d/%m/%Y" }}{% if b.undone_at %} · desfeito em {{ b.undone_at|sp:"%d/%m/%Y" }} por {{ b.undone_by.first_name|default:b.undone_by.email }}{% endif %}</small></span>
+      <br><small class="muted">{% firstof b.created_by.first_name b.created_by.email "—" %} · {{ b.created_at|sp:"%d/%m/%Y" }}{% if b.undone_at %} · desfeito em {{ b.undone_at|sp:"%d/%m/%Y" }} por {% firstof b.undone_by.first_name b.undone_by.email "—" %}{% endif %}</small></span>
     {% if not b.undone_at and is_admin or not b.undone_at and b.created_by_id == user.pk %}<form method="post">{% csrf_token %}<input type="hidden" name="a" value="undo"><input type="hidden" name="batch" value="{{ b.pk }}"><button class="btn btn-sm" title="O curso sai do app de quem recebeu neste lote. As aulas assistidas ficam.">Desfazer</button></form>{% endif %}
   </li>{% empty %}<li class="empty">Nenhum lote ainda.</li>{% endfor %}</ul>
 </section>

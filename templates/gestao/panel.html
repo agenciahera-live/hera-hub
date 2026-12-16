@@ -14,7 +14,7 @@
     <tr>
       <td><b>{{ ap.get_kind_display }}</b>{% if ap.creator %}: <a href="{% url 'g_creator' ap.creator.pk %}">@{{ ap.creator.username }}</a>{% endif %}
         {% if ap.reason %}<br><small>{{ ap.reason }}</small>{% endif %}{% if ap.note %}<br><small class="muted">“{{ ap.note }}”</small>{% endif %}</td>
-      <td><small>{{ ap.requested_by.get_full_name|default:ap.requested_by.email|default:"—" }}<br>{{ ap.requested_at|sp:"%d/%m às %H:%M" }}</small></td>
+      <td><small>{% firstof ap.requested_by.get_full_name ap.requested_by.email "—" %}<br>{{ ap.requested_at|sp:"%d/%m às %H:%M" }}</small></td>
       <td><form method="post" class="row" style="gap:6px;flex-wrap:wrap">{% csrf_token %}<input type="hidden" name="a" value="decide"><input type="hidden" name="approval" value="{{ ap.pk }}">
         <input type="text" name="note" placeholder="Observação (opcional)" maxlength="2000" style="min-width:180px;flex:1">
         {% for value, label in decisions|get:ap.kind %}<button class="btn btn-sm {% if value == 'encerrar' %}{% else %}btn-purple{% endif %}" name="decision" value="{{ value }}">{{ label }}</button>{% endfor %}
@@ -28,10 +28,10 @@
   {% if campaigns_waiting %}{% include "gestao/_new_campaigns_bulk.html" with campaigns=campaigns_waiting action="" mechanics=campaign_mechanics show_mine=False fid="camp-grupo" %}
   {% else %}<p class="empty">Nenhuma campanha esperando.</p>{% endif %}
   {% if campaigns_decided %}<details><summary><small>Avaliadas nos últimos 14 dias ({{ campaigns_decided|length }})</small></summary><ul class="list">{% for c in campaigns_decided %}
-    <li class="row between" style="gap:8px;flex-wrap:wrap"><small><b>{{ c.name }}</b> · {% if c.approval == 'recusada' %}não oferecer{% elif c.featured %}aprovada, no foco{% else %}aprovada{% endif %} · {{ c.approved_at|sp:"%d/%m às %H:%M" }} por {{ c.approved_by.first_name|default:c.approved_by.email|default:"—" }}</small>
+    <li class="row between" style="gap:8px;flex-wrap:wrap"><small><b>{{ c.name }}</b> · {% if c.approval == 'recusada' %}não oferecer{% elif c.featured %}aprovada, no foco{% else %}aprovada{% endif %} · {{ c.approved_at|sp:"%d/%m às %H:%M" }} por {% firstof c.approved_by.first_name c.approved_by.email "—" %}</small>
       <form method="post" style="display:inline">{% csrf_token %}<input type="hidden" name="a" value="campaign_reopen"><input type="hidden" name="campaign" value="{{ c.pk }}"><button class="btn btn-sm" title="A campanha sai do app e do foco e volta para avaliação">Reabrir</button></form></li>{% endfor %}</ul></details>{% endif %}
   {% if decided %}<details><summary><small>Últimas decisões</small></summary><ul class="list">{% for ap in decided %}
-    <li><small><b>{{ ap.decision_label }}</b> · {% if ap.creator %}@{{ ap.creator.username }}{% else %}{{ ap.get_kind_display }}{% endif %} · {{ ap.decided_at|sp:"%d/%m" }} por {{ ap.decided_by.first_name|default:ap.decided_by.email }}{% if ap.decision_note %} · “{{ ap.decision_note }}”{% endif %}</small></li>{% endfor %}</ul></details>{% endif %}
+    <li><small><b>{{ ap.decision_label }}</b> · {% if ap.creator %}@{{ ap.creator.username }}{% else %}{{ ap.get_kind_display }}{% endif %} · {{ ap.decided_at|sp:"%d/%m" }} por {% firstof ap.decided_by.first_name ap.decided_by.email "—" %}{% if ap.decision_note %} · “{{ ap.decision_note }}”{% endif %}</small></li>{% endfor %}</ul></details>{% endif %}
 </section>
 
 {# ------------------------------------------------------------ Diamante em risco (passo 4.3) #}
@@ -85,9 +85,9 @@
     <tbody>{% for sc in draw %}
     <tr>
       <td><a href="{% url 'g_creator' sc.contact.creator.pk %}"><b>@{{ sc.contact.creator.username }}</b></a></td>
-      <td><small>{{ sc.manager.get_full_name|default:sc.manager.email|default:"—" }}<br>{{ sc.contact.sent_at|sp:"%d/%m às %H:%M" }}</small></td>
+      <td><small>{% firstof sc.manager.get_full_name sc.manager.email "—" %}<br>{{ sc.contact.sent_at|sp:"%d/%m às %H:%M" }}</small></td>
       <td><small>{{ sc.contact.template_code|default:"mensagem livre" }}</small>{% if sc.contact.edited %} <span class="pill gold">editada</span>{% endif %}{% if sc.contact.body %}<details><summary><small>ver texto</small></summary><pre class="msg">{{ sc.contact.body }}</pre></details>{% endif %}</td>
-      <td>{% if sc.result %}<span class="pill {% if sc.result == 'estava' %}cyan{% else %}pink{% endif %}">{{ sc.get_result_display }}</span><br><small>{{ sc.checked_by.first_name|default:sc.checked_by.email }} · {{ sc.checked_at|sp:"%d/%m" }}{% if sc.note %} · {{ sc.note }}{% endif %}</small>
+      <td>{% if sc.result %}<span class="pill {% if sc.result == 'estava' %}cyan{% else %}pink{% endif %}">{{ sc.get_result_display }}</span><br><small>{% firstof sc.checked_by.first_name sc.checked_by.email "—" %} · {{ sc.checked_at|sp:"%d/%m" }}{% if sc.note %} · {{ sc.note }}{% endif %}</small>
         {% else %}<form method="post" class="row" style="gap:6px;flex-wrap:wrap">{% csrf_token %}<input type="hidden" name="a" value="check"><input type="hidden" name="check" value="{{ sc.pk }}">
           <input type="text" name="note" placeholder="Observação (opcional)" maxlength="240" style="min-width:140px;flex:1">
           {% for value, label in results_choices %}<button class="btn btn-sm{% if value == 'estava' %} btn-purple{% endif %}" name="result" value="{{ value }}">{{ label }}</button>{% endfor %}
@@ -107,7 +107,7 @@
     <tbody>{% for x in edited.rows %}
     <tr>
       <td><a href="{% url 'g_creator' x.creator.pk %}"><b>@{{ x.creator.username }}</b></a></td>
-      <td><small>{{ x.user.get_full_name|default:x.user.email|default:"—" }}<br>{{ x.sent_at|sp:"%d/%m às %H:%M" }}</small></td>
+      <td><small>{% firstof x.user.get_full_name x.user.email "—" %}<br>{{ x.sent_at|sp:"%d/%m às %H:%M" }}</small></td>
       <td><small>{{ x.template_code|default:"mensagem livre" }}</small>{% for f in x.flags %} <span class="pill pink">⚠️ {{ f }}</span>{% endfor %}
         <details><summary><small>ver antes e depois</small></summary>
           <div class="grid-2"><div><small class="muted">Texto pronto</small><pre class="msg">{{ x.original_body }}</pre></div><div><small class="muted">Enviado</small><pre class="msg">{{ x.body }}</pre></div></div></details></td>
