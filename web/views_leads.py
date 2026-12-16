@@ -16,8 +16,9 @@ from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from core.models import AgencySettings, Membership, Role
+from crm import invites as I
 from crm import leads as L
-from crm.models import LEAD_POTENTIAL, LEAD_STATUS, Lead, LeadContact, LeadEvent, LeadNote
+from crm.models import LEAD_POTENTIAL, LEAD_STATUS, Lead, LeadContact, LeadEvent, LeadInvite, LeadNote
 from engage.models import Notification
 
 from .views_gestao import staff_required
@@ -28,6 +29,7 @@ EVENT_LABEL = {
     "liberado": "Atendimento liberado", "agenciado": "Agenciado(a)", "agenciado_desfeito": "Agenciado desfeito (importação desfeita)",
     "correcao_canal": "Correção do canal (sócia)", "correcao_recrutadora": "Troca de recrutadora (sócia)",
     "bloqueio_reaberto": "Bloqueio reaberto (sócia)", "perfil": "Análise do perfil ajustada (sócia)",
+    "convite_recebido": "Código de convite", "convite": "Convite de agência",
 }
 
 
@@ -149,6 +151,9 @@ def detail(request, pk):
             elif a == "reopen" and admin:
                 L.reopen_blocked(lead, request.user)
                 messages.success(request, "Lead reaberto: está livre para qualquer recrutadora.")
+            elif a == "invite":  # seção 4: a recrutadora registra o código de convite do lead dela
+                I.register_from_lead(lead, request.user, request.POST.get("codigo", ""))
+                messages.success(request, "Código registrado. Ele entra na fila Convites a enviar das sócias.")
             else:
                 raise Http404
         except L.LeadError as e:
@@ -168,8 +173,30 @@ def detail(request, pk):
         "can_assume": lead.sit == L.LIVRE and Role.RECRUTADORA in request.roles and not owner
         and not (att and not att.ended_on and att.recruiter_id == request.user.pk),
         "origin_label": L.origin_label(att) if att else "", "status_label": L.STATUS_LABEL,
+        # o RLS só devolve o convite para a sócia e para a recrutadora que atende (web/migrations/0029)
+        "invite": I.find(request.agency, lead.username) if lead.username and sees_private else None,
     })
     return render(request, "gestao/lead.html", ctx)
+
+
+# ================================================================== Convites a enviar (seção 4)
+@staff_required(Role.ADMIN)
+def invites(request):
+    if request.method == "POST":
+        inv = LeadInvite.objects.filter(agency=request.agency, pk=request.POST.get("convite") or 0).first()
+        if inv is None:
+            raise Http404
+        try:
+            I.mark(inv, request.user, request.POST.get("status", ""))
+        except L.LeadError as e:
+            messages.error(request, str(e))
+        else:
+            messages.success(request, f"{inv.username}: {I.STATUS_LABEL[inv.status]}." +
+                             (" A rotina avisa o criador no chat." if inv.status in I.DONE else ""))
+        return redirect("g_lead_invites")
+    ctx = _common(request, "lead_invites")
+    ctx.update({**I.queue(request.agency), "terms": I.FIXED_TERMS, "invite_status": I.STATUS_LABEL})
+    return render(request, "gestao/lead_invites.html", ctx)
 
 
 # ================================================================== Painel das sócias

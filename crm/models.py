@@ -1076,3 +1076,37 @@ class LeadEvent(models.Model):
 
     class Meta:
         ordering = ["-at", "-pk"]
+
+
+INVITE_STATUS = [("a_enviar", "A enviar"), ("enviado", "Enviado"), ("recusado", "Recusado"),
+                 ("codigo_invalido", "Código inválido")]
+
+
+class LeadInvite(models.Model):
+    """Convite de agência a enviar à mão no Backstage (seção 4 da especificação dos leads; regras em crm/invites.py).
+
+    Um por @ do TikTok. Fica ligado ao lead pelo @ (o código pode chegar antes do lead, pela Julia). O código só aparece
+    para as sócias e para a recrutadora que atende o lead (RLS em web/migrations/0029); a leitura da rotina não o devolve."""
+
+    agency = models.ForeignKey(Agency, on_delete=models.CASCADE, related_name="lead_invites")
+    username = models.CharField("@ do TikTok", max_length=120, help_text="Sempre com @, em minúsculas.")
+    code = models.CharField("código de convite", max_length=40)
+    channel_code = models.CharField("canal de origem", max_length=30, blank=True)
+    received_on = models.DateField("recebido em")
+    status = models.CharField(max_length=16, choices=INVITE_STATUS, default="a_enviar")
+    marked_at = models.DateTimeField("marcado em", null=True, blank=True, help_text="Quando foi marcado enviado, recusado ou código inválido.")
+    marked_by = models.ForeignKey(User, null=True, blank=True, on_delete=models.SET_NULL, related_name="+", verbose_name="marcado por")
+    notified_at = models.DateTimeField("criador avisado em", null=True, blank=True, help_text="A rotina avisou o criador no chat.")
+    created_by = models.ForeignKey(User, null=True, blank=True, on_delete=models.SET_NULL, related_name="+",
+                                   help_text="Vazio = veio da rotina.")
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["received_on", "pk"]
+        verbose_name = "convite de agência"
+        verbose_name_plural = "convites de agência"
+        constraints = [models.UniqueConstraint(Lower("username"), "agency", name="crm_leadinvite_username_unico")]
+
+    def __str__(self):
+        return f"{self.username} ({self.get_status_display()})"

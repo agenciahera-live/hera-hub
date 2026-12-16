@@ -55,7 +55,7 @@ class AuditMiddleware:
             agency = getattr(request, "agency", None)
             skip = {"csrfmiddlewaretoken", "file"}  # sem arquivos
             if request.path.startswith("/gestao/leads"):  # leads (16/12/2026): telefone e observações não vão para o log
-                skip |= {"whatsapp", "observacao"}
+                skip |= {"whatsapp", "observacao", "codigo"}  # e o código de convite (seção 4)
             AuditLog.objects.create(
                 agency=agency,
                 actor=request.user,

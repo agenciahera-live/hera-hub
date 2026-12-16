@@ -895,12 +895,15 @@ def panel(agency, start, end):
     from data import engine as E
     from engage.first_live import first_live
 
+    from .invites import sent_by_username
+
     st = _settings(agency)
     leads = decorate(list(with_attendances(Lead.objects.filter(agency=agency).select_related("creator"))), st)
+    sent = sent_by_username(agency)  # seção 4: convite enviado durante o atendimento conta para ele
     rows, by_channel, by_rec, by_pot = {}, {}, {}, {}
 
     def bump(d, k, field, n=1):
-        r = d.setdefault(k, {"atendidos": 0, "conversaram": 0, "agenciados": 0, "confirmados": 0, "dias": []})
+        r = d.setdefault(k, {"atendidos": 0, "conversaram": 0, "convites": 0, "agenciados": 0, "confirmados": 0, "dias": []})
         r[field] += n
         return r
 
@@ -910,10 +913,14 @@ def panel(agency, start, end):
                 continue
             keys = [(rows, (a.channel.name, recruiter_name(a.recruiter))), (by_channel, a.channel.name),
                     (by_rec, recruiter_name(a.recruiter)), (by_pot, POTENTIAL_LABEL.get(lead.potential, "Sem análise"))]
+            sent_on = sent.get(lead.username.lower()) if lead.username else None
+            invited = bool(sent_on and a.started_on <= sent_on and (a.ended_on is None or sent_on <= a.ended_on))
             for d, k in keys:
                 bump(d, k, "atendidos")
                 if a.reached_conversation:
                     bump(d, k, "conversaram")
+                if invited:
+                    bump(d, k, "convites")
                 if a.end_reason == "agenciado":
                     r = bump(d, k, "agenciados")
                     if a.agenciado_confirmed:
@@ -971,11 +978,14 @@ def panel(agency, start, end):
 
 def export_rows(agency):
     """Exportação das sócias (CSV)."""
+    from .models import LeadInvite
+
     st = _settings(agency)
     leads = decorate(list(with_attendances(Lead.objects.filter(agency=agency).select_related("contact"))), st)
+    invites = {i.username.lower(): i.get_status_display() for i in LeadInvite.objects.filter(agency=agency)}
     yield ["@ TikTok", "@ Instagram", "Nome", "WhatsApp", "Situação", "Status", "Canal", "Originado por", "Recrutadora",
            "Iniciado em", "Próximo contato", "Potencial", "Motivo do potencial", "Canal inicial", "Recrutadora inicial",
-           "Atendimentos", "Agenciado em", "Confirmado pela base de criadores"]
+           "Atendimentos", "Agenciado em", "Confirmado pela base de criadores", "Convite"]
     for l in leads:
         a, ini = l.att, l.first_att
         contact = getattr(l, "contact", None)
@@ -985,4 +995,4 @@ def export_rows(agency):
                a.next_contact_on.isoformat() if a and a.next_contact_on else "", POTENTIAL_LABEL.get(l.potential, ""),
                l.potential_reason, ini.channel.name if ini else "", recruiter_name(ini.recruiter) if ini else "",
                len(l.attendances.all()), l.agenciado_on.isoformat() if l.agenciado_on else "",
-               "sim" if a and a.agenciado_confirmed else ""]
+               "sim" if a and a.agenciado_confirmed else "", invites.get(l.username.lower(), "") if l.username else ""]

@@ -4,7 +4,7 @@ from django.contrib import admin
 
 from core.access import get_agency
 from core.models import Agency, AgencySettings, AuditLog, Membership, PartnerGroup
-from crm.models import AboutQuestion, Lead, LeadChannel, OnboardingItem, ReferralBand
+from crm.models import AboutQuestion, Lead, LeadChannel, LeadInvite, OnboardingItem, ReferralBand
 from data.models import GroupRule, ImportTemplate, TierRule
 from engage import models as M
 from engage.services import publish_announcement
@@ -340,6 +340,16 @@ class LeadAdmin(AgencyScopedAdmin):
 
     def has_delete_permission(self, request, obj=None):
         return request.user.is_superuser  # só as sócias
+
+
+@admin.register(LeadInvite)
+class LeadInviteAdmin(LeadAdmin):
+    """Só para apagar um convite (ex.: os de teste @teste_hub_...). O dia a dia fica em Gestão → Convites a enviar."""
+
+    list_display = ("username", "status", "channel_code", "received_on", "marked_at")
+    search_fields = ("username",)
+    fields = ("username", "status", "channel_code", "received_on", "marked_at", "notified_at")
+    readonly_fields = fields
 
 
 @admin.register(ImportTemplate)

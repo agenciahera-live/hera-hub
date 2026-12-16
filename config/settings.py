@@ -152,6 +152,7 @@ LOGGING = {
     "disable_existing_loggers": False,
     "handlers": {"console": {"class": "logging.StreamHandler"}},
     "root": {"handlers": ["console"], "level": "WARNING"},
+    "loggers": {"django.request": {"level": "ERROR"}},  # só o erro 500 com o detalhe; 403 e 404 não enchem o log
 }
 
 # Versão do termo LGPD exibido no primeiro acesso

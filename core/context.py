@@ -20,6 +20,10 @@ def hera_context(request):
         from crm.leads import new_count
 
         ctx["hera_new_leads"] = new_count(user, ctx["agency"])
+    if "admin" in roles and ctx["agency"] is not None:  # seção 4 dos leads: convites esperando envio no Backstage
+        from crm.invites import pending_count
+
+        ctx["hera_invites_pending"] = pending_count(ctx["agency"])
     creator = getattr(user, "creator", None) if not roles else None
     if creator is not None:
         from web.services import manager_contact

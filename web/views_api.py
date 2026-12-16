@@ -165,3 +165,87 @@ def leads(request):
         logger.exception("Porta de leads: erro ao gravar")
         return _fail(500, "Erro interno ao gravar os leads.")
     return _json({"ok": True, **out}, 200)
+
+
+def _key(request):
+    kind, _, token = request.headers.get("Authorization", "").partition(" ")
+    return port.key_for_token(token) if kind.lower() == "bearer" else None
+
+
+def _body(request):
+    import json
+
+    if len(request.body) > MAX_JSON_BYTES:
+        raise ValueError("Envio grande demais. Mande em partes.")
+    try:
+        return json.loads(request.body.decode("utf-8-sig"))
+    except (UnicodeDecodeError, ValueError):
+        raise ValueError("Envie em JSON (UTF-8).")
+
+
+@csrf_exempt
+def invites(request):
+    """Fila de convites de agência (seção 4 dos leads; regras em crm/invites.py), com a mesma chave da leitura diária.
+
+        POST /api/importacao/convites/   {"convites": [{"usuario", "codigo", "canal_origem", "recebido_em"}]}
+                                         → criados, atualizados, mantidos, erros
+        GET  /api/importacao/convites/?status=enviado&avisado=false   → usuario, status, enviado_em, avisado (sem o código)
+    """
+    from core.models import AuditLog
+    from core.rls import system_context
+    from crm import invites as I
+    from crm.leads import LeadError
+
+    if request.method not in ("GET", "POST"):
+        return _fail(405, "Use GET ou POST.")
+    key = _key(request)
+    if key is None:
+        return _fail(401, "Chave inválida ou cancelada. Peça às sócias uma chave nova em Importar dados.")
+    if request.method == "GET":
+        status = request.GET.get("status") or None
+        if status and status not in I.STATUS_LABEL:
+            return _fail(400, "“status” vale a_enviar, enviado, recusado ou codigo_invalido.")
+        raw = (request.GET.get("avisado") or "").lower()
+        if raw not in ("", "true", "false"):
+            return _fail(400, "“avisado” vale true ou false.")
+        with system_context():
+            data = I.read_for_routine(key.agency, status=status, avisado={"true": True, "false": False}.get(raw))
+        return _json({"ok": True, "convites": data}, 200)
+    try:
+        payload = _body(request)
+    except ValueError as e:
+        return _fail(400, str(e))
+    try:
+        with system_context():
+            out = I.receive_from_routine(key.agency, payload)
+            AuditLog.objects.create(agency=key.agency, action="convites_da_rotina", target="convites",
+                                    detail={k: len(v) for k, v in out.items()})  # só as contagens: sem @ nem código
+    except LeadError as e:
+        return _fail(422, str(e))
+    except Exception:
+        logger.exception("Porta de convites: erro ao gravar")
+        return _fail(500, "Erro interno ao gravar os convites.")
+    return _json({"ok": True, **out}, 200)
+
+
+@csrf_exempt
+@require_POST
+def invites_notified(request):
+    """POST /api/importacao/convites/avisado/  {"usuarios": ["@..."]}: a rotina avisou o criador no chat."""
+    from core.rls import system_context
+    from crm import invites as I
+    from crm.leads import LeadError
+
+    key = _key(request)
+    if key is None:
+        return _fail(401, "Chave inválida ou cancelada. Peça às sócias uma chave nova em Importar dados.")
+    try:
+        payload = _body(request)
+    except ValueError as e:
+        return _fail(400, str(e))
+    try:
+        with system_context():
+            out = I.mark_notified(key.agency, payload.get("usuarios") if isinstance(payload, dict) else None)
+    except LeadError as e:
+        return _fail(422, str(e))
+    return _json({"ok": True, **out}, 200)
