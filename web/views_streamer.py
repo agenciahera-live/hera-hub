@@ -832,8 +832,9 @@ def manifest(request):
     return JsonResponse({
         "name": "Hera Creator Hub", "short_name": "Hera", "start_url": "/", "display": "standalone",
         "background_color": "#fbf3ea", "theme_color": "#fbf3ea", "lang": "pt-BR",
-        "icons": [{"src": "/static/img/icon-192.png", "sizes": "192x192", "type": "image/png"},
-                  {"src": "/static/img/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable"}],
+        # ícone de 16/12/2026 (H dourado sobre as ondas da Hera); nome novo para o celular não ficar com o antigo
+        "icons": [{"src": "/static/img/app-icon-192.png", "sizes": "192x192", "type": "image/png"},
+                  {"src": "/static/img/app-icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable"}],
     })
 
 
