@@ -298,6 +298,29 @@ class LeadsTests(TestCase):
         r = tela.get("/gestao/leads/exportar/")
         self.assertIn("61999990000", r.content.decode("utf-8"))  # a sócia exporta com o telefone
 
+    def test_10c_recrutadora_so_ve_os_leads(self):
+        """Decisão da Mariana em 16/12/2026: quem só é recrutadora vê apenas Meus leads, Leads livres e Adicionar lead."""
+        tela = Client()
+        tela.force_login(self.adri)
+        r = tela.get("/gestao/", follow=True)
+        self.assertEqual(r.redirect_chain[-1][0], "/gestao/leads/")
+        menu = r.content.decode("utf-8")
+        for texto in ("Meus leads", "Leads livres"):
+            self.assertIn(texto, menu)
+        for texto in ("Criadores", "Onboarding", "Graduação", "Campanhas", "Mensagens", "Batalhas", "Dúvidas", "Relatórios", "Premiações"):
+            self.assertNotIn(f">{texto}<", menu)
+        for url in ("/gestao/creators/", "/gestao/mensagens/", "/gestao/relatorios/", "/gestao/1a1/"):
+            self.assertRedirects(tela.get(url), "/gestao/leads/", fetch_redirect_response=False)
+        self.assertEqual(tela.post("/gestao/ausencia/", {"a": "start"}).status_code, 403)
+        for url in ("/gestao/leads/", "/gestao/leads/livres/", "/gestao/leads/novo/"):
+            self.assertEqual(tela.get(url).status_code, 200)
+        # recrutadora que também é gestora continua com as telas da gestora
+        with system_context():
+            Membership.objects.create(user=self.fer, agency=self.ag, role="gestora")
+        tela.force_login(self.fer)
+        self.assertEqual(tela.get("/gestao/").status_code, 200)
+        self.assertIn(">Criadores<", tela.get("/gestao/").content.decode("utf-8"))
+
     # ------------------------------------------------------------ critério 11
     def test_11_prazos_configuraveis_e_correcao_so_pela_socia_com_historico(self):
         self.post(lead_json())

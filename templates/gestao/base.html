@@ -3,7 +3,13 @@
 {% block body %}
 <div class="g-layout">
   <aside class="g-side">
-    <a class="brand" href="{% url 'g_dashboard' %}"><img class="brand-logo" src="{% static 'img/logo-hera.png' %}" alt="">Hera Agency</a>
+    <a class="brand" href="{% if hera_leads_only %}{% url 'g_leads' %}{% else %}{% url 'g_dashboard' %}{% endif %}"><img class="brand-logo" src="{% static 'img/logo-hera.png' %}" alt="">Hera Agency</a>
+    {% if hera_leads_only %}{# só recrutadora (16/12/2026): só os leads #}
+    <nav aria-label="Gestão">
+      <a href="{% url 'g_leads' %}" class="{% if nav == 'leads' or nav == 'lead_new' %}on{% endif %}">Meus leads{% if hera_new_leads %} <span class="pill pink">{{ hera_new_leads }}</span>{% endif %}</a>
+      <a href="{% url 'g_leads_free' %}" class="{% if nav == 'leads_free' %}on{% endif %}">Leads livres</a>
+    </nav>
+    {% else %}
     <nav aria-label="Gestão">
       <a href="{% url 'g_dashboard' %}" class="{% if nav == 'dash' %}on{% endif %}">Painel</a>
       <a href="{% url 'g_creators' %}" class="{% if nav == 'creators' %}on{% endif %}">Criadores</a>
@@ -31,6 +37,7 @@
       {% if 'admin' in hera_roles or 'gestor_parceira' in hera_roles %}<a href="{% url 'g_partner_brand' %}" class="{% if nav == 'marca' %}on{% endif %}">Marca do app</a>{% endif %}
       {% if user.is_staff %}<a href="/gestao/admin/">Configurações</a>{% endif %}
     </nav>
+    {% endif %}
     <div class="who">{{ user.get_full_name|default:user.email }}<br>{% if hera_partner_only %}gestora parceira{% else %}{{ hera_roles|join:", " }}{% endif %}
       <form method="post" action="{% url 'account_logout' %}" style="margin-top:8px">{% csrf_token %}<button class="btn btn-sm">Sair</button></form></div>
   </aside>

@@ -51,6 +51,10 @@ def staff_required(*roles, partner=False):
                 raise PermissionDenied
             if not roles and not partner and mine == {Role.GESTOR_PARCEIRA}:
                 raise PermissionDenied
+            if mine == {Role.RECRUTADORA} and Role.RECRUTADORA not in roles:  # só recrutadora: só os leads (16/12/2026)
+                if request.method == "GET":
+                    return redirect("g_leads")
+                raise PermissionDenied
             request.agency = get_agency(request.user)
             request.roles = mine
             request.partner_only = mine == {Role.GESTOR_PARCEIRA}
@@ -1376,7 +1380,7 @@ def portfolios(request):
                 if request.POST.get("cover"):
                     cover = absence.cover_candidates(ag).filter(pk=_int(request.POST.get("cover"))).first()
                     if cover is None:
-                        raise absence.AbsenceError("Quem cobre precisa ser uma sócia ou uma recrutadora ativa.")
+                        raise absence.AbsenceError("Quem cobre precisa ser uma sócia ativa.")
                 absence.set_default_cover(ag, mgr, cover)
                 messages.success(request, f"Quem cobre {absence.name_of(mgr)}: {absence.name_of(cover) or 'as sócias'}.")
             elif a == "absence_start" and mgr:

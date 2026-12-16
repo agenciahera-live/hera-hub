@@ -168,7 +168,7 @@ class Absence(models.Model):
     """A gestora avisou "Hoje não trabalho" (visão, "Ausência da gestora").
 
     Os itens do dia passam para o dia seguinte, na ordem da fila. Os que não podem esperar (D10, D12, D14, encerramento,
-    batalha oficial e restrição) vão para quem cobre: uma sócia ou uma recrutadora. Quem cobre enxerga a carteira dela
+    batalha oficial e restrição) vão para quem cobre: uma sócia (a recrutadora deixou de cobrir em 16/12/2026). Quem cobre enxerga a carteira dela
     só nesse dia (no banco: função hera_covers). Cancelar ("Voltei") não apaga: fica a data do cancelamento."""
 
     agency = models.ForeignKey(Agency, on_delete=models.CASCADE, related_name="absences")

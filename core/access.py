@@ -35,6 +35,12 @@ def get_agency(user):
     return cache
 
 
+def leads_only(user):
+    """Só recrutadora (sem outro papel da Hera): vê apenas os leads (Meus leads, Leads livres, Adicionar lead).
+    Decisão da Mariana em 16/12/2026: as outras telas da gestão não são para ela."""
+    return staff_roles(user) == {Role.RECRUTADORA}
+
+
 def require_roles(user, *roles):
     if not staff_roles(user) & set(roles):
         raise PermissionDenied
@@ -101,7 +107,9 @@ def can_edit_creator(user, creator):
 # ------------------------------------------------------------------ cobertura ("Hoje não trabalho")
 # Quem cobre a gestora ausente enxerga a carteira dela só naquele dia e só pode registrar o contato:
 # "Enviei", "Respondeu", "O criador me escreveu" e nota. Espelha as funções hera_covers e hera_staff_can_contact do banco.
-COVER_ROLES = {Role.ADMIN, Role.RECRUTADORA}  # visão: "uma das sócias ou uma recrutadora"
+# A visão dizia "uma das sócias ou uma recrutadora"; em 16/12/2026 a Mariana decidiu que a recrutadora fica só com os
+# leads, então só uma sócia cobre (web/migrations/0028 faz o mesmo no banco).
+COVER_ROLES = {Role.ADMIN}
 
 
 def covered_manager_ids(user):

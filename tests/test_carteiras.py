@@ -1,5 +1,6 @@
 """Carteiras e ausência da gestora (passo 2.7): divisão dos criadores entre as gestoras, com o histórico indo junto,
-e o botão "Hoje não trabalho", com cobertura por uma sócia ou uma recrutadora só no dia e só para registrar o contato."""
+e o botão "Hoje não trabalho", com cobertura por uma sócia (até 16/12/2026 podia ser também uma recrutadora; desde então
+ela fica só com os leads)."""
 import datetime as dt
 from unittest import mock
 
@@ -35,6 +36,7 @@ class CarteirasBase(TestCase):
         cls.anna = F.user(role="gestora", ag=cls.ag, first_name="Anna")
         cls.bia = F.user(role="gestora", ag=cls.ag, first_name="Bia")
         cls.rec = F.user(role="recrutadora", ag=cls.ag, first_name="Fernanda")
+        cls.socia = F.user(role="admin", ag=cls.ag, first_name="Carol")  # a outra sócia: quem cobre
         cls.a1 = F.creator(cls.ag, username="anna.um")
         cls.a2 = F.creator(cls.ag, username="anna.dois")
         cls.novato = _novato(cls.ag, 12, username="novato.demo")  # D12 e nunca abriu LIVE: encerramento até o D14
@@ -72,12 +74,12 @@ class TelaCarteirasTests(CarteirasBase):
             self.client.force_login(quem)
             self.assertEqual(self.client.get(reverse("g_portfolios")).status_code, 403)
             self.assertEqual(self.client.post(reverse("g_portfolios"), {"a": "move", "creator": self.b1.pk, "target": self.anna.pk}).status_code, 403)
-            self.assertNotContains(self.client.get("/gestao/"), "🗂️ Carteiras")
+            self.assertNotContains(self.client.get("/gestao/", follow=True), "🗂️ Carteiras")
         self.assertEqual(self._gestora_de(self.b1), self.bia.pk)
         self.client.force_login(self.admin)
         tela = self.client.get(reverse("g_portfolios"))
         for texto in ["Carteiras", "Anna", "Bia", "<b class=\"num\">3</b> criadores", "1 em onboarding (até o D15)", "Sem gestora",
-                      "A troca de carteira leva o histórico junto", "@sem.gestora", "As sócias", "Fernanda", "trabalhando"]:
+                      "A troca de carteira leva o histórico junto", "@sem.gestora", "As sócias", "Carol", "trabalhando"]:
             self.assertContains(tela, texto)
         so_da_anna = self.client.get(reverse("g_portfolios") + f"?gestora={self.anna.pk}")
         self.assertContains(so_da_anna, "@anna.um")
@@ -190,78 +192,51 @@ class AusenciaTests(CarteirasBase):
             self.assertEqual(urgente.get(chave), valor, chave)
 
     def test_hoje_nao_trabalho_manda_o_que_nao_pode_esperar_para_quem_cobre(self):
-        self.assertContains(self._define_cobertura(self.rec), "Quem cobre Anna: Fernanda.")
-        ficha_novato = reverse("g_creator", args=[self.novato.pk])
-        # antes do aviso, a recrutadora não enxerga nada da carteira da Anna
-        self.client.force_login(self.rec)
-        self.assertEqual(self.client.get(ficha_novato).status_code, 404)
-        self.assertNotContains(self.client.get("/gestao/"), "Cobertura de hoje")
+        self.assertContains(self._define_cobertura(self.socia), "Quem cobre Anna: Carol.")
         # a gestora avisa
         self.client.force_login(self.anna)
         painel = self.client.get("/gestao/")
         self.assertContains(painel, "Confirmar: hoje não trabalho")
-        self.assertContains(painel, "<b>2</b> não podem esperar e vão para <b>Fernanda</b>")
+        self.assertContains(painel, "<b>2</b> não podem esperar e vão para <b>Carol</b>")
         r = self.client.post(reverse("g_absence"), {"a": "start"}, follow=True)
-        self.assertContains(r, "O que não pode esperar foi para Fernanda.")
+        self.assertContains(r, "O que não pode esperar foi para Carol.")
         self.assertContains(r, "Você avisou que hoje não trabalha")
-        self.assertContains(r, "2 que não podem esperar estão com <b>Fernanda</b>")
+        self.assertContains(r, "2 que não podem esperar estão com <b>Carol</b>")
         self.assertContains(r, "Voltei: vou trabalhar hoje")
         self.assertNotContains(r, "Adiar com motivo")  # a fila dela sai da tela: os itens voltam amanhã
         a = self._ausencia()
-        self.assertEqual((a.cover_id, a.day, a.created_by_id, a.cancelled_at), (self.rec.pk, timezone.localdate(), self.anna.pk, None))
-        self.assertEqual(self._avisos(self.rec, "cobertura"), ["Você cobre a carteira de Anna hoje"])
+        self.assertEqual((a.cover_id, a.day, a.created_by_id, a.cancelled_at), (self.socia.pk, timezone.localdate(), self.anna.pk, None))
+        self.assertEqual(self._avisos(self.socia, "cobertura"), ["Anna não trabalha hoje"])  # sócia: o aviso das sócias
         self.assertEqual(self._avisos(self.admin, "cobertura"), ["Anna não trabalha hoje"])
         self.client.post(reverse("g_absence"), {"a": "start"})  # clicar de novo não cria outra
         with system_context():
             self.assertEqual(Absence.objects.filter(manager=self.anna).count(), 1)
-        # quem cobre vê só o que não pode esperar
-        self.client.force_login(self.rec)
+        # quem cobre vê o que não pode esperar
+        self.client.force_login(self.socia)
         painel = self.client.get("/gestao/")
         for texto in ["Cobertura de hoje · carteira de Anna", "Você cobre.", "@anna.um", "Restrição na conta: dia 1", "@novato.demo",
                       "Nunca abriu LIVE: encerramento até o D14", "Os outros 2 itens da carteira passam para amanhã", "Marcar como enviada"]:
             self.assertContains(painel, texto)
-        for texto in ["Retorno prometido sobre a agenda", "Como faço para sacar?", "@bia.um", "Adiar com motivo"]:
-            self.assertNotContains(painel, texto)
-        # a ficha abre, com aviso, e só os registros de contato ficam disponíveis
-        ficha = self.client.get(ficha_novato)
-        self.assertContains(ficha, "Você está cobrindo esta carteira hoje")
-        self.assertContains(ficha, "Salvar nota")
-        self.assertNotContains(ficha, "Salvar cadastro")
-        self.assertNotContains(ficha, "Gerar código de acesso")
-        acao = reverse("g_creator_action", args=[self.novato.pk])
-        self.client.post(reverse("g_sent", args=[self.novato.pk, "ONB-NL-ENC"]))
-        self.client.post(acao, {"a": "responded", "note": "Vai pensar e responde amanhã"})
-        self.client.post(acao, {"a": "note", "body": "Cobri a carteira hoje."})
-        with system_context():
-            contato = Contact.objects.get(creator=self.novato)
-            self.assertEqual((contato.user_id, contato.template_code), (self.rec.pk, "ONB-NL-ENC"))
-            self.assertIsNotNone(contato.responded_at)
-            self.assertEqual(Reply.objects.get(creator=self.novato).author_id, self.rec.pk)
-            self.assertEqual(Note.objects.get(creator=self.novato).author_id, self.rec.pk)
-        self.assertNotContains(self.client.get("/gestao/"), "Nunca abriu LIVE: encerramento")  # enviado: saiu da cobertura
-        self.assertEqual(self.client.get(ficha_novato).status_code, 200)  # e ela ainda consegue registrar a resposta
-        # o que quem cobre NÃO faz
-        proibidos = [
-            (acao, {"a": "profile", "track": "outra_agencia"}), (acao, {"a": "exit", "reason_code": "outro"}),
-            (acao, {"a": "case_open", "kind": "banimento"}), (acao, {"a": "reminder_add", "text": "x", "due_date": "2026-12-01"}),
-            (reverse("g_dismiss", args=[self.novato.pk, "onboarding_encerrar"]), {"reason": "depois"}),
-            (reverse("g_access_code", args=[self.novato.pk]), {}), (reverse("g_1a1", args=[self.novato.pk]), {"b1": "x"}),
-        ]
-        for url, dados in proibidos:
-            self.assertEqual(self.client.post(url, dados).status_code, 403, (url, dados))
-        self.assertEqual(self.client.get(reverse("g_creator", args=[self.b1.pk])).status_code, 404)  # carteira de outra gestora
-        self.assertEqual(self.client.post(reverse("g_sent", args=[self.b1.pk, "ROD-PERG"])).status_code, 404)
-        self.assertNotContains(self.client.get(reverse("g_creators")), "@anna.um")  # as listas dela não mudam
         # "Voltei": a cobertura termina na hora e o registro fica
         self.client.force_login(self.anna)
         r = self.client.post(reverse("g_absence"), {"a": "cancel"}, follow=True)
         self.assertContains(r, "Ausência desfeita")
         self.assertContains(r, "Adiar com motivo")
         self.assertIsNotNone(self._ausencia().cancelled_at)
-        self.client.force_login(self.rec)
-        self.assertEqual(self.client.get(ficha_novato).status_code, 404)
-        self.assertEqual(self.client.post(acao, {"a": "note", "body": "depois"}).status_code, 404)
+        self.client.force_login(self.socia)
         self.assertNotContains(self.client.get("/gestao/"), "Cobertura de hoje")
+
+    def test_recrutadora_nao_cobre(self):
+        """Decisão de 16/12/2026: a recrutadora fica só com os leads."""
+        self.assertContains(self._define_cobertura(self.rec), "Quem cobre precisa ser uma sócia ativa")
+        with system_context():  # ausência antiga, de quando a recrutadora podia cobrir
+            Absence.objects.create(agency=self.ag, manager=self.anna, day=timezone.localdate(), cover=self.rec, created_by=self.admin)
+        self.client.force_login(self.rec)
+        self.assertRedirects(self.client.get("/gestao/"), reverse("g_leads"))
+        self.assertRedirects(self.client.get(reverse("g_creator", args=[self.novato.pk])), reverse("g_leads"))
+        acao = reverse("g_creator_action", args=[self.novato.pk])
+        self.assertEqual(self.client.post(acao, {"a": "note", "body": "x"}).status_code, 403)
+        self.assertEqual(self.client.post(reverse("g_sent", args=[self.novato.pk, "ONB-NL-ENC"])).status_code, 403)
 
     def test_sem_ninguem_definido_cobrem_as_socias(self):
         self.client.force_login(self.anna)
@@ -275,17 +250,17 @@ class AusenciaTests(CarteirasBase):
         for texto in ["Cobertura de hoje · carteira de Anna", "Você cobre.", "Restrição na conta: dia 1", "nunca abriu LIVE: encerramento até o D14"]:
             self.assertContains(painel, texto)
         self.client.force_login(self.rec)
-        self.assertNotContains(self.client.get("/gestao/"), "Cobertura de hoje")
-        self.assertEqual(self.client.get(reverse("g_creator", args=[self.novato.pk])).status_code, 404)
+        self.assertNotContains(self.client.get("/gestao/", follow=True), "Cobertura de hoje")
+        self.assertRedirects(self.client.get(reverse("g_creator", args=[self.novato.pk])), reverse("g_leads"))
 
-    def test_socias_veem_a_cobertura_mesmo_quando_quem_cobre_e_a_recrutadora(self):
-        self._define_cobertura(self.rec)
+    def test_socias_veem_a_cobertura_mesmo_quando_quem_cobre_e_a_outra_socia(self):
+        self._define_cobertura(self.socia)
         self.client.force_login(self.anna)
         self.client.post(reverse("g_absence"), {"a": "start"})
         self.client.force_login(self.admin)
         painel = self.client.get("/gestao/")
         self.assertContains(painel, "Cobertura de hoje · carteira de Anna")
-        self.assertContains(painel, "Cobre: <b>Fernanda</b>.")
+        self.assertContains(painel, "Cobre: <b>Carol</b>.")
 
     def test_socias_marcam_a_ausencia_trocam_quem_cobre_e_veem_os_dias_pulados(self):
         self.client.force_login(self.admin)
@@ -295,14 +270,13 @@ class AusenciaTests(CarteirasBase):
         self.assertContains(r, "não trabalha hoje")
         self.assertContains(r, "<b class=\"num\">1</b> dia<br>")  # dias sem trabalhar no mês
         # trocar quem cobre no próprio dia vale para a ausência já marcada
-        self._define_cobertura(self.rec)
-        self.assertEqual(self._ausencia().cover_id, self.rec.pk)
-        self.assertContains(self.client.get(url), "Cobre: Fernanda")
-        with as_user(self.rec):
-            self.assertEqual(Creator.objects.count(), 3)
-        # só sócia ou recrutadora cobre
-        self.assertContains(self._define_cobertura(self.bia), "Quem cobre precisa ser uma sócia ou uma recrutadora ativa")
-        self.assertEqual(self._ausencia().cover_id, self.rec.pk)
+        self._define_cobertura(self.socia)
+        self.assertEqual(self._ausencia().cover_id, self.socia.pk)
+        self.assertContains(self.client.get(url), "Cobre: Carol")
+        # só sócia cobre (a recrutadora também não, desde 16/12/2026)
+        for quem in (self.bia, self.rec):
+            self.assertContains(self._define_cobertura(quem), "Quem cobre precisa ser uma sócia ativa")
+        self.assertEqual(self._ausencia().cover_id, self.socia.pk)
         # desfazer, e marcar um dia que ainda vai chegar
         self.client.post(url, {"a": "absence_cancel", "absence": self._ausencia().pk})
         tela = self.client.get(url)
@@ -311,8 +285,6 @@ class AusenciaTests(CarteirasBase):
         depois = hoje + dt.timedelta(days=3)
         self.assertContains(self.client.post(url, {"a": "absence_start", "manager": self.anna.pk, "day": depois.isoformat()}, follow=True),
                             f"Marcada: {depois:%d/%m}")
-        with as_user(self.rec):
-            self.assertEqual(Creator.objects.count(), 0)  # ausência futura ainda não dá acesso
         ontem = hoje - dt.timedelta(days=1)
         self.assertContains(self.client.post(url, {"a": "absence_start", "manager": self.anna.pk, "day": ontem.isoformat()}, follow=True),
                             "só pode ser marcada para hoje")
@@ -329,52 +301,25 @@ class CoberturaNoBancoTests(CarteirasBase):
             return Absence.objects.create(agency=self.ag, manager=self.anna, day=day or timezone.localdate(),
                                           cover=self.rec if cover == "rec" else cover, created_by=self.admin, **kw)
 
-    def test_quem_cobre_enxerga_a_carteira_so_no_dia_e_so_registra_contato(self):
-        with system_context():
-            AccessCode.objects.create(creator=self.a1, code="ABCD2345", created_by=self.anna, expires_at=timezone.now() + dt.timedelta(days=7))
-        with as_user(self.rec):
-            self.assertEqual(Creator.objects.count(), 0)
+    def test_recrutadora_nunca_enxerga_a_carteira_mesmo_com_o_nome_na_ausencia(self):
+        """Decisão de 16/12/2026: só uma sócia cobre (web/migrations/0028). Ausência antiga com a recrutadora não abre nada."""
         self._ausencia()
         with as_user(self.rec):
-            self.assertEqual(set(Creator.objects.values_list("username", flat=True)), {"anna.um", "anna.dois", "novato.demo"})
-            self.assertEqual(Note.objects.filter(creator=self.a1).count(), 1)  # lê o histórico para dar contexto
-            self.assertEqual(AccessCode.objects.count(), 0)  # nunca lê o código de acesso ao app
-            self.assertEqual(Absence.objects.count(), 1)
-            Contact.objects.create(creator=self.a1, user=self.rec, template_code="NR-24H", body="x")
-            Reply.objects.create(creator=self.a1, kind="respondeu", author=self.rec)
-            Note.objects.create(creator=self.a1, author=self.rec, body="cobertura")
-            self.assertEqual(Creator.objects.filter(pk=self.a1.pk).update(display_name="mudou"), 0)  # não edita o cadastro
-            self.assertEqual(Note.objects.filter(creator=self.a1).delete()[0], 0)  # não apaga nada
-            for proibido in (lambda: Reminder.objects.create(creator=self.a1, text="x", due_date=timezone.localdate()),
-                             lambda: AccountCase.objects.create(creator=self.a1, kind="restricao"),
-                             lambda: Contact.objects.create(creator=self.b1, user=self.rec, body="x"),
-                             lambda: Absence.objects.create(agency=self.ag, manager=self.bia, day=timezone.localdate(), cover=self.rec)):
+            self.assertEqual(Creator.objects.count(), 0)
+            self.assertEqual(Note.objects.filter(creator=self.a1).count(), 0)
+            for proibido in (lambda: Contact.objects.create(creator=self.a1, user=self.rec, template_code="NR-24H", body="x"),
+                             lambda: Note.objects.create(creator=self.a1, author=self.rec, body="cobertura"),
+                             lambda: Reply.objects.create(creator=self.a1, kind="respondeu", author=self.rec)):
                 with self.assertRaises(DatabaseError):
                     with transaction.atomic():
                         proibido()
-        with as_user(self.bia):  # outra gestora continua sem ver
-            self.assertFalse(Creator.objects.filter(pk=self.a1.pk).exists())
-            self.assertEqual(Absence.objects.count(), 0)
-
-    def test_fora_do_dia_cancelada_ou_sem_o_papel_nao_ha_acesso(self):
-        hoje = timezone.localdate()
-        self._ausencia(day=hoje - dt.timedelta(days=1))
-        self._ausencia(day=hoje + dt.timedelta(days=1))
-        self._ausencia(cancelled_at=timezone.now())
-        with as_user(self.rec):
-            self.assertEqual(Creator.objects.count(), 0)
-        self._ausencia()
-        with as_user(self.rec):
-            self.assertEqual(Creator.objects.count(), 3)
-        with system_context():
-            Membership.objects.filter(user=self.rec).update(active=False)  # deixou de ser recrutadora
-        with as_user(self.rec):
-            self.assertEqual(Creator.objects.count(), 0)
         with system_context():
             streamer = F.user()
-            Absence.objects.filter(manager=self.anna, day=hoje, cancelled_at__isnull=True).update(cover=streamer)
-        with as_user(streamer):  # quem não é sócia nem recrutadora nunca cobre, mesmo que o nome esteja na ausência
+            Absence.objects.filter(manager=self.anna, cancelled_at__isnull=True).update(cover=streamer)
+        with as_user(streamer):  # quem não é sócia nunca cobre, mesmo que o nome esteja na ausência
             self.assertEqual(Creator.objects.count(), 0)
+        with as_user(self.bia):  # outra gestora continua sem ver
+            self.assertFalse(Creator.objects.filter(pk=self.a1.pk).exists())
 
     def test_gestora_nao_escolhe_quem_enxerga_a_carteira(self):
         hoje = timezone.localdate()
@@ -384,7 +329,7 @@ class CoberturaNoBancoTests(CarteirasBase):
                 return Absence.objects.create(agency=self.ag, **{"manager": self.anna, "day": hoje, "cover": None, **campos})
 
         with as_user(self.anna):
-            for campos in ({"cover": self.rec},  # as sócias não definiram a Fernanda para cobri-la
+            for campos in ({"cover": self.socia},  # as sócias não definiram a Carol para cobri-la
                            {"manager": self.bia},  # ausência de outra gestora
                            {"day": hoje + dt.timedelta(days=1)}):  # a gestora só avisa o dia de hoje
                 with self.assertRaises(DatabaseError):
@@ -392,14 +337,14 @@ class CoberturaNoBancoTests(CarteirasBase):
             a = tenta()  # a própria ausência de hoje, com as sócias cobrindo: pode
             with self.assertRaises(DatabaseError):  # depois, só pode cancelar
                 with transaction.atomic():
-                    Absence.objects.filter(pk=a.pk).update(cover=self.rec)
+                    Absence.objects.filter(pk=a.pk).update(cover=self.socia)
             self.assertEqual(Absence.objects.filter(pk=a.pk).update(cancelled_at=timezone.now()), 1)
         with system_context():
-            absence.set_default_cover(self.ag, self.anna, self.rec)  # agora as sócias definiram
+            absence.set_default_cover(self.ag, self.anna, self.socia)  # agora as sócias definiram
         with as_user(self.anna):
-            self.assertEqual(tenta(cover=self.rec).cover_id, self.rec.pk)
+            self.assertEqual(tenta(cover=self.socia).cover_id, self.socia.pk)
         with as_user(self.rec):
-            self.assertEqual(Creator.objects.count(), 3)
-            with self.assertRaises(DatabaseError):  # quem cobre não mexe na ausência
+            self.assertEqual(Creator.objects.count(), 0)
+            with self.assertRaises(DatabaseError):  # a recrutadora não mexe na ausência
                 with transaction.atomic():
                     Absence.objects.create(agency=self.ag, manager=self.rec, day=hoje, cover=self.rec)

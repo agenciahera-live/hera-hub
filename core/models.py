@@ -230,7 +230,7 @@ class Membership(models.Model):
     phone = models.CharField("WhatsApp", max_length=30, blank=True)
     active = models.BooleanField(default=True)
     # Só no papel Gestora: quem recebe os itens que não podem esperar quando ela avisa "Hoje não trabalho".
-    # Vazio = as sócias. Definido pelas sócias na tela Carteiras (uma sócia ou uma recrutadora).
+    # Vazio = as sócias. Definido pelas sócias na tela Carteiras (uma sócia; até 16/12/2026 podia ser também uma recrutadora).
     covered_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+",
                                    verbose_name="quem cobre quando não trabalha")
     # Só no papel Recrutadora (leads, 16/12/2026): o nome curto que a rotina dos leads usa para mandar o lead para ela.

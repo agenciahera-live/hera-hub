@@ -12,6 +12,7 @@ def hera_context(request):
         "is_staff_user": bool(roles),
         "is_admin_user": "admin" in roles,
         "hera_partner_only": roles == {"gestor_parceira"},  # gestora parceira (etapa 6): menu só com o método
+        "hera_leads_only": roles == {"recrutadora"},  # só recrutadora (16/12/2026): menu só com os leads
         "unread_notifications": user.notifications.filter(read_at__isnull=True).count(),
         "agency": get_agency(user),
     })

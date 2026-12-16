@@ -3,7 +3,7 @@
 - Os itens do dia passam para o dia seguinte, na ordem da fila. Nada precisa ser movido: a fila é montada a cada dia
   e um item só sai com "Enviei", adiamento ou mudança no dado.
 - Os itens que não podem esperar (D10, D12, D14, encerramento, batalha oficial e restrição) vão para quem cobre:
-  uma das sócias ou uma recrutadora. Quem cobre é definido pelas sócias na tela Carteiras; sem definição, cobrem as sócias.
+  uma das sócias (até 16/12/2026 podia ser também uma recrutadora; hoje ela fica só com os leads). Quem cobre é definido pelas sócias na tela Carteiras; sem definição, cobrem as sócias.
 - Quem cobre enxerga a carteira da gestora só naquele dia (core/access.py e a função hera_covers do banco).
 - Os dias pulados ficam guardados e aparecem para as sócias.
 
@@ -36,7 +36,7 @@ def name_of(user):
 
 
 def cover_candidates(agency):
-    """Quem pode cobrir: as sócias e as recrutadoras ativas da agência."""
+    """Quem pode cobrir: as sócias ativas da agência (core.access.COVER_ROLES)."""
     User = get_user_model()
     return (User.objects.filter(memberships__agency=agency, memberships__role__in=list(COVER_ROLES), memberships__active=True)
             .distinct().order_by("first_name", "email"))
@@ -54,7 +54,7 @@ def default_cover(agency, manager):
 def set_default_cover(agency, manager, cover):
     """Sócias definem quem cobre a gestora. Vale também para as ausências já marcadas de hoje em diante."""
     if cover is not None and (cover.pk == manager.pk or not cover_candidates(agency).filter(pk=cover.pk).exists()):
-        raise AbsenceError("Quem cobre precisa ser uma sócia ou uma recrutadora ativa (e não a própria gestora).")
+        raise AbsenceError("Quem cobre precisa ser uma sócia ativa (e não a própria gestora).")
     Membership.objects.filter(agency=agency, user=manager, role=Role.GESTORA).update(covered_by=cover)
     Absence.objects.filter(agency=agency, manager=manager, day__gte=today(), cancelled_at__isnull=True).update(cover=cover)
 

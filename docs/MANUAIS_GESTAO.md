@@ -57,7 +57,7 @@ A gestora nova passa a ver os criadores na hora, e a anterior deixa de ver. **O 
 
 **O que a tabela Gestoras mostra:** tamanho da carteira, quantos estão em onboarding, as mensagens na fila de hoje (e quantas passaram do teto e ficam para amanhã), quem cobre, se a gestora trabalha hoje e os dias sem trabalhar no mês. Use esses números para equilibrar as carteiras.
 
-**Quem cobre:** escolha uma sócia ou uma recrutadora para cada gestora e clique em **Salvar**. Sem escolha, cobrem as sócias. Veja o item 3.1.
+**Quem cobre:** escolha uma das sócias para cada gestora (a recrutadora não cobre: ela só vê os leads) e clique em **Salvar**. Sem escolha, cobrem as sócias. Veja o item 3.1.
 
 A coluna "Sugestão do Backstage" é o Agente da exportação. É só uma sugestão.
 
@@ -67,13 +67,13 @@ Quando a gestora não vai trabalhar no dia:
 
 1. **A gestora** abre o Dashboard → **Hoje não trabalho** → **Confirmar**. A tela já diz quantos itens não podem esperar e para quem vão.
 2. **Os itens do dia passam para amanhã**, na mesma ordem. Nada se perde.
-3. **O que não pode esperar vai para quem cobre:** D10, D12, D14, encerramento, batalha oficial e restrição. Quem cobre vê o quadro **Cobertura de hoje** no próprio Dashboard, envia a mensagem e marca **Enviei**. Na ficha, pode registrar a resposta e uma nota. O resto da ficha fica só para leitura.
+3. **O que não pode esperar vai para quem cobre:** D10, D12, D14, encerramento, batalha oficial e restrição. Quem cobre vê o quadro **Cobertura de hoje** no próprio Dashboard, envia a mensagem e marca **Enviei**.
 4. **As sócias** recebem um aviso e também veem o quadro de cobertura.
 5. Voltou? **Voltei: vou trabalhar hoje**, no Dashboard. A cobertura termina na hora.
 
 Se a gestora não conseguir abrir o app, uma sócia marca por ela: **Carteiras** → coluna Hoje → **Marcar ausência**. Ali também dá para marcar um dia que ainda vai chegar e para desfazer.
 
-Quem cobre enxerga a carteira **só naquele dia**. Para uma ausência longa (férias, licença), passe os criadores para outra carteira.
+O quadro **Cobertura de hoje** aparece **só naquele dia**. Para uma ausência longa (férias, licença), passe os criadores para outra carteira.
 
 ## 4. Campanhas
 
