@@ -950,7 +950,15 @@ MESSAGES = [{'code': 'NR-24H',
           '2. Informe o seu @ do TikTok e este código: {codigo_acesso}\n'
           '3. Cadastre o seu e-mail e crie uma senha\n'
           '\n'
-          'O código vale até {codigo_validade}. Depois é só entrar com o e-mail e a senha. Qualquer dúvida, me chama aqui!',
+          'O código vale até {codigo_validade}. Depois é só entrar com o e-mail e a senha.\n'
+          '\n'
+          '📲 Pra deixar o app como ícone no seu celular (sem precisar abrir pelo navegador toda vez):\n'
+          '• iPhone: abra o link no Safari, toque em Compartilhar (o quadradinho com a seta pra cima; se não aparecer, '
+          'toque antes nos três pontinhos) e escolha "Adicionar à Tela de Início".\n'
+          '• Android: abra o link no Chrome, toque nos três pontinhos lá em cima e escolha "Adicionar à tela inicial" '
+          '(ou "Instalar app").\n'
+          '\n'
+          'Pronto: o ícone da Hera fica junto com os seus outros apps. Qualquer dúvida, me chama aqui!',
   'tracks': [],
   'battles': '',
   'source': 'agencia'}]
