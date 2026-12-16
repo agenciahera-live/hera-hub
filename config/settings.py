@@ -148,6 +148,8 @@ if not DEBUG:
 
 LOGGING = {
     "version": 1,
+    # sem isto, o logging desliga o logger "django.request" e o erro 500 não aparece no log do Railway (visto em 16/12/2026)
+    "disable_existing_loggers": False,
     "handlers": {"console": {"class": "logging.StreamHandler"}},
     "root": {"handlers": ["console"], "level": "WARNING"},
 }
