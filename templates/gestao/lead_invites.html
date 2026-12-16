@@ -1,9 +1,9 @@
 {% extends "gestao/base.html" %}
-{% block title %}Convites a enviar · Hera{% endblock %}
+{% block title %}Convites · Hera{% endblock %}
 {% block content %}
 <div class="row between page-head" style="flex-wrap:wrap">
-  <div><h1>Convites a enviar</h1>
-    <p class="page-sub">O convite de agência é enviado à mão no Backstage (o TikTok pede uma verificação de segurança). Depois de enviar, marque aqui: a rotina avisa o criador no chat.</p></div>
+  <div><h1>Convites</h1>
+    <p class="page-sub">O convite de agência é enviado à mão no Backstage. Normalmente a recrutadora marca “Convite enviado” na ficha do lead. Aqui as sócias veem tudo e corrigem. O código do criador não fica no app: ele expira em 10 minutos.</p></div>
   <a class="btn btn-sm" href="{% url 'g_leads' %}">Leads</a>
 </div>
 
@@ -12,22 +12,21 @@
   <ul class="list">{% for label, value in terms %}<li><small>{{ label }}: <b>{{ value }}</b></small></li>{% endfor %}</ul>
 </section>
 
-<section class="card table-wrap"><h2>A enviar <span class="pill">{{ pending|length }}</span></h2>
-<table class="t"><thead><tr><th>@ do TikTok</th><th>Código</th><th>Canal</th><th>Recebido em</th><th>Recrutadora</th><th>Marcar</th></tr></thead><tbody>
+<section class="card table-wrap"><h2>Pediram convite <span class="pill">{{ pending|length }}</span></h2>
+<p><small class="muted">Criadores que a rotina avisou que querem o convite e que ninguém marcou como enviado ainda.</small></p>
+<table class="t"><thead><tr><th>@ do TikTok</th><th>Canal</th><th>Pedido em</th><th>Recrutadora</th><th>Marcar</th></tr></thead><tbody>
 {% for inv in pending %}<tr>
   <td>{% if inv.lead %}<a href="{% url 'g_lead' inv.lead.pk %}"><b>{{ inv.username }}</b></a>{% else %}<b>{{ inv.username }}</b><br><small class="muted">ainda sem lead no hub</small>{% endif %}</td>
-  <td><code id="cod{{ inv.pk }}" style="font-size:1.05em">{{ inv.code }}</code> <button type="button" class="btn btn-sm" onclick="heraCopy(this, 'cod{{ inv.pk }}')">Copiar</button></td>
-  <td><small>{{ inv.channel_code|default:"—" }}{% if inv.created_by %}<br>registrado por {% firstof inv.created_by.first_name inv.created_by.email %}{% endif %}</small></td>
+  <td><small>{{ inv.channel_code|default:"—" }}</small></td>
   <td><small>{{ inv.received_on|date:"d/m/Y" }}</small></td>
   <td><small>{{ inv.recruiter_label|default:"—" }}</small></td>
   <td><form method="post" class="row" style="gap:4px;flex-wrap:wrap">{% csrf_token %}<input type="hidden" name="convite" value="{{ inv.pk }}">
     <button class="btn btn-sm btn-primary" name="status" value="enviado">Enviado</button>
-    <button class="btn btn-sm" name="status" value="recusado">Recusado</button>
-    <button class="btn btn-sm" name="status" value="codigo_invalido">Código inválido</button></form></td>
-</tr>{% empty %}<tr><td colspan="6" class="empty">Nenhum convite esperando.</td></tr>{% endfor %}
+    <button class="btn btn-sm" name="status" value="recusado">Recusado</button></form></td>
+</tr>{% empty %}<tr><td colspan="5" class="empty">Nenhum pedido esperando.</td></tr>{% endfor %}
 </tbody></table></section>
 
-<section class="card table-wrap"><h2>Tratados nos últimos 30 dias</h2>
+<section class="card table-wrap"><h2>Marcados nos últimos 30 dias</h2>
 <table class="t"><thead><tr><th>@ do TikTok</th><th>Situação</th><th>Quando</th><th>Quem marcou</th><th>Criador avisado</th><th></th></tr></thead><tbody>
 {% for inv in done %}<tr>
   <td>{% if inv.lead %}<a href="{% url 'g_lead' inv.lead.pk %}">{{ inv.username }}</a>{% else %}{{ inv.username }}{% endif %}</td>
@@ -38,6 +37,6 @@
   <td><form method="post">{% csrf_token %}<input type="hidden" name="convite" value="{{ inv.pk }}"><button class="btn btn-sm" name="status" value="a_enviar">Desfazer</button></form></td>
 </tr>{% empty %}<tr><td colspan="6" class="empty">Nenhum ainda.</td></tr>{% endfor %}
 </tbody></table>
-<p><small class="muted">“Desfazer” devolve o convite para “a enviar” (para quando marcou errado). “Código inválido”: a recrutadora recebe um aviso para pedir outro código; quando o código novo chegar, o convite volta para esta fila.</small></p>
+<p><small class="muted">“Desfazer” serve para quando alguém marcou errado. Se o pedido veio da rotina, ele volta para “Pediram convite”; se foi a recrutadora que marcou direto na ficha, a marcação some.</small></p>
 </section>
 {% endblock %}

@@ -29,7 +29,7 @@ EVENT_LABEL = {
     "liberado": "Atendimento liberado", "agenciado": "Agenciado(a)", "agenciado_desfeito": "Agenciado desfeito (importação desfeita)",
     "correcao_canal": "Correção do canal (sócia)", "correcao_recrutadora": "Troca de recrutadora (sócia)",
     "bloqueio_reaberto": "Bloqueio reaberto (sócia)", "perfil": "Análise do perfil ajustada (sócia)",
-    "convite_recebido": "Código de convite", "convite": "Convite de agência",
+    "convite_recebido": "Pedido de convite", "convite": "Convite de agência",
 }
 
 
@@ -151,9 +151,12 @@ def detail(request, pk):
             elif a == "reopen" and admin:
                 L.reopen_blocked(lead, request.user)
                 messages.success(request, "Lead reaberto: está livre para qualquer recrutadora.")
-            elif a == "invite":  # seção 4: a recrutadora registra o código de convite do lead dela
-                I.register_from_lead(lead, request.user, request.POST.get("codigo", ""))
-                messages.success(request, "Código registrado. Ele entra na fila Convites a enviar das sócias.")
+            elif a == "invite":  # seção 4: a recrutadora marca que enviou o convite no Backstage (sem código)
+                I.mark_from_lead(lead, request.user, sent=True)
+                messages.success(request, "Convite marcado como enviado. Ele já conta no Painel dos leads.")
+            elif a == "invite_undo":
+                I.mark_from_lead(lead, request.user, sent=False)
+                messages.success(request, "Marcação do convite desfeita.")
             else:
                 raise Http404
         except L.LeadError as e:
@@ -175,6 +178,7 @@ def detail(request, pk):
         "origin_label": L.origin_label(att) if att else "", "status_label": L.STATUS_LABEL,
         # o RLS só devolve o convite para a sócia e para a recrutadora que atende (web/migrations/0029)
         "invite": I.find(request.agency, lead.username) if lead.username and sees_private else None,
+        "invite_terms": I.FIXED_TERMS,
     })
     return render(request, "gestao/lead.html", ctx)
 
@@ -187,15 +191,16 @@ def invites(request):
         if inv is None:
             raise Http404
         try:
-            I.mark(inv, request.user, request.POST.get("status", ""))
+            status = request.POST.get("status", "")
+            I.mark(inv, request.user, status)
         except L.LeadError as e:
             messages.error(request, str(e))
         else:
-            messages.success(request, f"{inv.username}: {I.STATUS_LABEL[inv.status]}." +
-                             (" A rotina avisa o criador no chat." if inv.status in I.DONE else ""))
+            messages.success(request, f"{inv.username}: desfeito." if status == "a_enviar" else
+                             f"{inv.username}: {I.STATUS_LABEL[status]}. A rotina avisa o criador no chat.")
         return redirect("g_lead_invites")
     ctx = _common(request, "lead_invites")
-    ctx.update({**I.queue(request.agency), "terms": I.FIXED_TERMS, "invite_status": I.STATUS_LABEL})
+    ctx.update({**I.queue(request.agency), "terms": I.FIXED_TERMS})
     return render(request, "gestao/lead_invites.html", ctx)
 
 

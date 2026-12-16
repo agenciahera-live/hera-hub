@@ -11,7 +11,7 @@
   <label>Até <input type="date" name="ate" value="{{ end|date:'Y-m-d' }}"></label>
   <button class="btn btn-purple">Ver período</button>
 </form>
-<p><small class="muted">Contam os atendimentos que <b>começaram</b> no período. “Conversaram” = chegaram a Em conversa, Live teste ou agenciado. Agenciados = desses atendimentos, quantos viraram criador (entre parênteses, quantos o hub já confirmou na importação do Backstage). Conversão = agenciados ÷ atendidos. Tempo até agenciar = do início do atendimento ao dia em que virou agenciado. Convites enviados = atendimentos em que o convite de agência foi marcado “enviado” na tela Convites a enviar.</small></p>
+<p><small class="muted">Contam os atendimentos que <b>começaram</b> no período. “Conversaram” = chegaram a Em conversa, Live teste ou agenciado. Agenciados = desses atendimentos, quantos viraram criador (entre parênteses, quantos o hub já confirmou na importação do Backstage). Conversão = agenciados ÷ atendidos. Tempo até agenciar = do início do atendimento ao dia em que virou agenciado. Convites enviados = atendimentos em que o convite de agência foi marcado “enviado” (pela recrutadora na ficha do lead ou pelas sócias na tela Convites).</small></p>
 
 {% with rows=p.rows %}
 <section class="card table-wrap"><h2>Canal × recrutadora</h2>

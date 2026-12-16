@@ -1,22 +1,25 @@
-"""Fila de convites de agência (seção 4 da especificação dos leads; pedido da Mariana de 16/12/2026).
+"""Convites de agência (seção 4 da especificação dos leads; pedidos da Mariana de 16/12/2026).
 
-O convite de agência é enviado à mão no Backstage, porque o TikTok pede uma verificação de segurança. A rotina só
-recebe o código do criador e o manda para cá; a recrutadora também pode registrar o código de um lead dela.
-Quem envia (as sócias) marca enviado, recusado ou código inválido na tela Convites a enviar. A rotina lê os que já
-foram tratados, avisa o criador no chat e confirma que avisou.
+O convite de agência é enviado à mão no Backstage, porque o TikTok pede uma verificação de segurança. O app NÃO
+guarda o código do criador: ele expira em 10 minutos e o controle fica no Backstage. O app só registra que o
+convite foi enviado, para o Painel dos leads contar e para a rotina avisar o criador.
 
-Modelo: `crm.models.LeadInvite`, um por @ do TikTok, ligado ao lead pelo @. O código só aparece para as sócias e
-para a recrutadora que atende o lead (RLS em web/migrations/0029); a leitura da rotina nunca o devolve.
+- A recrutadora marca "Convite enviado" na ficha de um lead dela (e pode desfazer o que ela marcou).
+- A rotina pode avisar quais criadores pediram convite (entram "a enviar"); se mandar o código, ele é ignorado.
+- As sócias veem tudo na tela Convites: marcam enviado ou recusado e desfazem.
+- A rotina lê os enviados, avisa o criador no chat e confirma que avisou.
+
+Modelo: `crm.models.LeadInvite`, um por @ do TikTok, ligado ao lead pelo @. Só as sócias e a recrutadora que
+atende o lead veem (RLS em web/migrations/0029).
 
 Decisões pequenas (16/12/2026, para a Mariana aprovar):
-- Reenvio com o mesmo código não muda nada. Com código novo: se ainda está "a enviar", troca o código; se estava
-  "código inválido", troca o código e volta para "a enviar" (é o caso de pedir outro código ao criador); se já foi
-  "enviado" ou "recusado", não muda (volta em "mantidos").
-- O código pode chegar antes do lead (a Julia pede o código antes do WhatsApp): o convite entra mesmo sem lead.
+- Reenvio da rotina para um @ que já tem convite não muda nada (volta em "mantidos").
+- O pedido pode chegar antes do lead (a Julia fala antes do WhatsApp): o convite entra mesmo sem lead.
 - Toda mudança de status zera o "avisado", para a rotina avisar o criador da situação nova.
+- "Desfazer" de um convite que veio da rotina volta para "a enviar"; de um que a recrutadora criou ao marcar,
+  apaga o registro (ele nunca esteve na fila).
 """
 import datetime as dt
-import re
 
 from django.db import transaction
 from django.utils import timezone
@@ -25,9 +28,8 @@ from .leads import LeadError, _event, _notify, _today, _url, can_edit, current, 
 from .models import INVITE_STATUS, Lead, LeadInvite
 
 STATUS_LABEL = dict(INVITE_STATUS)
-DONE = {"enviado", "recusado", "codigo_invalido"}
+DONE = {"enviado", "recusado"}
 MAX_PER_CALL = 2000
-CODE_RE = re.compile(r"[A-Za-z0-9]{4,40}")
 
 # Os dados fixos do convite, como lembrete na tela (especificação, seção 4).
 FIXED_TERMS = [
@@ -42,15 +44,7 @@ FIXED_TERMS = [
 NOTICE = {
     "enviado": ("Convite enviado para {u}", "O convite de agência foi enviado no Backstage. Avise o criador para aceitar."),
     "recusado": ("Convite de {u} recusado", "O convite não pôde ser enviado. Veja com as sócias o que aconteceu."),
-    "codigo_invalido": ("Código de convite inválido: {u}", "Peça ao criador um código novo e registre na tela do lead."),
 }
-
-
-def normalize_code(text):
-    code = re.sub(r"\s", "", str(text or ""))
-    if not CODE_RE.fullmatch(code):
-        raise LeadError("“codigo” precisa ter de 4 a 40 letras ou números.")
-    return code
 
 
 def find(agency, username):
@@ -61,32 +55,17 @@ def lead_for(invite):
     return Lead.objects.filter(agency_id=invite.agency_id, username__iexact=invite.username).first() if invite.username else None
 
 
-def _set_code(inv, code, channel_code=None):
-    """Código novo num convite que já existe. Devolve "atualizados" ou "mantidos"."""
-    if inv.code == code:
-        return "mantidos"
-    if inv.status == "a_enviar":
-        inv.code = code
-    elif inv.status == "codigo_invalido":  # o criador mandou outro código: volta para a fila
-        inv.code, inv.status, inv.marked_at, inv.marked_by, inv.notified_at = code, "a_enviar", None, None, None
-    else:  # já enviado ou recusado: não muda
-        return "mantidos"
-    if channel_code:
-        inv.channel_code = channel_code
-    inv.save()
-    return "atualizados"
-
-
 # ================================================================== porta da rotina
 def receive_from_routine(agency, payload):
-    """POST /api/importacao/convites/. Roda como sistema. Devolve criados, atualizados, mantidos e erros."""
+    """POST /api/importacao/convites/. Roda como sistema. Devolve criados, mantidos e erros.
+    O campo "codigo", se vier, é ignorado: o app não guarda o código do criador."""
     if not isinstance(payload, dict) or not isinstance(payload.get("convites"), list):
         raise LeadError("Envie {\"convites\": [...]}.")
     items = payload["convites"]
     if len(items) > MAX_PER_CALL:
         raise LeadError(f"Envie no máximo {MAX_PER_CALL} convites por vez.")
     today = _today()
-    out = {"criados": [], "atualizados": [], "mantidos": [], "erros": []}
+    out = {"criados": [], "mantidos": [], "erros": []}
     for item in items:
         raw = item.get("usuario") if isinstance(item, dict) else None
         try:
@@ -95,7 +74,6 @@ def receive_from_routine(agency, payload):
             usuario = normalize_username(item.get("usuario"))
             if not usuario:
                 raise LeadError("“usuario” é obrigatório (o @ do TikTok).")
-            code = normalize_code(item.get("codigo"))
             channel = str(item.get("canal_origem") or "").strip().lower()[:30]
             received = item.get("recebido_em")
             try:
@@ -105,15 +83,9 @@ def receive_from_routine(agency, payload):
             with transaction.atomic():
                 inv = LeadInvite.objects.select_for_update().filter(agency=agency, username__iexact=usuario).first()
                 if inv is None:
-                    inv = LeadInvite.objects.create(agency=agency, username=usuario, code=code, channel_code=channel,
-                                                    received_on=received)
+                    inv = LeadInvite.objects.create(agency=agency, username=usuario, channel_code=channel, received_on=received)
                     _lead_event(inv, None, "convite_recebido", "pela rotina")
                     out["criados"].append(usuario)
-                    continue
-                result = _set_code(inv, code, channel)
-                if result == "atualizados":
-                    _lead_event(inv, None, "convite_recebido", "código novo pela rotina")
-                    out["atualizados"].append(usuario)
                 else:
                     out["mantidos"].append({"usuario": usuario, "status": inv.status})
         except LeadError as e:
@@ -122,7 +94,7 @@ def receive_from_routine(agency, payload):
 
 
 def read_for_routine(agency, status=None, avisado=None):
-    """GET /api/importacao/convites/?status=enviado&avisado=false. Nunca devolve o código."""
+    """GET /api/importacao/convites/?status=enviado&avisado=false."""
     qs = LeadInvite.objects.filter(agency=agency)
     if status:
         qs = qs.filter(status=status)
@@ -159,43 +131,61 @@ def mark_notified(agency, usernames):
 
 
 # ================================================================== telas
-def register_from_lead(lead, user, raw_code):
-    """A recrutadora registra (ou troca) o código de um lead dela, pela tela do lead. Roda como ela: o RLS só deixa
-    gravar convite "a enviar" do lead que ela atende."""
+def mark_from_lead(lead, user, sent=True):
+    """A recrutadora marca "Convite enviado" na ficha de um lead dela (sent=False desfaz o que ela marcou).
+    Roda como ela: o RLS só deixa marcar enviado em nome dela, no lead que ela atende."""
     att = current(lead)
     if not can_edit(user, lead, att):
-        raise LeadError("Só a recrutadora que atende registra o código deste lead.")
+        raise LeadError("Só a recrutadora que atende marca o convite deste lead.")
     if not lead.username:
         raise LeadError("Primeiro registre o @ do TikTok do lead: o convite é pelo TikTok.")
-    code = normalize_code(raw_code)
     inv = find(lead.agency, lead.username)
-    if inv is None:
-        inv = LeadInvite.objects.create(agency=lead.agency, username=lead.username, code=code,
-                                        channel_code=att.channel.code, received_on=_today(), created_by=user)
-        _event(lead, att, "convite_recebido", user, new="registrado pela recrutadora")
+    if sent:
+        if inv is not None and inv.status == "enviado":
+            return inv
+        if inv is not None and inv.status == "recusado":
+            raise LeadError("O convite deste lead foi marcado “recusado” pelas sócias. Fale com elas antes de enviar de novo.")
+        if inv is None:
+            inv = LeadInvite(agency=lead.agency, username=lead.username, channel_code=att.channel.code,
+                             received_on=_today(), created_by=user)
+        old = inv.status if inv.pk else None
+        inv.status, inv.marked_at, inv.marked_by, inv.notified_at = "enviado", timezone.now(), user, None
+        inv.save()
+        _event(lead, att, "convite", user, old=STATUS_LABEL.get(old, ""), new="Enviado")
         return inv
-    if inv.status in ("enviado", "recusado"):
-        raise LeadError(f"O convite deste lead já foi marcado “{STATUS_LABEL[inv.status]}” e não muda mais por aqui.")
-    if _set_code(inv, code) == "atualizados":
-        _event(lead, att, "convite_recebido", user, new="código novo")
-    return inv
+    if inv is None or inv.status != "enviado" or inv.marked_by_id != user.pk:
+        raise LeadError("Você só desfaz o convite que você mesma marcou como enviado. Se precisar, fale com as sócias.")
+    _undo(inv)
+    _event(lead, att, "convite", user, old="Enviado", new="desfeito")
+    return None
+
+
+def _undo(inv):
+    """Desfazer: o que veio da rotina volta para "a enviar"; o que a recrutadora criou ao marcar é apagado."""
+    if inv.created_by_id is None:
+        inv.status, inv.marked_at, inv.marked_by, inv.notified_at = "a_enviar", None, None, None
+        inv.save()
+    else:
+        inv.delete()
 
 
 def mark(invite, user, status):
-    """Na tela Convites a enviar (sócias): enviado, recusado, código inválido, ou de volta para "a enviar" (desfazer)."""
+    """Na tela Convites (sócias): enviado, recusado, ou "a_enviar" = desfazer."""
     if status not in STATUS_LABEL:
-        raise LeadError("Escolha enviado, recusado ou código inválido.")
+        raise LeadError("Escolha enviado ou recusado.")
     if status == invite.status:
         return invite
     old = invite.status
-    invite.status, invite.notified_at = status, None
-    invite.marked_at, invite.marked_by = (timezone.now(), user) if status in DONE else (None, None)
-    invite.save()
+    if status == "a_enviar":
+        _undo(invite)
+    else:
+        invite.status, invite.notified_at, invite.marked_at, invite.marked_by = status, None, timezone.now(), user
+        invite.save()
     lead = lead_for(invite)
     if lead is not None:
         att = current(Lead.objects.prefetch_related("attendances").get(pk=lead.pk))
-        _event(lead, att, "convite", user, old=STATUS_LABEL.get(old, old), new=STATUS_LABEL[status])
-        if status in NOTICE and lead.current_recruiter_id:
+        _event(lead, att, "convite", user, old=STATUS_LABEL.get(old, old), new=STATUS_LABEL[status] if status != "a_enviar" else "desfeito")
+        if status in NOTICE and lead.current_recruiter_id and lead.current_recruiter_id != user.pk:
             title, body = NOTICE[status]
             _notify(lead.current_recruiter, title.format(u=invite.username), body, _url(lead))
     return invite
@@ -209,10 +199,10 @@ def _lead_event(inv, author, kind, new):
 
 
 def queue(agency, days=30):
-    """Para a tela: os convites a enviar (o mais antigo primeiro) e os tratados nos últimos dias."""
+    """Para a tela: os pedidos a enviar (o mais antigo primeiro) e os tratados nos últimos dias."""
     leads = {l.username.lower(): l for l in Lead.objects.filter(agency=agency).exclude(username="").select_related("current_recruiter")}
     since = timezone.now() - dt.timedelta(days=days)
-    pending = list(LeadInvite.objects.filter(agency=agency, status="a_enviar").select_related("created_by").order_by("received_on", "pk"))
+    pending = list(LeadInvite.objects.filter(agency=agency, status="a_enviar").order_by("received_on", "pk"))
     done = list(LeadInvite.objects.filter(agency=agency, status__in=DONE, marked_at__gte=since)
                 .select_related("marked_by").order_by("-marked_at"))
     for inv in pending + done:

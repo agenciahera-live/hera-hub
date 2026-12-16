@@ -344,7 +344,7 @@ class LeadAdmin(AgencyScopedAdmin):
 
 @admin.register(LeadInvite)
 class LeadInviteAdmin(LeadAdmin):
-    """Só para apagar um convite (ex.: os de teste @teste_hub_...). O dia a dia fica em Gestão → Convites a enviar."""
+    """Só para apagar um convite (ex.: os de teste @teste_hub_...). O dia a dia fica na ficha do lead e em Gestão → Convites."""
 
     list_display = ("username", "status", "channel_code", "received_on", "marked_at")
     search_fields = ("username",)

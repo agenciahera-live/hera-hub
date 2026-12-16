@@ -20,7 +20,7 @@ def hera_context(request):
         from crm.leads import new_count
 
         ctx["hera_new_leads"] = new_count(user, ctx["agency"])
-    if "admin" in roles and ctx["agency"] is not None:  # seção 4 dos leads: convites esperando envio no Backstage
+    if "admin" in roles and ctx["agency"] is not None:  # seção 4 dos leads: pedidos de convite que ninguém marcou como enviado
         from crm.invites import pending_count
 
         ctx["hera_invites_pending"] = pending_count(ctx["agency"])

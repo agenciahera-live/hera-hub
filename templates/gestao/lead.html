@@ -64,15 +64,22 @@
   {% if sees_private and lead.username %}{# seção 4: convite de agência #}
   <div style="border-top:1px solid var(--border);margin-top:12px;padding-top:10px">
     <p style="margin:0"><small><b>Convite de agência:</b>
-      {% if invite %}<span class="pill {% if invite.status == 'enviado' %}cyan{% elif invite.status == 'a_enviar' %}gold{% else %}pink{% endif %}">{{ invite.get_status_display }}</span>
-        · código <code>{{ invite.code }}</code> · recebido em {{ invite.received_on|date:"d/m/Y" }}{% if invite.marked_at %} · marcado em {{ invite.marked_at|date:"d/m/Y" }}{% endif %}{% if invite.notified_at %} · criador avisado{% endif %}
-        {% if invite.status == 'codigo_invalido' and owner %}<br><b>Peça ao criador um código novo e registre abaixo.</b>{% endif %}
-      {% else %}nenhum código ainda.{% endif %}</small></p>
-    {% if owner and invite.status != 'enviado' and invite.status != 'recusado' %}
-    <form method="post" class="row" style="gap:6px;flex-wrap:wrap;margin-top:6px">{% csrf_token %}<input type="hidden" name="a" value="invite">
-      <input type="text" name="codigo" required minlength="4" maxlength="40" pattern="[A-Za-z0-9 ]{4,40}" placeholder="Código de convite do criador" style="width:220px" autocomplete="off">
-      <button class="btn btn-sm btn-purple">{% if invite %}Trocar código{% else %}Registrar código{% endif %}</button>
-      <small class="muted">Vai para a fila Convites a enviar das sócias.</small></form>
+      {% if invite %}<span class="pill {% if invite.status == 'enviado' %}cyan{% elif invite.status == 'a_enviar' %}gold{% else %}pink{% endif %}">{% if invite.status == 'a_enviar' %}Pediu convite{% else %}{{ invite.get_status_display }}{% endif %}</span>
+        {% if invite.marked_at %} · em {{ invite.marked_at|date:"d/m/Y" }}{% if invite.marked_by %} por {% firstof invite.marked_by.first_name invite.marked_by.email %}{% endif %}{% endif %}{% if invite.notified_at %} · criador avisado{% endif %}
+      {% else %}ainda não enviado.{% endif %}</small></p>
+    {% if owner %}
+      {% if not invite or invite.status == 'a_enviar' %}
+      <form method="post" class="row" style="gap:6px;flex-wrap:wrap;margin-top:6px">{% csrf_token %}<input type="hidden" name="a" value="invite">
+        <button class="btn btn-sm btn-purple">Marcar convite enviado</button>
+        <small class="muted">Depois de enviar no Backstage. O código não fica no app.</small></form>
+      {% elif invite.status == 'enviado' and invite.marked_by_id == request.user.pk %}
+      <form method="post" style="margin-top:6px">{% csrf_token %}<input type="hidden" name="a" value="invite_undo">
+        <button class="btn btn-sm">Desfazer (marquei errado)</button></form>
+      {% elif invite.status == 'recusado' %}
+      <p style="margin:4px 0 0"><small class="muted">As sócias marcaram como recusado. Fale com elas antes de enviar de novo.</small></p>
+      {% endif %}
+      <details style="margin-top:6px"><summary><small>Como preencher o convite no Backstage</small></summary>
+        <ul class="list">{% for label, value in invite_terms %}<li><small>{{ label }}: <b>{{ value }}</b></small></li>{% endfor %}</ul></details>
     {% endif %}
   </div>
   {% endif %}

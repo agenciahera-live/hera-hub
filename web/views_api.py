@@ -185,11 +185,12 @@ def _body(request):
 
 @csrf_exempt
 def invites(request):
-    """Fila de convites de agência (seção 4 dos leads; regras em crm/invites.py), com a mesma chave da leitura diária.
+    """Convites de agência (seção 4 dos leads; regras em crm/invites.py), com a mesma chave da leitura diária.
 
-        POST /api/importacao/convites/   {"convites": [{"usuario", "codigo", "canal_origem", "recebido_em"}]}
-                                         → criados, atualizados, mantidos, erros
-        GET  /api/importacao/convites/?status=enviado&avisado=false   → usuario, status, enviado_em, avisado (sem o código)
+        POST /api/importacao/convites/   {"convites": [{"usuario", "canal_origem", "recebido_em"}]}  (pedido de convite;
+                                         um "codigo", se vier, é ignorado: o app não guarda o código)
+                                         → criados, mantidos, erros
+        GET  /api/importacao/convites/?status=enviado&avisado=false   → usuario, status, enviado_em, avisado
     """
     from core.models import AuditLog
     from core.rls import system_context
@@ -204,7 +205,7 @@ def invites(request):
     if request.method == "GET":
         status = request.GET.get("status") or None
         if status and status not in I.STATUS_LABEL:
-            return _fail(400, "“status” vale a_enviar, enviado, recusado ou codigo_invalido.")
+            return _fail(400, "“status” vale a_enviar, enviado ou recusado.")
         raw = (request.GET.get("avisado") or "").lower()
         if raw not in ("", "true", "false"):
             return _fail(400, "“avisado” vale true ou false.")

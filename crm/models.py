@@ -1078,27 +1078,26 @@ class LeadEvent(models.Model):
         ordering = ["-at", "-pk"]
 
 
-INVITE_STATUS = [("a_enviar", "A enviar"), ("enviado", "Enviado"), ("recusado", "Recusado"),
-                 ("codigo_invalido", "Código inválido")]
+INVITE_STATUS = [("a_enviar", "A enviar"), ("enviado", "Enviado"), ("recusado", "Recusado")]
 
 
 class LeadInvite(models.Model):
-    """Convite de agência a enviar à mão no Backstage (seção 4 da especificação dos leads; regras em crm/invites.py).
+    """Convite de agência enviado à mão no Backstage (seção 4 da especificação dos leads; regras em crm/invites.py).
 
-    Um por @ do TikTok. Fica ligado ao lead pelo @ (o código pode chegar antes do lead, pela Julia). O código só aparece
-    para as sócias e para a recrutadora que atende o lead (RLS em web/migrations/0029); a leitura da rotina não o devolve."""
+    Um por @ do TikTok, ligado ao lead pelo @. Não guarda o código do criador: ele expira em 10 minutos e o controle
+    fica no Backstage (pedido da Mariana, 16/12/2026). Só as sócias e a recrutadora que atende o lead veem (RLS em
+    web/migrations/0029)."""
 
     agency = models.ForeignKey(Agency, on_delete=models.CASCADE, related_name="lead_invites")
     username = models.CharField("@ do TikTok", max_length=120, help_text="Sempre com @, em minúsculas.")
-    code = models.CharField("código de convite", max_length=40)
     channel_code = models.CharField("canal de origem", max_length=30, blank=True)
     received_on = models.DateField("recebido em")
     status = models.CharField(max_length=16, choices=INVITE_STATUS, default="a_enviar")
-    marked_at = models.DateTimeField("marcado em", null=True, blank=True, help_text="Quando foi marcado enviado, recusado ou código inválido.")
+    marked_at = models.DateTimeField("marcado em", null=True, blank=True, help_text="Quando foi marcado enviado ou recusado.")
     marked_by = models.ForeignKey(User, null=True, blank=True, on_delete=models.SET_NULL, related_name="+", verbose_name="marcado por")
     notified_at = models.DateTimeField("criador avisado em", null=True, blank=True, help_text="A rotina avisou o criador no chat.")
     created_by = models.ForeignKey(User, null=True, blank=True, on_delete=models.SET_NULL, related_name="+",
-                                   help_text="Vazio = veio da rotina.")
+                                   help_text="Vazio = veio da rotina; preenchido = a recrutadora marcou pela ficha do lead.")
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
