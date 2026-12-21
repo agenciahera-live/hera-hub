@@ -1268,6 +1268,10 @@ def partners_panel(request):
         from crm.leads import default_export_month
 
         ctx["leads_month"] = default_export_month(today)
+    # recrutamento da semana (etapa 4, 21/12/2026): recrutas por recrutadora e origem e o que espera as sócias
+    from crm import performance as perf_rules
+
+    ctx["recruit_week"] = perf_rules.weekly_card(ag, today)
     # fechamento das recrutadoras (etapa 3, 21/12/2026): do dia 2, o mês que fechou espera o OK; no dia 18, quem não foi paga
     if today.day >= 2:
         from crm import closing as closing_rules

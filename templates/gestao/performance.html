@@ -1,0 +1,99 @@
+{% extends "gestao/base.html" %}{% load hera l10n %}
+{% block title %}Performance das recrutadoras · Hera{% endblock %}
+{% block content %}
+<style>
+  .viz-root { --series-1: #2a78d6; --series-2: #eb6834; --series-3: #1baf7a; --grid: #e7ddd0; --axis: #c9bba8; --muted: #8a7a6c; --ink: #553a2d; }
+  .viz-root svg { width: 100%; max-width: 820px; height: auto; display: block; }
+  .viz-root .grid { stroke: var(--grid); stroke-width: 1; }
+  .viz-root .ref { stroke: var(--muted); stroke-width: 1.5; stroke-dasharray: 5 4; }
+  .viz-root .tick { fill: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
+  .viz-root .line { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+  .viz-root .dot { stroke: #fffaf1; stroke-width: 2; }
+  .viz-root .hit { fill: transparent; cursor: default; }
+  .viz-root .hit:hover + .dot, .viz-root .hit:focus + .dot { r: 6; }
+  .viz-root .lbl { fill: var(--ink); font-size: 12px; }
+  .legend { display: flex; gap: 14px; flex-wrap: wrap; margin: 4px 0 8px; font-size: 13px; }
+  .legend i { display: inline-block; width: 14px; height: 3px; border-radius: 2px; vertical-align: middle; margin-right: 6px; }
+  .bar { height: 10px; border-radius: 0 4px 4px 0; background: #2a78d6; min-width: 2px; }
+  .ref-ok { color: #1e7a3c; } .ref-low { color: var(--muted, #8a7a6c); }
+</style>
+<div class="row between page-head" style="flex-wrap:wrap">
+  <div><h1>Performance das recrutadoras</h1>
+    <p class="page-sub">Resultado do recrutamento, pelos leads do app e pelos dados do Backstage. Quem recrutou é quem enviou o convite no Backstage; a origem vem do lead no app. Ordem fixa, sem ranking. Só as sócias veem.</p></div>
+  <div class="row" style="gap:6px;flex-wrap:wrap"><a class="btn btn-sm btn-purple" href="{% url 'g_performance_xlsx' %}?{{ request.GET.urlencode }}">Baixar planilha (Excel)</a><a class="btn btn-sm" href="{% url 'g_recruits' %}">Recrutas do Backstage</a></div>
+</div>
+<form class="filters card" method="get">
+  <label>De <input type="date" name="de" value="{{ d.start|date:'Y-m-d' }}"></label>
+  <label>Até <input type="date" name="ate" value="{{ d.end|date:'Y-m-d' }}"></label>
+  <select name="recrutadora"><option value="">Todas as recrutadoras</option>{% for u in all_recruiters %}<option value="{{ u.pk }}" {% if f.recrutadora == u.pk|stringformat:"s" %}selected{% endif %}>{% firstof u.get_full_name u.email %}</option>{% endfor %}</select>
+  <select name="origem"><option value="">Todas as origens</option>{% for k, label in origin_choices %}<option value="{{ k }}" {% if f.origem == k %}selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+  <button class="btn btn-purple">Ver</button>
+</form>
+{% if d.still_open %}<p><small class="muted">Conversão <b>em andamento</b>: os leads do período ainda têm até {{ d.window }} dias para virar recruta, então o número ainda pode subir.</small></p>{% endif %}
+
+{% with st=d.settings %}
+<section class="card table-wrap"><h2>Por recrutadora</h2>
+<table class="t"><thead><tr><th>Recrutadora</th><th>Recrutas</th><th>Receptivo</th><th>Recrutamento ativo</th><th>Indicação</th><th>Sem lead no app</th><th>1ª LIVE</th><th>Qualificados</th><th>Graduados</th><th>Remuneração prevista (mês aberto)</th></tr></thead><tbody>
+{% for r in d.by_recruiter %}<tr><td>{{ r.name }}</td><td class="num">{{ r.t.recrutas }}</td><td class="num">{{ r.origins.receptivo }}</td><td class="num">{{ r.origins.ativo }}</td><td class="num">{{ r.origins.indicacao }}</td><td class="num">{{ r.origins.sem_lead }}</td><td class="num">{{ r.t.primeira_live }}</td><td class="num">{{ r.t.qualificados }}</td><td class="num">{{ r.t.graduados }}</td><td class="num">{{ r.forecast|brl }}</td></tr>
+{% empty %}<tr><td colspan="10" class="empty">Nenhuma recrutadora ativa.</td></tr>{% endfor %}
+</tbody></table>
+<p><small class="muted">Recrutas = criadores que entraram no período pelo e-mail de convite de cada uma. Qualificados e graduados contam esses recrutas, em qualquer mês até agora.</small></p></section>
+
+<section class="card table-wrap"><h2>Indicadores e referências</h2>
+<table class="t"><thead><tr><th>Recrutadora</th><th>Leads por semana<br><small>ref. {{ st.perf_leads_week_ref }}+</small></th><th>Conversão de lead em recruta<br><small>ref. {{ st.perf_conversion_ref }}%</small></th><th>1ª LIVE em até 3 dias<br><small>ref. {{ st.perf_first_live_3d_ref }}%</small></th><th>Qualificados em 14 dias<br><small>ref. {{ st.perf_qualified_ref }}%</small></th><th>Retenção no mês seguinte</th><th>Horas até o 1º contato</th></tr></thead><tbody>
+{% for r in d.by_recruiter %}<tr><td>{{ r.name }}</td>
+  <td class="num">{{ r.leads_week }}</td>
+  <td class="num">{% if r.conversion is None %}—{% else %}{{ r.conversion }}%{% endif %}</td>
+  <td class="num">{% if r.first_live_3d.pct is None %}—{% else %}{{ r.first_live_3d.pct }}% <small class="muted">({{ r.first_live_3d.n }}/{{ r.first_live_3d.of }})</small>{% endif %}</td>
+  <td class="num">{% if r.qualified.pct is None %}—{% else %}{{ r.qualified.pct }}% <small class="muted">({{ r.qualified.n }}/{{ r.qualified.of }})</small>{% endif %}</td>
+  <td class="num">{% if r.retention.pct is None %}—{% else %}{{ r.retention.pct }}% <small class="muted">({{ r.retention.n }}/{{ r.retention.of }})</small>{% endif %}{% if r.retention.waiting %} <small class="muted">· {{ r.retention.waiting }} aguardando o mês seguinte</small>{% endif %}</td>
+  <td class="num">{% if r.hours_first_contact is None %}—{% else %}{{ r.hours_first_contact }}h{% endif %}</td></tr>{% endfor %}
+<tr><td><b>Agência</b></td><td></td><td></td>
+  <td class="num">{% if d.agency.first_live_3d.pct is None %}—{% else %}<b>{{ d.agency.first_live_3d.pct }}%</b>{% endif %}</td>
+  <td class="num">{% if d.agency.qualified.pct is None %}—{% else %}<b>{{ d.agency.qualified.pct }}%</b> <small class="muted">({{ d.agency.qualified.n }}/{{ d.agency.qualified.of }})</small>{% endif %}</td><td></td><td></td></tr>
+</tbody></table>
+<p><small class="muted">Qualificados em 14 dias = a “Taxa de início de LIVE qualificada de 14 dias” do Backstage, nos meses do período (abaixo de 30% na agência, a Hera fica limitada a 100 convites no mês seguinte). Retenção = qualificado com pelo menos {{ st.perf_retention_min_valid_days }} dia(s) válido(s) de LIVE no mês seguinte. Horas até o 1º contato = horas corridas. As referências ficam em Configurações → Configurações da agência.</small></p></section>
+{% endwith %}
+
+<section class="card table-wrap"><h2>Recrutadora × origem</h2>
+<table class="t"><thead><tr><th>Recrutadora</th><th>Origem</th><th>Leads</th><th>1º contato</th><th>Em conversa</th><th>Convites</th><th>Live teste</th><th>Viraram recruta</th><th>Conversão</th><th>Recrutas no Backstage</th><th>1ª LIVE</th><th>Qualificados</th><th>Graduados</th><th>Dias até a entrada</th><th>Saíram em 30 dias</th></tr></thead><tbody>
+{% for m in d.matrix %}<tr><td>{{ m.name }}</td><td>{{ m.origin }}</td><td class="num">{{ m.leads }}</td><td class="num">{{ m.primeiro_contato }}</td><td class="num">{{ m.conversa }}</td><td class="num">{{ m.convites }}</td><td class="num">{{ m.live_teste }}</td><td class="num">{{ m.convertidos }}</td><td class="num">{% if m.conversion is None %}—{% else %}{{ m.conversion }}%{% endif %}</td><td class="num">{{ m.recrutas }}</td><td class="num">{{ m.primeira_live }}</td><td class="num">{{ m.qualificados }}</td><td class="num">{{ m.graduados }}</td><td class="num">{% if m.days_to_join is None %}—{% else %}{{ m.days_to_join }}{% endif %}</td><td class="num">{{ m.saidas_30d }}</td></tr>
+{% empty %}<tr><td colspan="15" class="empty">Nada no período.</td></tr>{% endfor %}
+</tbody></table>
+<p><small class="muted">Leads = atendimentos que começaram no período. Viraram recruta = entraram na agência em até {{ d.window }} dias do início do atendimento. Recrutas no Backstage = criadores que entraram no período, pela origem do lead no app (“sem lead no app” quando não há lead).</small></p></section>
+
+<section class="card viz-root"><h2>Conversão semanal a partir do lead com WhatsApp</h2>
+{% if d.chart %}
+<div class="legend">{% for s in d.chart.series %}<span><i style="background:var(--series-{{ s.slot }})"></i>{{ s.label }}</span>{% endfor %}<span><i style="background:#8a7a6c;height:2px"></i>Referência {{ d.chart.ref }}%</span></div>
+{% localize off %}<div><svg viewBox="0 0 {{ d.chart.w }} {{ d.chart.h }}" role="img" aria-label="Conversão semanal por origem, com a referência de {{ d.chart.ref }}%">
+  {% for t in d.chart.ticks %}<line class="grid" x1="{{ d.chart.left }}" x2="{{ d.chart.right }}" y1="{{ t.y }}" y2="{{ t.y }}"/><text class="tick" x="{{ d.chart.left|add:'-6' }}" y="{{ t.y }}" text-anchor="end" dominant-baseline="middle">{{ t.label }}</text>{% endfor %}
+  <line class="ref" x1="{{ d.chart.left }}" x2="{{ d.chart.right }}" y1="{{ d.chart.ref_y }}" y2="{{ d.chart.ref_y }}"/>
+  {% for x in d.chart.xlabels %}<text class="tick" x="{{ x.x }}" y="{{ d.chart.bottom|add:'16' }}" text-anchor="middle">{{ x.label }}</text>{% endfor %}
+  {% for s in d.chart.series %}<path class="line" d="{{ s.path }}" style="stroke:var(--series-{{ s.slot }})"/>
+    {% for p in s.points %}<circle class="hit" cx="{{ p.x }}" cy="{{ p.y }}" r="11" tabindex="0"><title>{{ s.label }} · semana de {{ p.week|date:"d/m" }}: {{ p.pct }}% ({{ p.conv }} de {{ p.leads }} leads com WhatsApp)</title></circle><circle class="dot" cx="{{ p.x }}" cy="{{ p.y }}" r="4" style="fill:var(--series-{{ s.slot }})"/>{% endfor %}
+    <text class="lbl" x="{{ s.label_x }}" y="{{ s.last_y }}" dominant-baseline="middle">{{ s.label }}</text>{% endfor %}
+</svg></div>{% endlocalize %}
+{% else %}<p class="empty">Nenhum lead com WhatsApp no período.</p>{% endif %}
+<details style="margin-top:8px"><summary><small>Ver em tabela</small></summary>
+<div class="table-wrap"><table class="t"><thead><tr><th>Semana</th><th>Receptivo</th><th>Recrutamento ativo</th><th>Indicação</th></tr></thead><tbody>
+{% for w in d.weeks %}<tr><td>{{ w.week|date:"d/m/Y" }}</td>
+  <td class="num">{% with v=w.values.receptivo %}{% if v.pct is None %}—{% else %}{{ v.pct }}% <small class="muted">({{ v.conv }}/{{ v.leads }})</small>{% endif %}{% endwith %}</td>
+  <td class="num">{% with v=w.values.ativo %}{% if v.pct is None %}—{% else %}{{ v.pct }}% <small class="muted">({{ v.conv }}/{{ v.leads }})</small>{% endif %}{% endwith %}</td>
+  <td class="num">{% with v=w.values.indicacao %}{% if v.pct is None %}—{% else %}{{ v.pct }}% <small class="muted">({{ v.conv }}/{{ v.leads }})</small>{% endif %}{% endwith %}</td></tr>
+{% empty %}<tr><td colspan="4" class="empty">—</td></tr>{% endfor %}</tbody></table></div></details>
+{% if d.julia %}<h3 style="margin-top:12px">Funil da Julia no período</h3>
+<table class="t" style="max-width:520px"><tbody>{% for s in d.julia.steps %}<tr><td style="width:140px">{{ s.label }}</td><td class="num" style="width:60px">{{ s.n }}</td><td><div class="bar" style="width:{{ s.width }}%"></div></td></tr>{% endfor %}</tbody></table>
+<p><small class="muted">Agenciados ÷ responderam: {% if d.julia.rate is None %}—{% else %}{{ d.julia.rate }}%{% endif %}. É outro ponto de partida (a Julia começa no disparo), por isso fica ao lado, e não na mesma linha.</small></p>{% endif %}
+</section>
+
+<div class="grid-2" style="align-items:start">
+{% for fu in d.funnels %}<section class="card"><h2>Funil · {{ fu.name }}</h2>
+<table class="t"><tbody>{% for s in fu.steps %}<tr><td style="width:170px">{{ s.label }}</td><td class="num" style="width:50px">{{ s.n }}</td><td><div class="bar" style="width:{{ s.width }}%"></div></td></tr>{% endfor %}</tbody></table></section>{% endfor %}
+</div>
+
+<section class="card table-wrap"><h2>Andamento dos leads</h2>
+<table class="t"><thead><tr><th>Recrutadora</th><th>Em “Novo” há mais de 24h</th><th>Próximo contato vencido</th><th>Ficaram livres no período</th><th>Assumidos por outra</th><th>Parados agora</th></tr></thead><tbody>
+{% for p in d.progress %}<tr><td>{{ p.name }}</td><td class="num">{{ p.novo_24h }}</td><td class="num">{{ p.vencidos }}</td><td class="num">{{ p.livres }}</td><td class="num">{{ p.assumidos }}</td><td class="num">{{ p.parados_agora }}</td></tr>{% endfor %}
+</tbody></table>
+<p><small class="muted">Indicadores do lead e do resultado, não de horário: a recrutadora organiza o próprio tempo.</small></p></section>
+{% endblock %}

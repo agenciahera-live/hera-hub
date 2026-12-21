@@ -171,3 +171,44 @@ def my_statement_pdf(request, mes):
     resp = HttpResponse(render_pdf(closing.snapshot, issued_on=issued), content_type="application/pdf")
     resp["Content-Disposition"] = f'attachment; filename="{_file_name(closing.snapshot)}"'
     return resp
+
+
+# ================================================================== performance (etapa 4, 21/12/2026)
+@staff_required(Role.ADMIN)
+def performance(request):
+    from crm import performance as P
+
+    start, end = _perf_period(request)
+    f = {"recrutadora": request.GET.get("recrutadora", ""), "origem": request.GET.get("origem", "")}
+    data = P.build(request.agency, start, end, recruiter_id=f["recrutadora"] or None,
+                   origin=f["origem"] if f["origem"] in P.ORIGIN_LABEL else None)
+    return render(request, "gestao/performance.html", {"nav": "performance", "d": data, "f": f,
+                                                       "all_recruiters": P.recruiters(request.agency),
+                                                       "origin_choices": list(P.ORIGIN_LABEL.items())})
+
+
+@staff_required(Role.ADMIN)
+def performance_xlsx(request):
+    from io import BytesIO
+
+    from crm import performance as P
+
+    start, end = _perf_period(request)
+    data = P.build(request.agency, start, end, recruiter_id=request.GET.get("recrutadora") or None,
+                   origin=request.GET.get("origem") if request.GET.get("origem") in P.ORIGIN_LABEL else None)
+    buf = BytesIO()
+    P.workbook(data).save(buf)
+    resp = HttpResponse(buf.getvalue(), content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+    resp["Content-Disposition"] = f'attachment; filename="Performance_recrutadoras_{start:%Y-%m-%d}_a_{end:%Y-%m-%d}.xlsx"'
+    return resp
+
+
+def _perf_period(request):
+    """Padrão: o mês atual (do dia 1 a hoje)."""
+    today = timezone.localdate()
+    try:
+        start = dt.date.fromisoformat(request.GET["de"]) if request.GET.get("de") else today.replace(day=1)
+        end = dt.date.fromisoformat(request.GET["ate"]) if request.GET.get("ate") else today
+    except ValueError:
+        start, end = today.replace(day=1), today
+    return (start, end) if start <= end else (end, start)

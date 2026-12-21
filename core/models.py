@@ -144,6 +144,16 @@ class AgencySettings(models.Model):
         "leads: dias que um lead livre fica na lista das recrutadoras", default=30,
         help_text="Depois disso, o lead sai de Leads livres e de Meus leads e vai para o Arquivo (só as sócias veem). "
                   "Ele não some: o @ continua conferido no cadastro e a rotina ainda pode reabrir.")
+    # referências da performance das recrutadoras (etapa 4, 21/12/2026; Anexo I e decisões da Mariana)
+    perf_leads_week_ref = models.PositiveSmallIntegerField("performance: leads registrados por semana (referência)", default=70)
+    perf_conversion_ref = models.PositiveSmallIntegerField("performance: conversão de lead em recruta (%)", default=30)
+    perf_conversion_window_days = models.PositiveSmallIntegerField(
+        "performance: dias para o lead virar recruta (conversão)", default=30,
+        help_text="Conta os leads com atendimento iniciado no período que entraram na agência até este número de dias depois.")
+    perf_first_live_3d_ref = models.PositiveSmallIntegerField("performance: 1ª LIVE em até 3 dias da entrada (%)", default=50)
+    perf_qualified_ref = models.PositiveSmallIntegerField("performance: qualificados em 14 dias (%)", default=30)
+    perf_retention_min_valid_days = models.PositiveSmallIntegerField(
+        "performance: dias válidos no mês seguinte para contar como retido", default=1)
     lead_anonymize_after_days = models.PositiveSmallIntegerField(
         "leads: apagar telefone e observações depois de (dias) parado", default=365,
         help_text="Lead que não virou criador e ficou parado este tempo perde o telefone, as observações, o nome e os "

@@ -19,6 +19,7 @@
       {% if 'admin' in hera_roles %}<a href="{% url 'g_leads_panel' %}" class="{% if nav == 'leads_panel' %}on{% endif %}">Painel dos leads</a>
       <a href="{% url 'g_lead_invites' %}" class="{% if nav == 'lead_invites' %}on{% endif %}">Convites{% if hera_invites_pending %} <span class="pill pink">{{ hera_invites_pending }}</span>{% endif %}</a>
       <a href="{% url 'g_recruits' %}" class="{% if nav == 'recruits' %}on{% endif %}">Recrutas do Backstage</a>
+      <a href="{% url 'g_performance' %}" class="{% if nav == 'performance' %}on{% endif %}">Performance das recrutadoras</a>
       <a href="{% url 'g_closings' %}" class="{% if nav == 'closings' %}on{% endif %}">Fechamento das recrutadoras</a>{% endif %}{% if 'recrutadora' in hera_roles %}
       <a href="{% url 'g_my_statements' %}" class="{% if nav == 'my_statements' %}on{% endif %}">Meus demonstrativos</a>{% endif %}{% endif %}
       {% if 'admin' in hera_roles %}<a href="{% url 'g_panel' %}" class="{% if nav == 'panel' %}on{% endif %}">Painel das sócias</a>
