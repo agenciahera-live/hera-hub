@@ -25,7 +25,7 @@
 
 <form class="filters card" method="get">
   <select name="recrutadora"><option value="">Todas as recrutadoras</option>{% for c in contracts %}<option value="{{ c.recruiter_id }}" {% if f.recrutadora == c.recruiter_id|stringformat:"s" %}selected{% endif %}>{{ c.statement_name }}</option>{% endfor %}</select>
-  <select name="ano"><option value="">Todos os anos</option>{% for y in years %}<option value="{{ y }}" {% if f.ano == y|stringformat:"s" %}selected{% endif %}>{{ y }}</option>{% endfor %}</select>
+  <select name="ano"><option value="">Todos os anos</option>{% for y in years %}<option value="{{ y|stringformat:"s" }}" {% if f.ano == y|stringformat:"s" %}selected{% endif %}>{{ y|stringformat:"s" }}</option>{% endfor %}</select>
   <button class="btn btn-purple">Filtrar</button>
 </form>
 <section class="card table-wrap">

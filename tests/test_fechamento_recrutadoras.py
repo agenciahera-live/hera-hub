@@ -277,6 +277,21 @@ class FechamentoTests(TestCase):
         s = self.compute(self.fer, dt.date(2026, 10, 1))
         self.assertEqual((s["subtotal"], s["adjustments"][0]["value"], s["gross"]), (D("510.00"), D("76.50"), D("586.50")))
 
+    def test_meses_antes_da_primeira_regra_ficam_fora_do_app(self):
+        """Na Hera a primeira regra vale desde 12/2026: novembro foi pago fora do app e não aparece para o OK."""
+        with system_context():
+            CommissionRule.objects.filter(agency=self.ag, valid_from=dt.date(2026, 8, 1)).delete()
+            self.assertEqual(CL.first_month(self.ag), dt.date(2026, 12, 1))
+            self.assertEqual(CL.month_overview(self.ag, dt.date(2026, 11, 1)), [])
+            self.assertTrue(all(r["month"] >= dt.date(2026, 12, 1) for r in CL.history(self.ag)))
+        with as_user(self.admin), self.assertRaises(R.LeadError):
+            CL.approve(self.ag, self.fer, dt.date(2026, 11, 1), self.admin)
+        tela = Client()
+        tela.force_login(self.admin)
+        r = tela.get("/gestao/fechamento/")
+        self.assertNotContains(r, "Não há regra das comissões")
+        self.assertNotContains(r, "2.026")
+
     def test_ok_travado_sem_os_dados_do_mes(self):
         s = self.compute(self.fer, dt.date(2026, 10, 1))
         self.assertEqual(len(s["blockers"]), 2)

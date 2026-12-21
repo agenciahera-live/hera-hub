@@ -417,6 +417,13 @@ def _invite_email(s):
     return a.email if a else ""
 
 
+def first_month(agency):
+    """Primeiro mês calculado no app: o da primeira regra das comissões (12/2026 na Hera). Os meses antes dele foram
+    pagos fora do app (decisão de 21/12/2026) e não aparecem para o OK."""
+    first = CommissionRule.objects.filter(agency=agency).order_by("valid_from").values_list("valid_from", flat=True).first()
+    return first.replace(day=1) if first else FIRST_MONTH
+
+
 def state_of(agency, recruiter, month, today=None):
     """Estado do mês: o gravado (fechado, pago) ou o do calendário (aberto; aguardando o OK do dia 2 em diante)."""
     today = today or timezone.localdate()
@@ -434,6 +441,8 @@ def state_of(agency, recruiter, month, today=None):
 def approve(agency, recruiter, month, user):
     """OK das sócias: grava o retrato imutável e as linhas (as listas de já pagos saem delas). Recusa se houver
     pendência, se o mês ainda não acabou ou se já teve o OK."""
+    if month < first_month(agency):
+        raise LeadError("Este mês foi pago fora do app: o fechamento no app começa no mês da primeira regra das comissões.")
     state, existing = state_of(agency, recruiter, month)
     if state in CLOSED:
         raise LeadError("Este mês já teve o OK. Uma correção entra como compensação no mês seguinte.")
@@ -537,6 +546,8 @@ def contracts(agency):
 def month_overview(agency, month, today=None):
     """Uma linha por recrutadora com contrato: estado, total e pendências (cartão do Painel e tela do fechamento)."""
     rows = []
+    if month < first_month(agency):  # pago fora do app: não aparece para o OK
+        return rows
     for c in contracts(agency):
         if c.start_on > month_end(month):
             continue
@@ -563,7 +574,7 @@ def history(agency, recruiter_id=None, year=None, today=None):
         rows[(c.recruiter_id, c.month)] = {"recruiter": c.recruiter, "month": c.month, "state": c.state, "closing": c,
                                            "source": c.source, "gross": c.gross, "net": c.net}
     for ct in contracts(agency):
-        m = max(FIRST_MONTH, ct.start_on.replace(day=1))
+        m = max(first_month(agency), ct.start_on.replace(day=1))
         while m <= today.replace(day=1):
             if (ct.recruiter_id, m) not in rows:
                 state, _ = state_of(agency, ct.recruiter, m, today)
