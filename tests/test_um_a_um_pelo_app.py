@@ -112,6 +112,8 @@ class RegrasTests(TestCase):
 
         with system_context():
             b = MeetingBooking.objects.create(agency=self.ag, creator=self.c1, manager=self.gx, starts_at=_at(QUI, 15))
+            # marcado na segunda simulada (o "Enviei" só vale depois da marcação; sem isto o teste dependia da data real)
+            MeetingBooking.objects.filter(pk=b.pk).update(created_at=AGORA)
             hoje = QUI - dt.timedelta(days=1)  # quarta: véspera
             fila = S.action_queue(type(self.c1).objects.filter(pk=self.c1.pk), self.ag, today=hoje, now=_at(hoje, 9), raw=True)
             codes = {i.code for i in fila}
