@@ -4,7 +4,7 @@ Junta o que já chega ao app, sem tabela nova: leads e atendimentos (crm/leads.p
 Backstage (crm/recruitment.py) e o funil da Julia. Regras:
 
 - Quem recrutou = o e-mail de convite no Backstage (`RecruitAttribution`); a origem vem do lead no app.
-- Origens (decisão da Mariana de 21/12/2026): **receptivo** (conta oficial e Julia, os canais da rotina),
+- Origens (decisão da Mariana de 21/12/2026): **recrutamento receptivo** (leads recebidos com telefone: conta oficial e Julia, os canais da rotina),
   **recrutamento ativo** (conta de TikTok da recrutadora, Instagram, outro), **indicação** à parte, **sem lead no
   app** e **outras origens** (parceiras e Ana, que não contam para recrutadora).
 - Conversão por coorte: leads com atendimento iniciado no período que viraram recruta em até
@@ -25,7 +25,7 @@ from .models import (BackstageInvite, CommissionRule, CreatorEvaluation, JuliaFu
 from .recruitment import agents
 
 ORIGINS = ["receptivo", "ativo", "indicacao", "sem_lead"]
-ORIGIN_LABEL = {"receptivo": "Receptivo (conta oficial e Julia)", "ativo": "Recrutamento ativo", "indicacao": "Indicação",
+ORIGIN_LABEL = {"receptivo": "Recrutamento receptivo (leads recebidos com telefone)", "ativo": "Recrutamento ativo", "indicacao": "Indicação",
                 "sem_lead": "Sem lead no app", "outras": "Outras origens (parceiras e Ana)"}
 TEST_STATUSES = {"live_teste_agendada", "fez_live_teste", "agenciado"}
 
@@ -353,7 +353,7 @@ def _chart(week_rows, ref):
         pts = [(xs[i], y(r["values"][o]["pct"]), r) for i, r in enumerate(week_rows) if r["values"][o]["pct"] is not None]
         if not pts:
             continue
-        series.append({"key": o, "slot": idx + 1, "label": ORIGIN_LABEL[o].split(" (")[0],
+        series.append({"key": o, "slot": idx + 1, "label": {"receptivo": "Receptivo", "ativo": "Ativo", "indicacao": "Indicação"}[o],
                        "path": " ".join(f"{'M' if j == 0 else 'L'}{px:.1f},{py:.1f}" for j, (px, py, _) in enumerate(pts)),
                        "points": [{"x": round(px, 1), "y": round(py, 1), "week": r["week"], "pct": r["values"][o]["pct"],
                                    "leads": r["values"][o]["leads"], "conv": r["values"][o]["conv"]} for px, py, r in pts],

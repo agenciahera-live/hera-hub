@@ -33,7 +33,7 @@
 
 {% with st=d.settings %}
 <section class="card table-wrap"><h2>Por recrutadora</h2>
-<table class="t"><thead><tr><th>Recrutadora</th><th>Recrutas</th><th>Receptivo</th><th>Recrutamento ativo</th><th>Indicação</th><th>Sem lead no app</th><th>1ª LIVE</th><th>Qualificados</th><th>Graduados</th><th>Remuneração prevista (mês aberto)</th></tr></thead><tbody>
+<table class="t"><thead><tr><th>Recrutadora</th><th>Recrutas</th><th>Recrutamento receptivo</th><th>Recrutamento ativo</th><th>Indicação</th><th>Sem lead no app</th><th>1ª LIVE</th><th>Qualificados</th><th>Graduados</th><th>Remuneração prevista (mês aberto)</th></tr></thead><tbody>
 {% for r in d.by_recruiter %}<tr><td>{{ r.name }}</td><td class="num">{{ r.t.recrutas }}</td><td class="num">{{ r.origins.receptivo }}</td><td class="num">{{ r.origins.ativo }}</td><td class="num">{{ r.origins.indicacao }}</td><td class="num">{{ r.origins.sem_lead }}</td><td class="num">{{ r.t.primeira_live }}</td><td class="num">{{ r.t.qualificados }}</td><td class="num">{{ r.t.graduados }}</td><td class="num">{{ r.forecast|brl }}</td></tr>
 {% empty %}<tr><td colspan="10" class="empty">Nenhuma recrutadora ativa.</td></tr>{% endfor %}
 </tbody></table>
@@ -75,7 +75,7 @@
 </svg></div>{% endlocalize %}
 {% else %}<p class="empty">Nenhum lead com WhatsApp no período.</p>{% endif %}
 <details style="margin-top:8px"><summary><small>Ver em tabela</small></summary>
-<div class="table-wrap"><table class="t"><thead><tr><th>Semana</th><th>Receptivo</th><th>Recrutamento ativo</th><th>Indicação</th></tr></thead><tbody>
+<div class="table-wrap"><table class="t"><thead><tr><th>Semana</th><th>Recrutamento receptivo</th><th>Recrutamento ativo</th><th>Indicação</th></tr></thead><tbody>
 {% for w in d.weeks %}<tr><td>{{ w.week|date:"d/m/Y" }}</td>
   <td class="num">{% with v=w.values.receptivo %}{% if v.pct is None %}—{% else %}{{ v.pct }}% <small class="muted">({{ v.conv }}/{{ v.leads }})</small>{% endif %}{% endwith %}</td>
   <td class="num">{% with v=w.values.ativo %}{% if v.pct is None %}—{% else %}{{ v.pct }}% <small class="muted">({{ v.conv }}/{{ v.leads }})</small>{% endif %}{% endwith %}</td>

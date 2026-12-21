@@ -19,7 +19,7 @@
 {% with w=recruit_week %}{% if w %}
 <section class="card" id="recrutamento-semana">
   <h2>Recrutamento dos últimos 7 dias</h2>
-  <div class="table-wrap"><table class="t"><thead><tr><th>Recrutadora</th><th>Recrutas</th><th>Receptivo</th><th>Recrutamento ativo</th><th>Indicação</th><th>Sem lead no app</th><th>Leads novos</th></tr></thead><tbody>
+  <div class="table-wrap"><table class="t"><thead><tr><th>Recrutadora</th><th>Recrutas</th><th>Recrutamento receptivo</th><th>Recrutamento ativo</th><th>Indicação</th><th>Sem lead no app</th><th>Leads novos</th></tr></thead><tbody>
   {% for r in w.rows %}<tr><td>{{ r.name }}</td><td class="num">{{ r.t.recrutas }}</td><td class="num">{{ r.origins.receptivo }}</td><td class="num">{{ r.origins.ativo }}</td><td class="num">{{ r.origins.indicacao }}</td><td class="num">{{ r.origins.sem_lead }}</td><td class="num">{{ r.t.leads }}</td></tr>
   {% empty %}<tr><td colspan="7" class="empty">Nenhuma recrutadora ativa.</td></tr>{% endfor %}</tbody></table></div>
   <p style="margin:8px 0 0">{{ w.qualified_month }} qualificado(s) no mês pelo Backstage · {{ w.free }} lead(s) livre(s) parado(s){% if w.pending %} · <a href="{% url 'g_recruits' %}"><b>{{ w.pending }} recruta(s) esperando a confirmação das sócias</b></a>{% endif %} · <a href="{% url 'g_performance' %}">Ver a performance completa</a></p>

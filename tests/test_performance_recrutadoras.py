@@ -106,7 +106,7 @@ class PerformanceTests(TestCase):
         self.assertEqual([r["name"] for r in d["by_recruiter"]], ["Fernanda"])
         self.assertFalse(any(m["origin"].startswith("Outras") for m in d["matrix"]))
         d = self.build(origin="receptivo")
-        self.assertEqual({m["origin"] for m in d["matrix"]}, {"Receptivo (conta oficial e Julia)"})
+        self.assertEqual({m["origin"] for m in d["matrix"]}, {"Recrutamento receptivo (leads recebidos com telefone)"})
         d = self.build()
         self.assertEqual([s["key"] for s in d["chart"]["series"]], ["receptivo"])  # só a Adrielly tinha WhatsApp
         self.assertEqual(len(d["weeks"]), 5)  # todas as semanas do período, mesmo as vazias
