@@ -1,10 +1,16 @@
 {% extends "gestao/base.html" %}
-{% block title %}Leads livres · Hera{% endblock %}
+{% block title %}{% if archived %}Arquivo dos leads{% else %}Leads livres{% endif %} · Hera{% endblock %}
 {% block content %}
 <div class="row between page-head" style="flex-wrap:wrap">
+  {% if archived %}
+  <div><h1>Arquivo dos leads</h1>
+    <p class="page-sub">Leads livres há mais de {{ st.lead_free_visible_days }} dias: saíram das listas das recrutadoras. Só as sócias veem. Se alguém cadastrar o mesmo @, o app mostra o histórico e deixa assumir; se a pessoa responder de novo, a rotina reabre.</p></div>
+  <a class="btn btn-sm" href="{% url 'g_leads_free' %}">Leads livres</a>
+  {% else %}
   <div><h1>Leads livres</h1>
-    <p class="page-sub">Leads que ficaram parados e podem ser assumidos por qualquer recrutadora. Potencial alto primeiro. O telefone aparece depois de assumir.</p></div>
-  <a class="btn btn-sm" href="{% url 'g_leads' %}">Meus leads</a>
+    <p class="page-sub">Leads que ficaram parados e podem ser assumidos por qualquer recrutadora. Potencial alto primeiro. O telefone aparece depois de assumir. Cada lead fica aqui por {{ st.lead_free_visible_days }} dias.</p></div>
+  <div class="row" style="gap:6px"><a class="btn btn-sm" href="{% url 'g_leads' %}">Meus leads</a>{% if is_admin %}<a class="btn btn-sm" href="{% url 'g_leads_free' %}?arquivo=1">Arquivo ({{ archived_count }})</a>{% endif %}</div>
+  {% endif %}
 </div>
 {% for l in rows %}
 <section class="card">
@@ -12,14 +18,15 @@
     <div><h3 style="margin:0"><a href="{% url 'g_lead' l.pk %}">{{ l.handle }}</a>{% if l.name %} <small class="muted">· {{ l.name }}</small>{% endif %}</h3>
       <p style="margin:4px 0 0">{% include "gestao/_lead_potential.html" with lead=l %}</p>
       <p style="margin:6px 0 0"><small>{% if l.att %}Antes: {{ l.att.recruiter.get_full_name|default:l.att.recruiter.email }} · canal {{ l.att.channel.name }} · último status “{{ l.att.get_status_display }}” · parado há {{ l.idle }} dia{{ l.idle|pluralize }}{% else %}Sem atendimento{% endif %}
+        {% if archived and l.freed %} · livre desde {{ l.freed|date:"d/m/Y" }}{% endif %}{% if l.anonymized_on %} · dados pessoais apagados em {{ l.anonymized_on|date:"d/m/Y" }}{% endif %}
         {% if l.niche %} · nicho {{ l.niche }}{% endif %}{% if l.followers is not None %} · {{ l.followers }} seguidores{% endif %}{% if l.does_live %} · já faz live{% endif %}
         {% if l.link %} · <a href="{{ l.link }}" target="_blank" rel="noopener">perfil</a>{% endif %}</small></p>
     </div>
   </div>
-  {% if is_recruiter %}
+  {% if is_recruiter and not archived %}
     {% if l.att and not l.att.ended_on and l.att.recruiter_id == request.user.pk %}<p style="margin:8px 0 0"><small><b>Este lead é seu.</b> Registre uma atividade (status, observação ou próximo contato) para retomar.</small></p>
     {% else %}{% include "gestao/_lead_assume_form.html" with lead=l voltar="livres" %}{% endif %}
   {% endif %}
 </section>
-{% empty %}<section class="card"><p class="empty">Nenhum lead livre agora.</p></section>{% endfor %}
+{% empty %}<section class="card"><p class="empty">{% if archived %}Nenhum lead no arquivo.{% else %}Nenhum lead livre agora.{% endif %}</p></section>{% endfor %}
 {% endblock %}

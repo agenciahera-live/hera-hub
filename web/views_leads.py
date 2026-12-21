@@ -24,13 +24,7 @@ from engage.models import Notification
 from .views_gestao import staff_required
 
 LEAD_ROLES = (Role.ADMIN, Role.RECRUTADORA)
-EVENT_LABEL = {
-    "aberto": "Atendimento aberto", "status": "Status", "proximo_contato": "Próximo contato", "assumido": "Assumiu o lead",
-    "liberado": "Atendimento liberado", "agenciado": "Agenciado(a)", "agenciado_desfeito": "Agenciado desfeito (importação desfeita)",
-    "correcao_canal": "Correção do canal (sócia)", "correcao_recrutadora": "Troca de recrutadora (sócia)",
-    "bloqueio_reaberto": "Bloqueio reaberto (sócia)", "perfil": "Análise do perfil ajustada (sócia)",
-    "convite_recebido": "Pedido de convite", "convite": "Convite de agência",
-}
+EVENT_LABEL = L.EVENT_LABEL
 
 
 def _is_admin(request):
@@ -79,8 +73,13 @@ def mine(request):
 # ================================================================== Leads livres
 @staff_required(*LEAD_ROLES)
 def free(request):
+    """Leads livres dos últimos 30 dias (configurável). O Arquivo (`?arquivo=1`, os mais antigos) é só das sócias."""
+    archived = request.GET.get("arquivo") == "1"
+    if archived and not _is_admin(request):
+        raise Http404
     ctx = _common(request, "leads_free")
-    ctx.update({"rows": L.free_leads(request.agency), "st": _settings(request)})
+    ctx.update({"rows": L.free_leads(request.agency, archived=archived), "st": _settings(request), "archived": archived,
+                "archived_count": len(L.free_leads(request.agency, archived=True)) if _is_admin(request) and not archived else 0})
     return render(request, "gestao/leads_free.html", ctx)
 
 
@@ -219,8 +218,32 @@ def _period(request):
 def panel(request):
     start, end = _period(request)
     ctx = _common(request, "leads_panel")
-    ctx.update({"p": L.panel(request.agency, start, end), "start": start, "end": end, "st": _settings(request)})
+    ctx.update({"p": L.panel(request.agency, start, end), "start": start, "end": end, "st": _settings(request),
+                "export_month": L.default_export_month()})
     return render(request, "gestao/leads_panel.html", ctx)
+
+
+@staff_required(Role.ADMIN)
+def export_xlsx(request):
+    """Planilha do Excel com as abas Leads, Atendimentos e Histórico, do mês escolhido (`?mes=AAAA-MM`) ou de tudo
+    (`?mes=tudo`). O arquivo vai para o computador de quem baixa; o app não guarda cópia."""
+    from io import BytesIO
+
+    mes = request.GET.get("mes") or L.default_export_month().strftime("%Y-%m")
+    if mes == "tudo":
+        start = end = None
+        name = f"Leads_Hera_tudo_{timezone.localdate():%Y-%m-%d}.xlsx"
+    else:
+        try:
+            start, end = L.month_bounds(mes)
+        except L.LeadError:
+            raise Http404
+        name = f"Leads_Hera_{start:%Y-%m}.xlsx"
+    buf = BytesIO()
+    L.export_workbook(request.agency, start, end).save(buf)
+    resp = HttpResponse(buf.getvalue(), content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+    resp["Content-Disposition"] = f'attachment; filename="{name}"'
+    return resp
 
 
 @staff_required(Role.ADMIN)
@@ -232,3 +255,45 @@ def export(request):
     for row in L.export_rows(request.agency):
         w.writerow(row)
     return resp
+
+
+# ================================================================== Recrutas do Backstage (etapa 2, 21/12/2026)
+@staff_required(Role.ADMIN)
+def recruits(request):
+    """De quem é cada recruta (pelo e-mail de quem convidou no Backstage), as confirmações da conta principal e o que
+    há para conferir. Só as sócias. Regras em crm/recruitment.py."""
+    from crm import recruitment as R
+    from crm.models import RecruitAttribution, RecruiterClosingLine
+
+    if request.method == "POST":
+        a = request.POST.get("a")
+        try:
+            if a in ("confirm", "undo"):
+                att = RecruitAttribution.objects.filter(agency=request.agency, pk=request.POST.get("recruta") or 0).first()
+                if att is None:
+                    raise Http404
+                if a == "confirm":
+                    choice = request.POST.get("quem", "")
+                    R.confirm(att, request.user, None if choice == "fora" else choice)
+                    messages.success(request, f"{att.username or att.tiktok_id}: confirmado. Fica assim nas próximas importações.")
+                else:
+                    R.undo_confirm(att)
+                    messages.success(request, f"{att.username or att.tiktok_id}: voltou para a regra do e-mail de quem convidou.")
+            elif a == "set_id":
+                line = RecruiterClosingLine.objects.filter(agency=request.agency, pk=request.POST.get("linha") or 0).first()
+                if line is None:
+                    raise Http404
+                R.set_line_id(line, request.POST.get("creator_id"))
+                messages.success(request, f"ID guardado para {line.username or 'a linha'}.")
+            else:
+                raise Http404
+        except L.LeadError as e:
+            messages.error(request, str(e))
+        return redirect(f"{request.path}?mes={request.POST.get('mes', '')}")
+    try:
+        month = R.parse_month(request.GET["mes"]) if request.GET.get("mes") else R.default_month()
+    except L.LeadError:
+        month = R.default_month()
+    ctx = _common(request, "recruits")
+    ctx.update({"o": R.overview(request.agency, month), "recruiters": _recruiters(request.agency)})
+    return render(request, "gestao/recruits.html", ctx)

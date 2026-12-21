@@ -3,6 +3,7 @@ from django.views.generic import RedirectView
 
 from . import views_api as A
 from . import views_gestao as G
+from . import views_closing as FC
 from . import views_leads as L
 from . import views_streamer as V
 
@@ -75,6 +76,12 @@ urlpatterns = [
     path("api/importacao/campanhas/", A.import_campaigns, name="api_import_campaigns"),
     path("api/importacao/campanhas/pendentes/", A.campaigns_pending, name="api_campaigns_pending"),
     path("api/importacao/leads/", A.leads, name="api_leads"),
+    # recrutamento: dados do Backstage (etapa 2, 21/12/2026)
+    path("api/importacao/recrutas_mes/", A.recruits_month, name="api_recruits_month"),
+    path("api/importacao/atividade_criador/", A.creator_activity, name="api_creator_activity"),
+    path("api/importacao/convites_backstage/", A.backstage_invites, name="api_backstage_invites"),
+    path("api/importacao/funil_julia/", A.julia_funnel, name="api_julia_funnel"),
+    path("api/importacao/fechamentos_historicos/", A.closing_history, name="api_closing_history"),
     path("api/importacao/convites/", A.invites, name="api_invites"),
     path("api/importacao/convites/avisado/", A.invites_notified, name="api_invites_notified"),
     # leads de recrutamento (16/12/2026)
@@ -83,7 +90,16 @@ urlpatterns = [
     path("gestao/leads/novo/", L.new, name="g_lead_new"),
     path("gestao/leads/painel/", L.panel, name="g_leads_panel"),
     path("gestao/leads/exportar/", L.export, name="g_leads_export"),
+    path("gestao/leads/exportar/planilha/", L.export_xlsx, name="g_leads_export_xlsx"),
     path("gestao/leads/convites/", L.invites, name="g_lead_invites"),
+    path("gestao/recrutas/", L.recruits, name="g_recruits"),
+    # fechamento das recrutadoras (etapa 3, 21/12/2026)
+    path("gestao/fechamento/", FC.closings, name="g_closings"),
+    path("gestao/fechamento/<int:pk>/<str:mes>/", FC.closing_detail, name="g_closing"),
+    path("gestao/fechamento/<int:pk>/<str:mes>/pdf/", FC.closing_pdf, name="g_closing_pdf"),
+    path("gestao/fechamento/<int:pk>/<str:mes>/csv/", FC.closing_csv, name="g_closing_csv"),
+    path("gestao/meus-demonstrativos/", FC.my_statements, name="g_my_statements"),
+    path("gestao/meus-demonstrativos/<str:mes>/pdf/", FC.my_statement_pdf, name="g_my_statement_pdf"),
     path("gestao/leads/<int:pk>/", L.detail, name="g_lead"),
     path("gestao/leads/<int:pk>/assumir/", L.assume, name="g_lead_assume"),
     path("gestao/importar/", G.imports, name="g_imports"),

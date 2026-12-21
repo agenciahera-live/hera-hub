@@ -1,0 +1,14 @@
+{% extends "gestao/base.html" %}{% load hera %}
+{% block title %}Meus demonstrativos · Hera{% endblock %}
+{% block content %}
+<div class="row between page-head" style="flex-wrap:wrap">
+  <div><h1>Meus demonstrativos</h1>
+    <p class="page-sub">O demonstrativo de cada mês aparece aqui depois da conferência da Hera, a partir do dia 2 do mês seguinte. O pagamento é até o dia 20.</p></div>
+</div>
+<section class="card table-wrap">
+<table class="t"><thead><tr><th>Mês</th><th>Situação</th><th>Valor</th><th></th></tr></thead><tbody>
+{% for c in rows %}<tr><td>{{ c.month|date:"F/Y"|capfirst }}</td><td>{% if c.state == "pago" %}Pago{% if c.paid_on %} em {{ c.paid_on|date:"d/m/Y" }}{% endif %}{% else %}Conferido, pagamento até o dia 20{% endif %}</td>
+  <td class="num">{{ c.net|brl }}</td><td><a class="btn btn-sm btn-purple" href="{% url 'g_my_statement_pdf' c.month|date:'Y-m' %}">Baixar PDF</a></td></tr>
+{% empty %}<tr><td colspan="4" class="empty">Nenhum demonstrativo ainda.</td></tr>{% endfor %}
+</tbody></table></section>
+{% endblock %}

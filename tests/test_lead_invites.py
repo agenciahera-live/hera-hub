@@ -180,7 +180,7 @@ class ConvitesTests(TestCase):
         self.screen(self.adri).post(self.lead_url(), {"a": "invite"})
         painel = self.screen(self.admin).get("/gestao/leads/painel/").content.decode("utf-8")
         # Julia × Adrielly: 2 atendidos, 0 conversaram, 1 convite enviado
-        self.assertRegex(painel, r'<td>Julia</td><td>Adrielly</td><td class="num">2</td><td class="num">0</td><td class="num">1</td>')
+        self.assertRegex(painel, r'<td>Julia</td><td>Adrielly</td><td class="num">2</td><td class="num">0</td><td class="num">—</td><td class="num">0</td><td class="num">1</td>')
 
     # ------------------------------------------------------------ banco (só o RLS protege)
     def test_banco_so_deixa_a_socia_e_a_recrutadora_do_lead(self):

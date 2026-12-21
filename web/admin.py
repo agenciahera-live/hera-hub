@@ -4,7 +4,8 @@ from django.contrib import admin
 
 from core.access import get_agency
 from core.models import Agency, AgencySettings, AuditLog, Membership, PartnerGroup
-from crm.models import AboutQuestion, Lead, LeadChannel, LeadInvite, OnboardingItem, ReferralBand
+from crm.models import (AboutQuestion, CommissionRule, Lead, LeadChannel, LeadInvite, OnboardingItem, PaidBeforeApp,
+                        RecruiterAgent, RecruiterContract, ReferralBand, TaxYear)
 from data.models import GroupRule, ImportTemplate, TierRule
 from engage import models as M
 from engage.services import publish_announcement
@@ -318,6 +319,157 @@ class LeadChannelAdmin(AgencyScopedAdmin):
 
     def has_delete_permission(self, request, obj=None):
         return False
+
+
+@admin.register(RecruiterAgent)
+class RecruiterAgentAdmin(AgencyScopedAdmin):
+    """Agentes do Backstage (etapa 2 do recrutamento, 21/12/2026): de quem é cada recruta, pelo e-mail de quem
+    convidou. Ao salvar, os recrutas que as sócias não confirmaram à mão são recalculados."""
+
+    list_display = ("email", "manager_name", "kind", "recruiter", "label", "active")
+    list_filter = ("kind", "active")
+    fields = ("kind", "email", "manager_name", "recruiter", "label", "active")
+
+    def formfield_for_foreignkey(self, db_field, request, **kwargs):
+        if db_field.name == "recruiter":  # só quem tem o papel Recrutadora na agência
+            from django.contrib.auth import get_user_model
+
+            kwargs["queryset"] = get_user_model().objects.filter(
+                memberships__agency=get_agency(request.user), memberships__role="recrutadora").distinct()
+        return super().formfield_for_foreignkey(db_field, request, **kwargs)
+
+    def save_model(self, request, obj, form, change):
+        super().save_model(request, obj, form, change)
+        from crm.recruitment import reapply_agents
+
+        reapply_agents(obj.agency)
+
+    def delete_model(self, request, obj):
+        agency = obj.agency
+        super().delete_model(request, obj)
+        from crm.recruitment import reapply_agents
+
+        reapply_agents(agency)
+
+    def delete_queryset(self, request, queryset):
+        super().delete_queryset(request, queryset)
+        from crm.recruitment import reapply_agents
+
+        reapply_agents(get_agency(request.user))
+
+
+@admin.register(RecruiterContract)
+class RecruiterContractAdmin(AgencyScopedAdmin):
+    """Contrato de remuneração de cada recrutadora (etapa 3, 21/12/2026). Sem CPF, CNPJ, RG ou endereço."""
+
+    list_display = ("statement_name", "recruiter", "kind", "start_on", "fixed", "iss_withheld", "active")
+    fields = ("recruiter", "kind", "statement_name", "contract_text", "start_on", "fixed", "payment_terms", "iss_withheld",
+              "iss_rate", "other_inss_base", "active")
+
+    def formfield_for_foreignkey(self, db_field, request, **kwargs):
+        if db_field.name == "recruiter":
+            from django.contrib.auth import get_user_model
+
+            kwargs["queryset"] = get_user_model().objects.filter(
+                memberships__agency=get_agency(request.user), memberships__role="recrutadora").distinct()
+        return super().formfield_for_foreignkey(db_field, request, **kwargs)
+
+
+class CommissionRuleForm(forms.ModelForm):
+    class Meta:
+        model = CommissionRule
+        exclude = ("agency", "created_by")
+
+    def clean(self):
+        data = super().clean()
+        if not self.instance.pk and not data.get("aditivo_signed"):
+            raise forms.ValidationError("Uma regra nova só entra com os aditivos assinados pelas recrutadoras "
+                                        "(os contratos pedem aviso escrito). Marque a caixa quando estiverem assinados.")
+        valid_from = data.get("valid_from")
+        if valid_from and valid_from.day != 1:
+            self.add_error("valid_from", "Use o dia 1 do mês do primeiro fechamento com a regra nova.")
+        return data
+
+
+@admin.register(CommissionRule)
+class CommissionRuleAdmin(AgencyScopedAdmin):
+    """Regra das comissões das recrutadoras, com versão por mês. Os meses que já tiveram o OK guardam a regra que
+    valia, então mudar aqui não altera um mês fechado."""
+
+    form = CommissionRuleForm
+    list_display = ("valid_from", "c1_free_until", "c1_mid_until", "c1_mid_value", "c1_high_value", "c2_value", "c3_value",
+                    "aditivo_signed")
+    exclude = ("agency", "created_by")
+
+    def save_model(self, request, obj, form, change):
+        if not change:
+            obj.created_by = request.user
+        super().save_model(request, obj, form, change)
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
+class PaidBeforeAppForm(forms.ModelForm):
+    class Meta:
+        model = PaidBeforeApp
+        exclude = ("agency",)
+
+    def clean(self):
+        from crm.closing import find_creator_id
+        from crm.leads import normalize_username
+
+        data = super().clean()
+        u = normalize_username(data.get("username"))
+        if not u:
+            self.add_error("username", "Escreva o @ do criador, como no Backstage.")
+            return data
+        data["username"] = u
+        tid = (data.get("tiktok_id") or "").strip()
+        if not tid:
+            tid = find_creator_id(getattr(self, "_agency", None), u)
+            if not tid:
+                self.add_error("tiktok_id", "Não achei este @ na base de criadores. Copie o ID do Backstage (Gerenciar criadores).")
+        elif not tid.isdigit():
+            self.add_error("tiktok_id", "O ID do Backstage tem só números.")
+        data["tiktok_id"] = tid
+        return data
+
+
+@admin.register(PaidBeforeApp)
+class PaidBeforeAppAdmin(AgencyScopedAdmin):
+    """Comissão 2 ou 3 paga antes do app (os fechamentos antigos valem como foram pagos e não entram no app).
+    Esta lista só impede o app de pagar de novo quem já recebeu."""
+
+    form = PaidBeforeAppForm
+    list_display = ("username", "kind", "recruiter", "tiktok_id", "paid_month", "note")
+    list_filter = ("kind",)
+    fields = ("recruiter", "kind", "username", "tiktok_id", "paid_month", "note")
+
+    def get_form(self, request, obj=None, **kwargs):
+        form = super().get_form(request, obj, **kwargs)
+        form._agency = get_agency(request.user)
+        return form
+
+    def formfield_for_foreignkey(self, db_field, request, **kwargs):
+        if db_field.name == "recruiter":
+            from django.contrib.auth import get_user_model
+
+            kwargs["queryset"] = get_user_model().objects.filter(
+                memberships__agency=get_agency(request.user), memberships__role="recrutadora").distinct()
+        return super().formfield_for_foreignkey(db_field, request, **kwargs)
+
+    def save_model(self, request, obj, form, change):
+        obj.tiktok_id = form.cleaned_data.get("tiktok_id") or obj.tiktok_id
+        obj.username = form.cleaned_data.get("username") or obj.username
+        super().save_model(request, obj, form, change)
+
+
+@admin.register(TaxYear)
+class TaxYearAdmin(AgencyScopedAdmin):
+    """INSS e IRRF do RPA por ano (2026 vem preenchido). Atualize no começo de cada ano."""
+
+    list_display = ("year", "inss_rate", "inss_ceiling", "irrf_exempt_until")
 
 
 @admin.register(Lead)

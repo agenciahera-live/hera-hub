@@ -1,0 +1,78 @@
+{% extends "gestao/base.html" %}{% load tz %}
+{% block title %}Recrutas do Backstage · Hera{% endblock %}
+{% block content %}
+<div class="row between page-head" style="flex-wrap:wrap">
+  <div><h1>Recrutas do Backstage</h1>
+    <p class="page-sub">De quem é cada recruta, pelo e-mail de quem enviou o convite no Backstage. É a base do fechamento das recrutadoras. Datas em UTC, como no Backstage.</p></div>
+  <div class="row" style="gap:6px;flex-wrap:wrap"><a class="btn btn-sm" href="/gestao/admin/crm/recruiteragent/">Tabela de agentes</a></div>
+</div>
+<form class="filters card" method="get">
+  <label>Mês <input type="month" name="mes" value="{{ o.month|date:'Y-m' }}"></label>
+  <button class="btn btn-purple">Ver mês</button>
+</form>
+
+{% if not o.has_agents %}
+<section class="card" style="border-left:4px solid var(--pink)"><p style="margin:0"><b>A tabela de agentes está vazia.</b> Cadastre em <a href="/gestao/admin/crm/recruiteragent/">Configurações → Agentes do Backstage</a> o e-mail e o nome de Gerente de cada recrutadora, a conta principal da Hera e as outras origens (parceiras). Sem ela, todo recruta fica como “agente não mapeado”.</p></section>
+{% endif %}
+
+<section class="card" id="confirmar">
+  <h2>Para confirmar {% if o.pending %}<span class="pill pink">{{ o.pending|length }}</span>{% endif %}</h2>
+  <p><small class="muted">Convites da conta principal da Hera e de agentes que não estão na tabela. Diga de quem é cada recruta: o app guarda quem confirmou e quando, e as próximas importações não mudam a escolha.</small></p>
+  {% if o.pending %}
+  <div class="table-wrap"><table class="t">
+    <thead><tr><th>Criador</th><th>Entrou em (UTC)</th><th>Convidado por</th><th>Situação</th><th>De quem é</th></tr></thead>
+    <tbody>{% for a in o.pending %}
+    <tr><td><b>{{ a.username|default:a.tiktok_id }}</b><br><small class="muted">ID {{ a.tiktok_id }}</small></td>
+      <td>{% if a.joined_at %}{{ a.joined_at|utc|date:"d/m/Y H:i" }}{% else %}—{% endif %}</td>
+      <td>{{ a.invited_by_email|default:"—" }}</td>
+      <td>{{ a.get_status_display }}</td>
+      <td><form method="post" class="row" style="gap:6px;flex-wrap:wrap">{% csrf_token %}<input type="hidden" name="a" value="confirm"><input type="hidden" name="recruta" value="{{ a.pk }}"><input type="hidden" name="mes" value="{{ o.month|date:'Y-m' }}">
+        {% for u in recruiters %}<button class="btn btn-sm btn-purple" name="quem" value="{{ u.pk }}">É da {% firstof u.first_name u.email %}</button>{% endfor %}
+        <button class="btn btn-sm" name="quem" value="fora">Não é de recrutadora</button></form></td></tr>
+    {% endfor %}</tbody></table></div>
+  {% else %}<p class="empty">Nada para confirmar.</p>{% endif %}
+  {% if o.unmapped %}<p><small><b>E-mails sem dono na tabela:</b> {{ o.unmapped|join:", " }}. <a href="/gestao/admin/crm/recruiteragent/add/">Cadastrar agente</a>.</small></p>{% endif %}
+  {% if o.unmapped_managers %}<p><small><b>Nomes de Gerente sem dono na tabela:</b> {{ o.unmapped_managers|join:", " }}.</small></p>{% endif %}
+</section>
+
+<section class="card table-wrap">
+  <h2>Recrutas de {{ o.month|date:"F/Y"|lower }} <span class="pill">{{ o.rows|length }}</span></h2>
+  <p><small class="muted">Os que a rotina enviou para o mês: os que entraram no mês e os que ainda estão nos 90 dias da entrada (para a graduação). “Conferir” só mostra a diferença; o fechamento segue o Backstage.</small></p>
+  <table class="t"><thead><tr><th>Criador</th><th>Entrou em (UTC)</th><th>De quem é</th><th>LIVEs</th><th>Dias válidos</th><th>Diamantes</th><th>Conferir</th></tr></thead><tbody>
+  {% for x in o.rows %}<tr>
+    <td><b>{{ x.r.username|default:x.r.tiktok_id }}</b>{% if x.r.left %} <small class="muted">· saiu</small>{% endif %}{% if not x.entered_in_month %} <small class="muted">· entrou antes</small>{% endif %}</td>
+    <td>{% if x.r.joined_at %}{{ x.r.joined_at|utc|date:"d/m/Y H:i" }}{% else %}—{% endif %}</td>
+    <td>{% if x.att.status == "recrutadora" %}{% firstof x.att.recruiter.first_name x.att.recruiter.email %}{% if x.att.by_partners %} <small class="muted">· confirmado</small>{% endif %}{% elif x.att %}{{ x.att.get_status_display }}{% else %}—{% endif %}
+      {% if x.att.by_partners %}<form method="post" style="display:inline">{% csrf_token %}<input type="hidden" name="a" value="undo"><input type="hidden" name="recruta" value="{{ x.att.pk }}"><input type="hidden" name="mes" value="{{ o.month|date:'Y-m' }}"><button class="btn btn-sm" title="Voltar para a regra do e-mail de quem convidou">Desfazer</button></form>{% endif %}</td>
+    <td class="num">{{ x.r.lives }}</td><td class="num">{{ x.r.valid_days }}</td><td class="num">{{ x.r.diamonds }}</td>
+    <td>{% for c in x.conferir %}<span class="pill gold">conferir</span> <small>{{ c }}</small><br>{% empty %}—{% endfor %}</td>
+  </tr>{% empty %}<tr><td colspan="7" class="empty">A rotina ainda não enviou os recrutas deste mês.</td></tr>{% endfor %}
+  </tbody></table>
+</section>
+
+<section class="card table-wrap">
+  <h2>Avaliados em {{ o.month|date:"F/Y"|lower }} <span class="pill">{{ o.evaluations|length }}</span></h2>
+  <p><small class="muted">Tela Atividade do criador do Backstage (Taxa de início de LIVE qualificada de 14 dias). “Qualificado” vem do Backstage: o app não recalcula.</small></p>
+  <table class="t"><thead><tr><th>Criador</th><th>Entrou em</th><th>Gerente no Backstage</th><th>Dias válidos em 14 dias</th><th>Qualificado</th><th>Conferir</th></tr></thead><tbody>
+  {% for x in o.evaluations %}<tr>
+    <td><b>{{ x.e.username|default:x.e.tiktok_id }}</b>{% if x.e.left_on %} <small class="muted">· saiu em {{ x.e.left_on|date:"d/m" }}</small>{% endif %}</td>
+    <td>{{ x.e.joined_on|date:"d/m/Y"|default:"—" }}</td>
+    <td>{{ x.e.manager_name|default:"—" }}{% if x.pendente %} <small class="muted">· vale a confirmação acima</small>{% endif %}</td>
+    <td class="num">{{ x.e.valid_days_14d }}</td>
+    <td>{% if x.e.qualified %}<b>Sim</b>{% else %}Não{% endif %}</td>
+    <td>{% for c in x.conferir %}<span class="pill gold">conferir</span> <small>{{ c }}</small><br>{% empty %}—{% endfor %}</td>
+  </tr>{% empty %}<tr><td colspan="6" class="empty">A rotina ainda não enviou os avaliados deste mês.</td></tr>{% endfor %}
+  </tbody></table>
+</section>
+
+{% if o.missing_id %}
+<section class="card" style="border-left:4px solid var(--pink)">
+  <h2>Meses já pagos: criadores sem ID <span class="pill pink">{{ o.missing_id|length }}</span></h2>
+  <p><small class="muted">Comissão 2 ou 3 já paga que chegou só com o @. Com o ID, o app não paga de novo o mesmo criador. O ID está no Backstage (Gerenciar criadores).</small></p>
+  <div class="table-wrap"><table class="t"><thead><tr><th>Recrutadora</th><th>Mês</th><th>Criador</th><th>Comissão</th><th>ID do Backstage</th></tr></thead><tbody>
+  {% for ln in o.missing_id %}<tr><td>{% firstof ln.closing.recruiter.first_name ln.closing.recruiter.email %}</td><td>{{ ln.closing.month|date:"m/Y" }}</td><td>{{ ln.username|default:"—" }}</td><td>{{ ln.get_kind_display }}</td>
+    <td><form method="post" class="row" style="gap:6px">{% csrf_token %}<input type="hidden" name="a" value="set_id"><input type="hidden" name="linha" value="{{ ln.pk }}"><input type="hidden" name="mes" value="{{ o.month|date:'Y-m' }}"><input type="text" name="creator_id" inputmode="numeric" placeholder="ID" required style="width:200px"><button class="btn btn-sm btn-purple">Guardar</button></form></td></tr>
+  {% endfor %}</tbody></table></div>
+</section>
+{% endif %}
+{% endblock %}

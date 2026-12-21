@@ -1262,6 +1262,21 @@ def partners_panel(request):
     ctx = panel.overview(ag)
     ctx.update({"nav": "panel", "decisions": dict(C.ApprovalRequest.DECISIONS), "results_choices": C.SentCheck.RESULTS[1:],
                 "campaign_mechanics": M.Campaign.MECHANICS})
+    # do dia 2 ao 10: a planilha dos leads do mês que fechou, para as sócias salvarem no computador (21/12/2026)
+    today = timezone.localdate()
+    if 2 <= today.day <= 10:
+        from crm.leads import default_export_month
+
+        ctx["leads_month"] = default_export_month(today)
+    # fechamento das recrutadoras (etapa 3, 21/12/2026): do dia 2, o mês que fechou espera o OK; no dia 18, quem não foi paga
+    if today.day >= 2:
+        from crm import closing as closing_rules
+
+        last = (today.replace(day=1) - timezone.timedelta(days=1)).replace(day=1)
+        rows = closing_rules.month_overview(ag, last, today)
+        if any(r["state"] != "pago" for r in rows):
+            ctx.update({"closing_month": last, "closing_rows": rows, "closing_labels": closing_rules.STATE_LABEL,
+                        "closing_late": today.day >= 18})
     return render(request, "gestao/panel.html", ctx)
 
 

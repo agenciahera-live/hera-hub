@@ -33,7 +33,9 @@ def lead_json(usuario="@teste_lead1", **kw):
     return d
 
 
-class LeadsTests(TestCase):
+class LeadsBase(TestCase):
+    """Agência, sócia, as duas recrutadoras e a chave da porta (usada também por tests/test_leads_primeiro_contato.py)."""
+
     @classmethod
     def setUpTestData(cls):
         set_context(system=True)
@@ -85,6 +87,8 @@ class LeadsTests(TestCase):
                 a.last_activity_at = a.last_activity_at - um_dia if a.last_activity_at else None
                 a.save()
 
+
+class LeadsTests(LeadsBase):
     # ------------------------------------------------------------ critério 1
     def test_1_envio_cria_os_dois_e_reenvio_atualiza_sem_duplicar(self):
         code, resp = self.post(lead_json("@Teste_Lead1"), lead_json("@teste_lead2", canal_origem="conta_oficial", whatsapp="119000000",

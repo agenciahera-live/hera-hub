@@ -38,10 +38,18 @@ SITUATION_LABEL = dict(SITUATIONS)
 STATUS_LABEL = dict(LEAD_STATUS)
 POTENTIAL_LABEL = dict(LEAD_POTENTIAL)
 POTENTIAL_RANK = {"alto": 0, "a_conferir": 1, "baixo": 2, "": 3}
-ACTIVE_STATUSES = {"em_conversa", "sem_resposta", "live_teste_agendada", "fez_live_teste"}
+ACTIVE_STATUSES = {"primeiro_contato", "em_conversa", "sem_resposta", "live_teste_agendada", "fez_live_teste"}
 CONVERSATION_STATUSES = {"em_conversa", "live_teste_agendada", "fez_live_teste", "agenciado"}
 ROUTINE_ORIGIN = {"conta_oficial": "rotina", "julia": "julia"}  # canal → originado_por (a rotina só envia estes dois)
 MAX_LEADS_PER_CALL = 2000
+EVENT_LABEL = {
+    "aberto": "Atendimento aberto", "status": "Status", "proximo_contato": "Próximo contato", "assumido": "Assumiu o lead",
+    "liberado": "Atendimento liberado", "agenciado": "Agenciado(a)", "agenciado_desfeito": "Agenciado desfeito (importação desfeita)",
+    "correcao_canal": "Correção do canal (sócia)", "correcao_recrutadora": "Troca de recrutadora (sócia)",
+    "bloqueio_reaberto": "Bloqueio reaberto (sócia)", "perfil": "Análise do perfil ajustada (sócia)",
+    "convite_recebido": "Pedido de convite", "convite": "Convite de agência",
+    "dados_apagados": "Dados pessoais apagados (lead parado)",
+}
 
 # Canais padrão (a lista é configurável pelas sócias em Configurações → Canais de origem dos leads).
 DEFAULT_CHANNELS = [
@@ -650,6 +658,8 @@ def update_attendance(lead, user, data, today=None):
         if status not in STATUS_LABEL:
             raise LeadError("Status inválido.")
         _event(lead, att, "status", user, old=att.status, new=status)
+        if att.status == "novo" and att.first_contact_at is None:  # primeiro contato: a 1ª saída de "Novo"
+            att.first_contact_at = timezone.now()
         att.status, att.status_since = status, today
         if status in CONVERSATION_STATUSES:
             att.reached_conversation = True
@@ -841,7 +851,21 @@ def decorate(leads, st, today=None):
         nc = lead.att.next_contact_on if lead.att else None
         lead.due = bool(nc and nc <= today and lead.sit == EM_ATENDIMENTO)
         lead.overdue = bool(nc and nc < today)
+        lead.freed = freed_since(lead, st, lead.att) if lead.sit == LIVRE else None
+        lead.archived = is_archived(lead, st, today)
     return leads
+
+
+def is_archived(lead, st, today=None):
+    """Lead livre há mais de `lead_free_visible_days` (30): sai das listas das recrutadoras e vai para o Arquivo das
+    sócias (decisão de 21/12/2026). Não muda nada no lead: o @ continua conferido e a rotina ainda pode reabrir."""
+    today = today or _today()
+    att = lead.att if hasattr(lead, "att") else current(lead)
+    sit = lead.sit if hasattr(lead, "sit") else situation(lead, st, today, att)
+    if sit != LIVRE:
+        return False
+    since = freed_since(lead, st, att)
+    return bool(since and (today - since).days > st.lead_free_visible_days)
 
 
 def mine(user, agency, filters=None, everyone=False):
@@ -851,8 +875,9 @@ def mine(user, agency, filters=None, everyone=False):
     if not everyone:
         qs = qs.filter(current_recruiter=user)
     leads = decorate(list(with_attendances(qs)), st)
-    if not everyone:
-        leads = [l for l in leads if l.att and l.att.recruiter_id == user.pk and (not l.att.ended_on or l.att.end_reason == "agenciado")]
+    if not everyone:  # o parado há mais de 30 dias sai também da lista dela (vai para o Arquivo das sócias)
+        leads = [l for l in leads if l.att and l.att.recruiter_id == user.pk and (not l.att.ended_on or l.att.end_reason == "agenciado")
+                 and not l.archived]
     f = filters or {}
     if f.get("status"):
         leads = [l for l in leads if l.att and l.att.status == f["status"]]
@@ -874,10 +899,14 @@ def mine(user, agency, filters=None, everyone=False):
     return sorted(leads, key=key)
 
 
-def free_leads(agency):
-    """Leads livres: comum a todas as recrutadoras, potencial alto primeiro. Sem telefone."""
+def free_leads(agency, archived=False, today=None):
+    """Leads livres: comum a todas as recrutadoras, potencial alto primeiro. Sem telefone. Só os que ficaram livres nos
+    últimos `lead_free_visible_days`; com `archived=True`, os mais antigos (Arquivo, só sócias)."""
     st = _settings(agency)
-    leads = [l for l in decorate(list(with_attendances(Lead.objects.filter(agency=agency))), st) if l.sit == LIVRE]
+    leads = [l for l in decorate(list(with_attendances(Lead.objects.filter(agency=agency))), st, today)
+             if l.sit == LIVRE and l.archived == archived]
+    if archived:
+        return sorted(leads, key=lambda l: (l.freed or dt.date.min), reverse=True)
     return sorted(leads, key=lambda l: (POTENTIAL_RANK.get(l.potential, 3), -(l.idle or 0), l.pk))
 
 
@@ -903,7 +932,8 @@ def panel(agency, start, end):
     rows, by_channel, by_rec, by_pot = {}, {}, {}, {}
 
     def bump(d, k, field, n=1):
-        r = d.setdefault(k, {"atendidos": 0, "conversaram": 0, "convites": 0, "agenciados": 0, "confirmados": 0, "dias": []})
+        r = d.setdefault(k, {"atendidos": 0, "primeiro_contato": 0, "horas": [], "conversaram": 0, "convites": 0,
+                             "agenciados": 0, "confirmados": 0, "dias": []})
         r[field] += n
         return r
 
@@ -916,7 +946,10 @@ def panel(agency, start, end):
             sent_on = sent.get(lead.username.lower()) if lead.username else None
             invited = bool(sent_on and a.started_on <= sent_on and (a.ended_on is None or sent_on <= a.ended_on))
             for d, k in keys:
-                bump(d, k, "atendidos")
+                r = bump(d, k, "atendidos")
+                if a.first_contact_at:  # horas corridas entre o lead chegar à recrutadora e sair de "Novo"
+                    r["primeiro_contato"] += 1
+                    r["horas"].append(max((a.first_contact_at - a.created_at).total_seconds(), 0) / 3600)
                 if a.reached_conversation:
                     bump(d, k, "conversaram")
                 if invited:
@@ -934,6 +967,7 @@ def panel(agency, start, end):
             r = dict(r)
             r["taxa"] = round(100 * r["agenciados"] / r["atendidos"]) if r["atendidos"] else None
             r["tempo"] = round(sum(r["dias"]) / len(r["dias"])) if r["dias"] else None
+            r["horas_1o"] = round(sum(r["horas"]) / len(r["horas"])) if r["horas"] else None
             out.append((k, r))
         return out
 
@@ -996,3 +1030,189 @@ def export_rows(agency):
                l.potential_reason, ini.channel.name if ini else "", recruiter_name(ini.recruiter) if ini else "",
                len(l.attendances.all()), l.agenciado_on.isoformat() if l.agenciado_on else "",
                "sim" if a and a.agenciado_confirmed else "", invites.get(l.username.lower(), "") if l.username else ""]
+
+
+# ================================================================== planilha das sócias (decisão de 21/12/2026)
+def default_export_month(today=None):
+    """Mês sugerido na tela: do dia 1 ao 10, o mês que acabou de fechar; depois, o mês corrente."""
+    today = today or _today()
+    if today.day <= 10:
+        last = today.replace(day=1) - dt.timedelta(days=1)
+        return last.replace(day=1)
+    return today.replace(day=1)
+
+
+def month_bounds(text):
+    """"2026-12" → (01/12/2026, 31/12/2026). Inválido → LeadError."""
+    try:
+        start = dt.date.fromisoformat(f"{text}-01")
+    except (TypeError, ValueError):
+        raise LeadError("Mês inválido.")
+    nxt = (start.replace(day=28) + dt.timedelta(days=4)).replace(day=1)
+    return start, nxt - dt.timedelta(days=1)
+
+
+def _naive(value):
+    """Data e hora de Brasília sem fuso (o Excel não guarda fuso)."""
+    return timezone.localtime(value).replace(tzinfo=None) if value else None
+
+
+def _yes(value):
+    return "" if value is None else ("sim" if value else "não")
+
+
+def export_workbook(agency, start=None, end=None):
+    """Uma planilha do Excel com 3 abas: Leads, Atendimentos e Histórico (o @ em todas, para filtrar um lead).
+
+    Com período: os atendimentos abertos em algum dia do período, o histórico (eventos e observações) do período e os
+    leads que aparecem neles ou que chegaram no período. Sem período: tudo. Roda como a sócia logada (o RLS vale)."""
+    from openpyxl import Workbook
+    from openpyxl.styles import Alignment, Font, PatternFill
+    from openpyxl.utils import get_column_letter
+
+    from .models import LeadInvite
+
+    st = _settings(agency)
+    leads = decorate(list(with_attendances(Lead.objects.filter(agency=agency).select_related("contact"))), st)
+    by_pk = {l.pk: l for l in leads}
+
+    def day_in(d):
+        return d is not None and (start is None or start <= d <= end)
+
+    def att_end(a):
+        """Até quando o atendimento contou: encerrado; ou, aberto mas parado, até ficar livre ou bloqueado."""
+        if a.ended_on:
+            return a.ended_on
+        lead = by_pk.get(a.lead_id)
+        if lead is not None and lead.att is not None and lead.att.pk == a.pk:
+            if lead.sit == LIVRE:
+                return lead.freed
+            if lead.sit == BLOQUEADO:
+                return a.status_since
+        return None
+
+    def att_in(a):
+        e = att_end(a)
+        return start is None or (a.started_on <= end and (e is None or e >= start))
+
+    events = [e for e in LeadEvent.objects.filter(agency=agency).select_related("author", "attendance").order_by("at", "pk")
+              if start is None or day_in(_local_date(e.at))]
+    notes = [n for n in LeadNote.objects.filter(agency=agency).select_related("author").order_by("created_at", "pk")
+             if start is None or day_in(_local_date(n.created_at))]
+    touched = {e.lead_id for e in events} | {n.lead_id for n in notes}
+    chosen = [l for l in leads if start is None or any(att_in(a) for a in l.attendances.all()) or l.pk in touched
+              or day_in(_local_date(l.created_at))]
+    invites = {i.username.lower(): i for i in LeadInvite.objects.filter(agency=agency)}
+
+    wb = Workbook()
+    head_font, head_fill = Font(bold=True, color="FFFFFF"), PatternFill("solid", fgColor="EF4F9B")
+
+    def sheet(ws, title, header, rows):
+        ws.title = title
+        ws.append(header)
+        for row in rows:
+            ws.append(row)
+        for cell in ws[1]:
+            cell.font, cell.fill = head_font, head_fill
+            cell.alignment = Alignment(vertical="center", wrap_text=True)
+        ws.freeze_panes = "A2"
+        ws.auto_filter.ref = ws.dimensions
+        for i, col in enumerate(ws.iter_cols(min_row=1, max_row=min(ws.max_row, 300)), start=1):
+            width = max((len(str(c.value)) for c in col if c.value is not None), default=8)
+            ws.column_dimensions[get_column_letter(i)].width = min(max(width + 2, 10), 60)
+            for c in col[1:]:
+                if isinstance(c.value, dt.datetime):
+                    c.number_format = "dd/mm/yyyy hh:mm"
+                elif isinstance(c.value, dt.date):
+                    c.number_format = "dd/mm/yyyy"
+
+    lead_rows = []
+    for l in chosen:
+        a, ini = l.att, l.first_att
+        contact = getattr(l, "contact", None)
+        inv = invites.get(l.username.lower()) if l.username else None
+        lead_rows.append([
+            l.username, l.instagram, l.name, contact.whatsapp if contact else "", l.sit_label,
+            STATUS_LABEL.get(a.status, "") if a else "", a.channel.name if a else "", recruiter_name(a.recruiter) if a else "",
+            POTENTIAL_LABEL.get(l.potential, ""), l.potential_reason, l.niche, l.followers, _yes(l.does_live),
+            ini.channel.name if ini else "", recruiter_name(ini.recruiter) if ini else "", _naive(l.created_at),
+            len(l.attendances.all()), l.agenciado_on, _yes(a.agenciado_confirmed) if a and l.agenciado_on else "",
+            inv.get_status_display() if inv else "", l.freed, _yes(l.archived) if l.sit == LIVRE else "", l.anonymized_on])
+    sheet(wb.active, "Leads", [
+        "@ TikTok", "@ Instagram", "Nome", "WhatsApp", "Situação hoje", "Status atual", "Canal atual", "Recrutadora atual",
+        "Potencial", "Motivo do potencial", "Nicho", "Seguidores", "Já faz live", "Canal inicial", "Recrutadora inicial",
+        "Chegou ao app em", "Atendimentos", "Agenciado em", "Confirmado pelo Backstage", "Convite", "Livre desde",
+        "No arquivo", "Dados pessoais apagados em"], lead_rows)
+
+    att_rows = []
+    for l in chosen:
+        for n, a in enumerate(l.attendances.all(), start=1):
+            if not att_in(a):
+                continue
+            hours = round((a.first_contact_at - a.created_at).total_seconds() / 3600, 1) if a.first_contact_at else None
+            att_rows.append([
+                l.handle, n, a.channel.name, origin_label(a), recruiter_name(a.recruiter), a.get_opened_as_display(),
+                a.account_used, a.origin_detail, a.lead_on, a.started_on, _naive(a.first_contact_at), hours,
+                STATUS_LABEL.get(a.status, a.status), a.status_since, a.next_step, a.next_contact_on, _yes(a.reached_conversation),
+                _yes(a.qualified), a.ended_on, a.get_end_reason_display() if a.end_reason else "", a.freed_on])
+    sheet(wb.create_sheet(), "Atendimentos", [
+        "Lead", "Nº do atendimento", "Canal", "Originado por", "Recrutadora", "Como abriu", "Conta de TikTok usada",
+        "Detalhe da origem", "Lead em", "Iniciado em", "1º contato em", "Horas até o 1º contato", "Status", "Status desde",
+        "Próximo passo", "Próximo contato", "Chegou a conversar", "Qualificado", "Encerrado em", "Motivo do encerramento",
+        "Ficou livre em"], att_rows)
+
+    hist = [(e.at, by_pk[e.lead_id].handle if e.lead_id in by_pk else "", EVENT_LABEL.get(e.kind, e.kind),
+             recruiter_name(e.author) if e.author else "Rotina ou sistema",
+             STATUS_LABEL.get(e.old, e.old), STATUS_LABEL.get(e.new, e.new)) for e in events]
+    hist += [(n.created_at, by_pk[n.lead_id].handle if n.lead_id in by_pk else "", "Observação", recruiter_name(n.author),
+              "", n.body) for n in notes]
+    hist.sort(key=lambda h: h[0])
+    sheet(wb.create_sheet(), "Histórico", ["Data e hora", "Lead", "O que aconteceu", "Quem", "Antes", "Depois / texto"],
+          [[_naive(h[0]), *h[1:]] for h in hist])
+    return wb
+
+
+# ================================================================== limpeza dos dados pessoais (decisão de 21/12/2026)
+def _last_movement(lead):
+    """Último dia em que algo aconteceu no lead: atendimento aberto, encerrado, status, atividade, histórico ou
+    observação. A análise de perfil que a rotina reenvia não conta (não é contato com a pessoa)."""
+    days = [_local_date(lead.created_at)]
+    for a in lead.attendances.all():
+        days += [a.started_on, a.ended_on, a.status_since, _local_date(a.last_activity_at)]
+    last_event = lead.events.order_by("-at").values_list("at", flat=True).first()
+    last_note = lead.notes.order_by("-created_at").values_list("created_at", flat=True).first()
+    days += [_local_date(last_event), _local_date(last_note)]
+    return max(d for d in days if d)
+
+
+def anonymize_stale(agency, today=None):
+    """Rotina diária: lead que não virou criador (livre ou bloqueado) e está parado há `lead_anonymize_after_days`
+    (365) perde o telefone, as observações, o nome, o motivo do potencial e os textos da conversa. Ficam o @, o canal,
+    as datas e o status. Registra no histórico. Devolve quantos leads foram limpos."""
+    today = today or _today()
+    st = _settings(agency)
+    done = 0
+    with system_context():
+        for lead in decorate(list(with_attendances(Lead.objects.filter(agency=agency, agenciado_on__isnull=True))), st, today):
+            if lead.sit not in (LIVRE, BLOQUEADO):
+                continue
+            if (today - _last_movement(lead)).days < st.lead_anonymize_after_days:
+                continue
+            atts = list(lead.attendances.all())
+            texts = any(a.summary or a.qualification or a.best_time or a.next_step or a.origin_detail for a in atts)
+            if not (texts or lead.name or lead.potential_reason or LeadContact.objects.filter(lead=lead).exists()
+                    or LeadNote.objects.filter(lead=lead).exists()):
+                continue
+            with transaction.atomic():
+                LeadContact.objects.filter(lead=lead).delete()
+                LeadNote.objects.filter(lead=lead).delete()
+                for a in atts:
+                    a.summary = a.qualification = a.best_time = a.next_step = a.origin_detail = ""
+                    a.save(update_fields=["summary", "qualification", "best_time", "next_step", "origin_detail", "updated_at"])
+                lead.name, lead.potential_reason, lead.anonymized_on = "", "", today
+                lead.save(update_fields=["name", "potential_reason", "anonymized_on", "updated_at"])
+                _event(lead, lead.att, "dados_apagados")
+            done += 1
+    if done:
+        logger.info("leads: dados pessoais apagados de %s lead(s) parados", done)
+    return done

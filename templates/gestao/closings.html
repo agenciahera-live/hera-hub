@@ -1,0 +1,41 @@
+{% extends "gestao/base.html" %}{% load hera %}
+{% block title %}Fechamento das recrutadoras · Hera{% endblock %}
+{% block content %}
+<div class="row between page-head" style="flex-wrap:wrap">
+  <div><h1>Fechamento das recrutadoras</h1>
+    <p class="page-sub">Calculado pelo arquivo de regras de 21/12/2026, com os dados do Backstage. Do dia 2 em diante, o mês que fechou espera o OK de uma sócia; só depois a recrutadora vê e baixa o demonstrativo dela. Só as sócias veem esta tela.</p></div>
+  <div class="row" style="gap:6px;flex-wrap:wrap"><a class="btn btn-sm" href="{% url 'g_recruits' %}">Recrutas do Backstage</a><a class="btn btn-sm" href="/gestao/admin/crm/recruitercontract/">Contratos</a><a class="btn btn-sm" href="/gestao/admin/crm/commissionrule/">Regra das comissões</a><a class="btn btn-sm" href="/gestao/admin/crm/taxyear/">Impostos do RPA</a></div>
+</div>
+
+{% if not contracts %}
+<section class="card" style="border-left:4px solid var(--pink)"><p style="margin:0"><b>Nenhum contrato cadastrado.</b> Cadastre em <a href="/gestao/admin/crm/recruitercontract/add/">Configurações → Contratos das recrutadoras</a> o vínculo, o nome no demonstrativo, o início para pagamento, o fixo e as condições de pagamento de cada recrutadora.</p></section>
+{% endif %}
+
+{% if overview %}
+<section class="card table-wrap">
+  <h2>{{ pending_month|date:"F/Y"|capfirst }}</h2>
+  <table class="t"><thead><tr><th>Recrutadora</th><th>Situação</th><th>Bruto</th><th>Líquido</th><th>Pendências</th><th></th></tr></thead><tbody>
+  {% for r in overview %}<tr>
+    <td>{{ r.contract.statement_name }}</td><td>{{ labels|get:r.state }}</td><td class="num">{{ r.gross|brl }}</td><td class="num">{{ r.net|brl }}</td>
+    <td>{% for b in r.blockers %}<small>{{ b }}</small><br>{% empty %}—{% endfor %}</td>
+    <td><a class="btn btn-sm btn-purple" href="{% url 'g_closing' r.contract.recruiter_id pending_month|date:'Y-m' %}">Abrir</a></td>
+  </tr>{% endfor %}</tbody></table>
+</section>
+{% endif %}
+
+<form class="filters card" method="get">
+  <select name="recrutadora"><option value="">Todas as recrutadoras</option>{% for c in contracts %}<option value="{{ c.recruiter_id }}" {% if f.recrutadora == c.recruiter_id|stringformat:"s" %}selected{% endif %}>{{ c.statement_name }}</option>{% endfor %}</select>
+  <select name="ano"><option value="">Todos os anos</option>{% for y in years %}<option value="{{ y }}" {% if f.ano == y|stringformat:"s" %}selected{% endif %}>{{ y }}</option>{% endfor %}</select>
+  <button class="btn btn-purple">Filtrar</button>
+</form>
+<section class="card table-wrap">
+  <h2>Histórico</h2>
+  <table class="t"><thead><tr><th>Mês</th><th>Recrutadora</th><th>Situação</th><th>Bruto</th><th>Líquido</th><th></th></tr></thead><tbody>
+  {% for r in rows %}<tr>
+    <td>{{ r.month|date:"m/Y" }}</td><td>{% firstof r.recruiter.get_full_name r.recruiter.email %}</td>
+    <td>{{ labels|get:r.state }}{% if r.source == "historico" %} <small class="muted">· pago fora do app</small>{% endif %}{% if r.closing.document %} <small class="muted">· {{ r.closing.document }}</small>{% endif %}</td>
+    <td class="num">{{ r.gross|brl }}</td><td class="num">{{ r.net|brl }}</td>
+    <td>{% if r.source != "historico" %}<a class="btn btn-sm" href="{% url 'g_closing' r.recruiter.pk r.month|date:'Y-m' %}">Abrir</a>{% endif %}</td>
+  </tr>{% empty %}<tr><td colspan="6" class="empty">Nada ainda.</td></tr>{% endfor %}</tbody></table>
+</section>
+{% endblock %}

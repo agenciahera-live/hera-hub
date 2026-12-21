@@ -123,6 +123,9 @@ def setup_agency(name="Agência Hera", slug="hera"):
     from crm.leads import ensure_channels
 
     ensure_channels(agency)  # canais de origem dos leads (16/12/2026), editáveis em Configurações
+    from crm.closing import ensure_defaults
+
+    ensure_defaults(agency)  # regra das comissões das recrutadoras e impostos do RPA de 2026 (21/12/2026)
     if not FaqItem.objects.filter(agency=agency).exists():
         FaqItem.objects.bulk_create(
             [FaqItem(agency=agency, category=c, question=q, answer=a, keywords=k) for c, q, a, k in D.FAQ]

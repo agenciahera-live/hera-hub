@@ -250,3 +250,75 @@ def invites_notified(request):
     except LeadError as e:
         return _fail(422, str(e))
     return _json({"ok": True, **out}, 200)
+
+
+def _recruitment_port(request, receive, action):
+    """As 5 portas do recrutamento (etapa 2, 21/12/2026; regras em crm/recruitment.py): mesma chave da leitura
+    diária, mesmo estilo de resposta. No registro de ações vão só as contagens (sem @, ID ou valores)."""
+    from core.models import AuditLog
+    from core.rls import system_context
+    from crm.leads import LeadError
+
+    key = _key(request)
+    if key is None:
+        return _fail(401, "Chave inválida ou cancelada. Peça às sócias uma chave nova em Importar dados.")
+    try:
+        payload = _body(request)
+    except ValueError as e:
+        return _fail(400, str(e))
+    try:
+        with system_context():
+            out = receive(key.agency, payload)
+            AuditLog.objects.create(agency=key.agency, action=action, target="recrutamento",
+                                    detail={k: len(v) for k, v in out.items()})
+    except LeadError as e:
+        return _fail(422, str(e))
+    except Exception:
+        logger.exception("Porta do recrutamento (%s): erro ao gravar", action)
+        return _fail(500, "Erro interno ao gravar.")
+    return _json({"ok": True, **out}, 200)
+
+
+@csrf_exempt
+@require_POST
+def recruits_month(request):
+    """POST /api/importacao/recrutas_mes/  {"mes": "AAAA-MM", "criadores": [...]}"""
+    from crm import recruitment as R
+
+    return _recruitment_port(request, R.receive_recruits, "recrutas_mes")
+
+
+@csrf_exempt
+@require_POST
+def creator_activity(request):
+    """POST /api/importacao/atividade_criador/  {"mes": "AAAA-MM", "avaliados": [...]}"""
+    from crm import recruitment as R
+
+    return _recruitment_port(request, R.receive_evaluations, "atividade_criador")
+
+
+@csrf_exempt
+@require_POST
+def backstage_invites(request):
+    """POST /api/importacao/convites_backstage/  {"convites": [...]}"""
+    from crm import recruitment as R
+
+    return _recruitment_port(request, R.receive_backstage_invites, "convites_backstage")
+
+
+@csrf_exempt
+@require_POST
+def julia_funnel(request):
+    """POST /api/importacao/funil_julia/  {"dias": [...]}"""
+    from crm import recruitment as R
+
+    return _recruitment_port(request, R.receive_julia, "funil_julia")
+
+
+@csrf_exempt
+@require_POST
+def closing_history(request):
+    """POST /api/importacao/fechamentos_historicos/  {"fechamentos": [...]}"""
+    from crm import recruitment as R
+
+    return _recruitment_port(request, R.receive_history, "fechamentos_historicos")

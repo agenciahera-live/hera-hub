@@ -90,3 +90,13 @@ def get(d, k):
 @register.filter
 def source_label(v):
     return {"tiktok": "TikTok", "padrao": "padrão Hera"}.get(v, v)
+
+
+@register.filter
+def brl(v):
+    """"433.33" → "R$ 433,33" (fechamento das recrutadoras, 21/12/2026)."""
+    from crm.statement_pdf import money
+
+    if v in (None, ""):
+        return "—"
+    return money(v)

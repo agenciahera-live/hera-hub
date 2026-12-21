@@ -97,6 +97,10 @@ class Command(BaseCommand):
                                    title=f"{case.get_kind_display()} na conta de @{case.creator.username}: dia {case.days_open(today)} sem solução",
                                    body="O caso subiu para as sócias. Veja a ficha.")
                 recalculate(ag)
+                # leads parados há 12 meses sem virar criador: telefone, observações e textos saem (decisão de 21/12/2026)
+                from crm import leads as lead_rules
+
+                lead_rules.anonymize_stale(ag, today)
                 # Meu plano: os lembretes que cada criador ligou, no sininho do app (passo 3.6)
                 plan_rules.daily_reminders(ag, today)
                 # 1:1 marcado pelo app (02/12/2026): lembrete no sininho do criador um dia antes da conversa

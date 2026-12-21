@@ -907,6 +907,7 @@ class MeetingBooking(models.Model):
 # tabela própria (LeadContact), que só a recrutadora que atende e a sócia leem.
 LEAD_STATUS = [
     ("novo", "Novo"),
+    ("primeiro_contato", "Primeiro contato enviado"),  # especificação v4 (21/12/2026)
     ("em_conversa", "Em conversa no WhatsApp"),
     ("sem_resposta", "Não respondeu no WhatsApp"),
     ("live_teste_agendada", "Live teste agendada"),
@@ -962,6 +963,8 @@ class Lead(models.Model):
     current_recruiter = models.ForeignKey(User, null=True, blank=True, on_delete=models.SET_NULL, related_name="+",
                                           verbose_name="recrutadora atual")
     agenciado_on = models.DateField("agenciado em", null=True, blank=True)
+    # limpeza dos dados pessoais pela rotina diária (decisão de 21/12/2026; AgencySettings.lead_anonymize_after_days)
+    anonymized_on = models.DateField("dados pessoais apagados em", null=True, blank=True)
     creator = models.ForeignKey(Creator, null=True, blank=True, on_delete=models.SET_NULL, related_name="leads",
                                 verbose_name="criador da Hera")
     created_by = models.ForeignKey(User, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
@@ -1026,6 +1029,9 @@ class LeadAttendance(models.Model):
     status = models.CharField(max_length=20, choices=LEAD_STATUS, default="novo")
     status_since = models.DateField("status desde")
     last_activity_at = models.DateTimeField("última atividade da recrutadora", null=True, blank=True)
+    # Primeira vez que a recrutadora tirou o lead de "Novo" (qualquer status). Gravado uma vez; a rotina e a base de
+    # criadores nunca gravam (especificação v4, 21/12/2026).
+    first_contact_at = models.DateTimeField("primeiro contato em", null=True, blank=True)
     next_step = models.CharField("próximo passo", max_length=300, blank=True)
     next_contact_on = models.DateField("próximo contato", null=True, blank=True)
     reached_conversation = models.BooleanField("chegou a conversar", default=False)
@@ -1048,7 +1054,8 @@ class LeadAttendance(models.Model):
 
 
 class LeadNote(models.Model):
-    """Observação da recrutadora: com data e autora; nunca se apaga nem se edita."""
+    """Observação da recrutadora: com data e autora; ninguém apaga nem edita. Só a limpeza da rotina diária apaga, no
+    lead parado há 12 meses sem virar criador (crm/leads.py:anonymize_stale, decisão de 21/12/2026)."""
 
     agency = models.ForeignKey(Agency, on_delete=models.CASCADE)
     lead = models.ForeignKey(Lead, on_delete=models.CASCADE, related_name="notes")
@@ -1109,3 +1116,377 @@ class LeadInvite(models.Model):
 
     def __str__(self):
         return f"{self.username} ({self.get_status_display()})"
+
+
+# ------------------------------------------------------------------ recrutamento: dados do Backstage (etapa 2, 21/12/2026)
+# Regras do fechamento: HERA\creator-hub\Hera hub - area recrutamento\Regras_Fechamento_Recrutadoras_Hera.md.
+# O recruta é de quem enviou o convite no Backstage (e-mail do agente); o criador é sempre identificado pelo ID do
+# Backstage, nunca pelo @. Regras em crm/recruitment.py; só as sócias e a rotina leem e gravam (web/migrations/0030).
+AGENT_KIND = [
+    ("recrutadora", "Recrutadora"),
+    ("conta_principal", "Conta principal da Hera (as sócias confirmam cada recruta)"),
+    ("outra_origem", "Outra origem (não conta para recrutadora)"),
+]
+
+
+class RecruiterAgent(models.Model):
+    """Tabela agente → pessoa, cadastrada pelas sócias em Configurações (nunca no código)."""
+
+    agency = models.ForeignKey(Agency, on_delete=models.CASCADE)
+    kind = models.CharField("tipo", max_length=20, choices=AGENT_KIND, default="recrutadora")
+    email = models.CharField("e-mail de quem convida no Backstage", max_length=200, blank=True,
+                             help_text="Como aparece em Gerenciar criadores (quem enviou o convite).")
+    manager_name = models.CharField("nome como Gerente no Backstage", max_length=120, blank=True,
+                                    help_text="Como aparece na tela Atividade do criador (ex.: Fe Sou).")
+    recruiter = models.ForeignKey(User, null=True, blank=True, on_delete=models.PROTECT, related_name="+",
+                                  verbose_name="recrutadora", help_text="Só para o tipo Recrutadora.")
+    label = models.CharField("nome da origem", max_length=120, blank=True, help_text="Ex.: Impulse, Lunow, Biancca.")
+    active = models.BooleanField("ativo", default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = "agente do Backstage (de quem é cada recruta)"
+        verbose_name_plural = "agentes do Backstage (de quem é cada recruta)"
+        ordering = ["kind", "email"]
+        constraints = [
+            models.UniqueConstraint(Lower("email"), "agency", condition=~models.Q(email=""), name="crm_agent_email_unico"),
+            models.UniqueConstraint(Lower("manager_name"), "agency", condition=~models.Q(manager_name=""),
+                                    name="crm_agent_gerente_unico"),
+        ]
+
+    def __str__(self):
+        return self.email or self.manager_name or self.label
+
+    def clean(self):
+        from django.core.exceptions import ValidationError
+
+        self.email = (self.email or "").strip().lower()
+        self.manager_name = (self.manager_name or "").strip()
+        if not self.email and not self.manager_name:
+            raise ValidationError("Preencha o e-mail de quem convida, o nome de Gerente, ou os dois.")
+        if self.kind == "recrutadora" and not self.recruiter_id:
+            raise ValidationError({"recruiter": "Escolha a recrutadora deste agente."})
+        if self.kind != "recrutadora" and self.recruiter_id:
+            raise ValidationError({"recruiter": "A recrutadora só vale para o tipo Recrutadora. Deixe em branco."})
+
+
+ATTRIBUTION_STATUS = [
+    ("recrutadora", "De uma recrutadora"),
+    ("fora", "Não é de recrutadora"),
+    ("pendente", "A confirmar pelas sócias"),
+    ("nao_mapeado", "Agente não mapeado"),
+]
+
+
+class RecruitAttribution(models.Model):
+    """De quem é cada recruta: um por criador (ID do Backstage). Automático pelo e-mail de quem convidou; a conta
+    principal e o agente não mapeado esperam as sócias. O que as sócias confirmam a importação não muda."""
+
+    agency = models.ForeignKey(Agency, on_delete=models.CASCADE)
+    tiktok_id = models.CharField("ID do criador (Backstage)", max_length=32)
+    username = models.CharField("@ mais recente", max_length=120, blank=True)
+    creator = models.ForeignKey(Creator, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    invited_by_email = models.CharField("convidado por", max_length=200, blank=True)
+    joined_at = models.DateTimeField("entrada (UTC)", null=True, blank=True)
+    status = models.CharField(max_length=12, choices=ATTRIBUTION_STATUS, default="pendente")
+    recruiter = models.ForeignKey(User, null=True, blank=True, on_delete=models.PROTECT, related_name="+",
+                                  verbose_name="recrutadora")
+    by_partners = models.BooleanField("confirmado pelas sócias", default=False)
+    confirmed_by = models.ForeignKey(User, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    confirmed_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        unique_together = [("agency", "tiktok_id")]
+        ordering = ["-joined_at", "pk"]
+
+
+class RecruitMonth(models.Model):
+    """Recruta no mês (porta recrutas_mes): Gerenciar criadores + Dados do criador. Um por criador e mês."""
+
+    agency = models.ForeignKey(Agency, on_delete=models.CASCADE)
+    month = models.DateField("mês (dia 1)")
+    tiktok_id = models.CharField("ID do criador (Backstage)", max_length=32)
+    username = models.CharField(max_length=120, blank=True)
+    creator = models.ForeignKey(Creator, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    invited_by_email = models.CharField("convidado por", max_length=200, blank=True)
+    joined_at = models.DateTimeField("entrada (UTC)", null=True, blank=True)
+    group_name = models.CharField("grupo", max_length=120, blank=True)
+    left = models.BooleanField("saiu da agência", default=False)
+    lives = models.PositiveIntegerField("LIVEs no mês", default=0)
+    valid_days = models.PositiveIntegerField("dias válidos no mês", default=0)
+    diamonds = models.BigIntegerField("diamantes no mês", default=0)
+    diamonds_source = models.CharField("fonte dos diamantes", max_length=20, blank=True)
+    received_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        unique_together = [("agency", "month", "tiktok_id")]
+        ordering = ["month", "joined_at", "pk"]
+
+
+class CreatorEvaluation(models.Model):
+    """Avaliado no mês pelo Backstage (porta atividade_criador): selo "Qualificado" da Taxa de início de LIVE
+    qualificada de 14 dias. O app não recalcula a janela."""
+
+    agency = models.ForeignKey(Agency, on_delete=models.CASCADE)
+    month = models.DateField("mês avaliado (dia 1)")
+    tiktok_id = models.CharField("ID do criador (Backstage)", max_length=32)
+    username = models.CharField(max_length=120, blank=True)
+    creator = models.ForeignKey(Creator, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    manager_name = models.CharField("Gerente no Backstage", max_length=120, blank=True)
+    joined_on = models.DateField("entrou em", null=True, blank=True)
+    valid_days_14d = models.PositiveSmallIntegerField("dias válidos em 14 dias", default=0)
+    qualified = models.BooleanField("qualificado", default=False)
+    left_on = models.DateField("saída em", null=True, blank=True)
+    received_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        unique_together = [("agency", "month", "tiktok_id")]
+        ordering = ["month", "joined_on", "pk"]
+
+
+BACKSTAGE_INVITE_STATUS = [("convidado", "Convidado"), ("entrou", "Entrou"), ("saiu", "Saiu"), ("removido", "Removido"),
+                           ("recusado", "Recusado"), ("expirado", "Expirado")]
+
+
+class BackstageInvite(models.Model):
+    """Gerenciar convites do Backstage (abas Convidados, Saíram e Removidos), para a performance."""
+
+    agency = models.ForeignKey(Agency, on_delete=models.CASCADE)
+    username = models.CharField(max_length=120)
+    tiktok_id = models.CharField("ID do criador (Backstage)", max_length=32, blank=True)
+    name = models.CharField("nome", max_length=160, blank=True)
+    invited_by_email = models.CharField("convidado por", max_length=200, blank=True)
+    status = models.CharField(max_length=12, choices=BACKSTAGE_INVITE_STATUS)
+    invited_on = models.DateField("convidado em")
+    joined_on = models.DateField("entrou em", null=True, blank=True)
+    left_on = models.DateField("saiu em", null=True, blank=True)
+    exit_reason = models.CharField("motivo da saída", max_length=300, blank=True)
+    received_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-invited_on", "pk"]
+        constraints = [models.UniqueConstraint(Lower("username"), "agency", "invited_on", name="crm_convite_backstage_unico")]
+
+
+class JuliaFunnelDay(models.Model):
+    """Contadores do dia da Julia (porta funil_julia)."""
+
+    agency = models.ForeignKey(Agency, on_delete=models.CASCADE)
+    day = models.DateField("dia")
+    sent = models.PositiveIntegerField("disparos", default=0)
+    replied = models.PositiveIntegerField("responderam", default=0)
+    qualified = models.PositiveIntegerField("qualificados", default=0)
+    codes = models.PositiveIntegerField("códigos", default=0)
+    test_lives = models.PositiveIntegerField("live teste", default=0)
+    signed = models.PositiveIntegerField("agenciados", default=0)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        unique_together = [("agency", "day")]
+        ordering = ["day"]
+
+
+CLOSING_STATE = [("aberto", "Aberto"), ("aguardando_ok", "Aguardando o OK das sócias"), ("fechado", "Fechado (com o OK)"),
+                 ("pago", "Pago")]
+CLOSING_LINE_KIND = [("primeira_live", "Comissão 1: 1ª LIVE"), ("ativo", "Comissão 2: criador ativo"),
+                     ("graduacao", "Comissão 3: graduação"), ("ajuste", "Ajuste ou bonificação")]
+
+
+class RecruiterClosing(models.Model):
+    """Fechamento de uma recrutadora num mês. Na etapa 2 só recebe os meses já pagos fora do app
+    (porta fechamentos_historicos, `source="historico"`); o cálculo e a tela do fechamento são da etapa 3."""
+
+    agency = models.ForeignKey(Agency, on_delete=models.CASCADE)
+    recruiter = models.ForeignKey(User, on_delete=models.PROTECT, related_name="+", verbose_name="recrutadora")
+    month = models.DateField("mês (dia 1)")
+    state = models.CharField("estado", max_length=14, choices=CLOSING_STATE, default="aberto")
+    source = models.CharField("origem", max_length=10, choices=[("historico", "Pago fora do app"), ("app", "Calculado no app")],
+                              default="app")
+    rule_text = models.TextField("regra usada", blank=True)
+    fixed = models.DecimalField("fixo", max_digits=10, decimal_places=2, default=0)
+    gross = models.DecimalField("bruto", max_digits=10, decimal_places=2, default=0)
+    inss = models.DecimalField(max_digits=10, decimal_places=2, default=0)
+    irrf = models.DecimalField(max_digits=10, decimal_places=2, default=0)
+    iss = models.DecimalField(max_digits=10, decimal_places=2, default=0)
+    withholdings = models.DecimalField("retenções", max_digits=10, decimal_places=2, default=0)
+    net = models.DecimalField("líquido", max_digits=10, decimal_places=2, default=0)
+    paid_on = models.DateField("pago em", null=True, blank=True)
+    document = models.CharField("RPA ou NF nº", max_length=120, blank=True)
+    snapshot = models.JSONField("retrato do OK", default=dict, blank=True)
+    closed_by = models.ForeignKey(User, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    closed_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        unique_together = [("agency", "recruiter", "month")]
+        ordering = ["-month", "recruiter_id"]
+
+
+class RecruiterClosingLine(models.Model):
+    """Uma linha do fechamento. As linhas "ativo" e "graduacao" de meses fechados ou pagos formam as listas de
+    comissão 2 e 3 já pagas (pelo ID do criador): ninguém recebe duas vezes."""
+
+    agency = models.ForeignKey(Agency, on_delete=models.CASCADE)
+    closing = models.ForeignKey(RecruiterClosing, on_delete=models.CASCADE, related_name="lines")
+    kind = models.CharField("tipo", max_length=14, choices=CLOSING_LINE_KIND)
+    tiktok_id = models.CharField("ID do criador (Backstage)", max_length=32, blank=True)
+    username = models.CharField(max_length=120, blank=True)
+    value = models.DecimalField("valor", max_digits=10, decimal_places=2, default=0)
+    milestone_on = models.DateField("data do marco", null=True, blank=True)
+    note = models.CharField("observação", max_length=300, blank=True)
+    compensates_month = models.DateField("compensação do mês", null=True, blank=True,
+                                         help_text="Preenchido nas linhas de compensação: o mês com OK que mudou depois.")
+
+    class Meta:
+        ordering = ["closing_id", "kind", "pk"]
+
+
+# ------------------------------------------------------------------ fechamento das recrutadoras (etapa 3, 21/12/2026)
+# Regras: HERA\creator-hub\Hera hub - area recrutamento\Regras_Fechamento_Recrutadoras_Hera.md. Cálculo em
+# crm/closing.py; só as sócias e o sistema leem e gravam (web/migrations/0031). Sem CPF, RG ou endereço.
+CONTRACT_KIND = [("mei", "MEI (nota fiscal)"), ("rpa", "Contribuinte individual (RPA)")]
+
+
+class RecruiterContract(models.Model):
+    """Contrato de remuneração de uma recrutadora (cadastrado pelas sócias em Configurações)."""
+
+    agency = models.ForeignKey(Agency, on_delete=models.CASCADE)
+    recruiter = models.ForeignKey(User, on_delete=models.PROTECT, related_name="+", verbose_name="recrutadora")
+    kind = models.CharField("vínculo", max_length=4, choices=CONTRACT_KIND)
+    statement_name = models.CharField("nome no demonstrativo", max_length=160,
+                                      help_text="Ex.: Fernanda Nascimento de Souza. Sem CPF, CNPJ, RG ou endereço.")
+    contract_text = models.CharField("contrato (como aparece no demonstrativo)", max_length=300, blank=True,
+                                     help_text="Ex.: Contrato de Prestação de Serviços de 05/08/2026 e Anexo I (Manual do Recrutador) v1.0")
+    start_on = models.DateField("início para pagamento", help_text="No 1º mês, o fixo é proporcional a partir deste dia.")
+    fixed = models.DecimalField("fixo mensal (R$)", max_digits=10, decimal_places=2, default=500)
+    payment_terms = models.TextField("condições de pagamento (uma por linha)", blank=True,
+                                     help_text="Saem no fim do demonstrativo. Ex.: Pagamento até o dia 20 do mês subsequente à apuração (cl. 5.2).")
+    iss_withheld = models.BooleanField("reter ISS (só RPA)", default=False,
+                                       help_text="Hoje desligado: a definir com a contabilidade.")
+    iss_rate = models.DecimalField("ISS (%)", max_digits=5, decimal_places=2, default=3)
+    other_inss_base = models.DecimalField("remuneração de outras fontes no mês (base do INSS já usada)", max_digits=10,
+                                          decimal_places=2, default=0,
+                                          help_text="Informada por ela, para respeitar o teto do INSS. Normalmente 0.")
+    active = models.BooleanField("ativo", default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        unique_together = [("agency", "recruiter")]
+        verbose_name = "contrato de recrutadora"
+        verbose_name_plural = "contratos das recrutadoras"
+
+    def __str__(self):
+        return self.statement_name
+
+
+class CommissionRule(models.Model):
+    """Regra das comissões, igual para as recrutadoras, com versão por mês de início. Uma versão nova pede o aditivo
+    assinado (os contratos preveem aviso escrito; mudar regra sem aditivo não vale)."""
+
+    agency = models.ForeignKey(Agency, on_delete=models.CASCADE)
+    valid_from = models.DateField("vale a partir do fechamento de (dia 1 do mês)")
+    c1_free_until = models.PositiveSmallIntegerField("comissão 1: até qual posição não paga", default=14)
+    c1_mid_until = models.PositiveSmallIntegerField("comissão 1: até qual posição paga o valor do meio", default=30)
+    c1_mid_value = models.DecimalField("comissão 1: valor do meio (R$)", max_digits=8, decimal_places=2, default=3)
+    c1_high_value = models.DecimalField("comissão 1: valor depois disso (R$)", max_digits=8, decimal_places=2, default=5)
+    c2_value = models.DecimalField("comissão 2: criador qualificado (R$)", max_digits=8, decimal_places=2, default=10)
+    c3_value = models.DecimalField("comissão 3: graduação (R$)", max_digits=8, decimal_places=2, default=50)
+    c3_diamonds = models.PositiveIntegerField("comissão 3: diamantes dentro de um mês", default=80_000)
+    c3_window_days = models.PositiveSmallIntegerField("comissão 3: janela desde a entrada (dias)", default=90)
+    aditivo_signed = models.BooleanField("os aditivos com esta regra estão assinados", default=False)
+    note = models.TextField("observação", blank=True)
+    created_by = models.ForeignKey(User, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        unique_together = [("agency", "valid_from")]
+        ordering = ["-valid_from"]
+        verbose_name = "regra das comissões das recrutadoras"
+        verbose_name_plural = "regras das comissões das recrutadoras"
+
+    def __str__(self):
+        return f"Regra desde {self.valid_from:%m/%Y}"
+
+
+class TaxYear(models.Model):
+    """Impostos do RPA num ano: INSS (alíquota e teto) e IRRF (tabela mensal e a redução da Lei 15.270/2025)."""
+
+    agency = models.ForeignKey(Agency, on_delete=models.CASCADE)
+    year = models.PositiveSmallIntegerField("ano")
+    inss_rate = models.DecimalField("INSS (%)", max_digits=5, decimal_places=2, default=11)
+    inss_ceiling = models.DecimalField("teto do INSS (R$)", max_digits=10, decimal_places=2)
+    irrf_brackets = models.JSONField("tabela mensal do IRRF", default=list,
+                                     help_text="Lista de faixas [limite, alíquota, dedução]; na última, limite vazio (null). "
+                                               "Ex.: [[2428.80, 0, 0], [2826.65, 0.075, 182.16], ..., [null, 0.275, 908.73]]")
+    irrf_exempt_until = models.DecimalField("IRRF: isento até a base de (R$)", max_digits=10, decimal_places=2, default=5000)
+    reduction_fixed = models.DecimalField("redução: valor fixo (R$)", max_digits=10, decimal_places=2, default=0)
+    reduction_rate = models.DecimalField("redução: fator sobre a base", max_digits=9, decimal_places=6, default=0)
+    reduction_until = models.DecimalField("redução: vale até a base de (R$)", max_digits=10, decimal_places=2, default=0)
+
+    class Meta:
+        unique_together = [("agency", "year")]
+        ordering = ["-year"]
+        verbose_name = "impostos do RPA (por ano)"
+        verbose_name_plural = "impostos do RPA (por ano)"
+
+    def __str__(self):
+        return f"Impostos {self.year}"
+
+
+ADJUSTMENT_KIND = [("valor", "Valor (R$)"), ("percentual", "Percentual sobre o subtotal (fixo + comissões)"),
+                   ("ativo", "Comissão 2 manual (com o ID do criador)"), ("graduacao", "Comissão 3 manual (com o ID do criador)"),
+                   # exclusões das sócias (21/12/2026): o criador sai daquela comissão só neste mês, com motivo
+                   ("excluir_primeira_live", "Excluir da comissão 1 neste mês"), ("excluir_ativo", "Excluir da comissão 2 neste mês"),
+                   ("excluir_graduacao", "Excluir da comissão 3 neste mês")]
+
+
+class ClosingAdjustment(models.Model):
+    """Ajuste das sócias num mês ainda sem o OK: bonificação, desconto, ou comissão 2 ou 3 lançada à mão (ex.: a
+    transição de dezembro de 2026). Sempre com motivo; vai para o demonstrativo."""
+
+    agency = models.ForeignKey(Agency, on_delete=models.CASCADE)
+    recruiter = models.ForeignKey(User, on_delete=models.PROTECT, related_name="+")
+    month = models.DateField("mês (dia 1)")
+    kind = models.CharField("tipo", max_length=24, choices=ADJUSTMENT_KIND)
+    value = models.DecimalField("valor (R$)", max_digits=10, decimal_places=2, default=0)
+    percent = models.DecimalField("percentual (%)", max_digits=6, decimal_places=2, default=0)
+    tiktok_id = models.CharField("ID do criador (Backstage)", max_length=32, blank=True)
+    username = models.CharField(max_length=120, blank=True)
+    reason = models.CharField("motivo", max_length=300)
+    created_by = models.ForeignKey(User, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["month", "pk"]
+
+
+class PaidBeforeApp(models.Model):
+    """Comissão 2 ou 3 já paga fora do app, antes do primeiro fechamento calculado nele (decisão da Mariana de
+    21/12/2026: os fechamentos antigos valem como foram pagos e não entram no app; esta lista só impede pagar de novo
+    quem já recebeu). O ID do criador é achado na base de criadores pelo @."""
+
+    agency = models.ForeignKey(Agency, on_delete=models.CASCADE)
+    recruiter = models.ForeignKey(User, on_delete=models.PROTECT, related_name="+", verbose_name="recrutadora")
+    kind = models.CharField("comissão", max_length=10, choices=[("ativo", "Comissão 2: criador ativo"),
+                                                                 ("graduacao", "Comissão 3: graduação")])
+    username = models.CharField("@ do criador", max_length=120)
+    tiktok_id = models.CharField("ID do criador (Backstage)", max_length=32, blank=True,
+                                 help_text="Deixe vazio: o app procura pelo @ na base de criadores.")
+    paid_month = models.DateField("mês em que foi pago", null=True, blank=True)
+    note = models.CharField("observação", max_length=200, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = "comissão já paga antes do app"
+        verbose_name_plural = "comissões já pagas antes do app"
+        ordering = ["recruiter_id", "kind", "username"]
+        constraints = [models.UniqueConstraint(fields=["agency", "kind", "tiktok_id"], name="crm_ja_pago_unico")]
+
+    def __str__(self):
+        return f"{self.username} ({self.get_kind_display()})"

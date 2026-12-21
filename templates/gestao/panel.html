@@ -4,6 +4,26 @@
 <h1>Painel das sócias</h1>
 <p><small>Se o método está sendo aplicado e se está dando resultado, sem ninguém montar nada. Os números saem de "Dados do criador" (dados até ontem). Só as sócias veem esta tela. Bônus, receita e compra de moedas ficam fora do app (decisão de 19/11).</small></p>
 
+{% if closing_rows %}
+<section class="card" id="fechamento-recrutadoras" style="border-left:4px solid var(--pink)">
+  <h2>Fechamento das recrutadoras de {{ closing_month|date:"F/Y"|lower }}{% if closing_late %} <span class="pill pink">pagamento até o dia 20</span>{% endif %}</h2>
+  <div class="table-wrap"><table class="t"><thead><tr><th>Recrutadora</th><th>Situação</th><th>Líquido</th><th>Pendências</th><th></th></tr></thead><tbody>
+  {% for r in closing_rows %}<tr><td>{{ r.contract.statement_name }}</td><td>{{ closing_labels|get:r.state }}</td><td class="num">{{ r.net|brl }}</td>
+    <td>{% for b in r.blockers %}<small>{{ b }}</small><br>{% empty %}—{% endfor %}</td>
+    <td class="row" style="gap:6px"><a class="btn btn-sm" href="{% url 'g_closing_pdf' r.contract.recruiter_id closing_month|date:'Y-m' %}">PDF</a><a class="btn btn-sm btn-purple" href="{% url 'g_closing' r.contract.recruiter_id closing_month|date:'Y-m' %}">{% if r.state == "aguardando_ok" %}Conferir e dar o OK{% else %}Abrir{% endif %}</a></td></tr>
+  {% endfor %}</tbody></table></div>
+  <p><small class="muted">O OK de uma sócia basta. Depois dele, a recrutadora vê e baixa o demonstrativo; o pagamento é até o dia 20.</small></p>
+</section>
+{% endif %}
+
+{% if leads_month %}
+<section class="card" id="planilha-leads">
+  <h2>Leads de {{ leads_month|date:"F/Y"|lower }}: planilha pronta</h2>
+  <p>Leads, atendimentos e histórico do mês num arquivo só do Excel, para salvar no computador. <a class="btn btn-sm btn-purple" href="{% url 'g_leads_export_xlsx' %}?mes={{ leads_month|date:'Y-m' }}">Baixar a planilha</a></p>
+  <p><small class="muted">Aparece do dia 2 ao dia 10. Depois, qualquer mês sai pelo Painel dos leads → Planilha dos leads.</small></p>
+</section>
+{% endif %}
+
 {# ------------------------------------------------------------ aprovações #}
 <section class="card" id="aprovacoes">
   <h2>Aprovações {% if approvals %}<span class="pill pink">{{ approvals|length }} esperando</span>{% endif %}</h2>

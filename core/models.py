@@ -139,6 +139,15 @@ class AgencySettings(models.Model):
         help_text="Um próximo contato marcado protege o lead até a data dele, até este limite.")
     lead_warn_days = models.PositiveSmallIntegerField(
         "leads: avisar a recrutadora quando faltarem (dias) para o lead ficar livre", default=3)
+    # decisões da Mariana de 21/12/2026: lista leve para as recrutadoras e limpeza dos dados pessoais
+    lead_free_visible_days = models.PositiveSmallIntegerField(
+        "leads: dias que um lead livre fica na lista das recrutadoras", default=30,
+        help_text="Depois disso, o lead sai de Leads livres e de Meus leads e vai para o Arquivo (só as sócias veem). "
+                  "Ele não some: o @ continua conferido no cadastro e a rotina ainda pode reabrir.")
+    lead_anonymize_after_days = models.PositiveSmallIntegerField(
+        "leads: apagar telefone e observações depois de (dias) parado", default=365,
+        help_text="Lead que não virou criador e ficou parado este tempo perde o telefone, as observações, o nome e os "
+                  "textos da conversa. Ficam o @, o canal, as datas e o status, para os números e para não abordar duas vezes.")
 
     class Meta:
         verbose_name = "configurações da agência"

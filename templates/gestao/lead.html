@@ -4,7 +4,8 @@
 <div class="row between page-head" style="flex-wrap:wrap">
   <div><h1>{{ lead.handle }}</h1>
     <p class="page-sub">{% if lead.name %}{{ lead.name }} · {% endif %}<span class="pill {% if lead.sit == 'livre' %}gold{% elif lead.sit == 'agenciado' %}cyan{% elif lead.sit == 'bloqueado' %}gray{% endif %}">{{ lead.sit_label }}</span>
-      {% if lead.warn and owner %} · <b>fica livre em {{ lead.left }} dia{{ lead.left|pluralize }}</b> sem atividade{% endif %}</p></div>
+      {% if lead.warn and owner %} · <b>fica livre em {{ lead.left }} dia{{ lead.left|pluralize }}</b> sem atividade{% endif %}
+      {% if lead.archived %} · no arquivo{% endif %}{% if lead.anonymized_on %} · <small>dados pessoais apagados em {{ lead.anonymized_on|date:"d/m/Y" }} (lead parado)</small>{% endif %}</p></div>
   <div class="row" style="gap:6px;flex-wrap:wrap">
     {% if wa %}<a class="btn btn-sm btn-wa" href="{{ wa }}" target="_blank" rel="noopener">Abrir WhatsApp</a>{% endif %}
     {% if lead.link %}<a class="btn btn-sm" href="{{ lead.link }}" target="_blank" rel="noopener">Perfil</a>{% endif %}

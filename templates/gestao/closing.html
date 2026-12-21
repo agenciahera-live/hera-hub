@@ -1,0 +1,93 @@
+{% extends "gestao/base.html" %}{% load hera %}
+{% block title %}Fechamento {{ snap.statement_name }} {{ month|date:"m/Y" }} · Hera{% endblock %}
+{% block content %}
+<div class="row between page-head" style="flex-wrap:wrap">
+  <div><h1>{{ snap.statement_name }} · {{ month|date:"F/Y" }}</h1>
+    <p class="page-sub"><span class="pill {% if state == 'pago' %}cyan{% elif state == 'fechado' %}gold{% else %}pink{% endif %}">{{ state_label }}</span>
+      {% if closing.closed_at %} · OK de {% firstof closing.closed_by.get_full_name closing.closed_by.email %} em {{ closing.closed_at|date:"d/m/Y H:i" }}{% endif %}
+      {% if closing.paid_on %} · pago em {{ closing.paid_on|date:"d/m/Y" }}{% if closing.document %} ({{ closing.document }}){% endif %}{% endif %}</p></div>
+  <div class="row" style="gap:6px;flex-wrap:wrap">
+    <a class="btn btn-sm btn-purple" href="{% url 'g_closing_pdf' recruiter.pk mes %}">{% if draft %}Baixar prévia em PDF{% else %}Baixar PDF{% endif %}</a>
+    <a class="btn btn-sm" href="{% url 'g_closing_csv' recruiter.pk mes %}">CSV das linhas</a>
+    <a class="btn btn-sm" href="{% url 'g_closings' %}">Todos os meses</a>
+  </div>
+</div>
+
+{% if draft %}
+<section class="card" style="border-left:4px solid var(--pink)">
+  {% if state == "aguardando_ok" %}
+    {% if blockers %}<p style="margin:0 0 6px"><b>O OK fica disponível depois de resolver:</b></p>{% for b in blockers %}<p style="margin:0 0 4px">• {{ b }}</p>{% endfor %}
+    {% else %}<form method="post" class="row" style="gap:8px;flex-wrap:wrap;align-items:center">{% csrf_token %}<input type="hidden" name="a" value="ok">
+      <p style="margin:0;flex:1">Confira os valores abaixo e o PDF. Com o OK, o mês fica guardado como está e {{ recruiter.first_name|default:"a recrutadora" }} passa a ver e baixar o demonstrativo. Uma correção depois entra no mês seguinte como compensação.</p>
+      <button class="btn btn-purple">Dar o OK das sócias</button></form>{% endif %}
+  {% else %}<p style="margin:0">Mês em andamento: os números mudam a cada envio da rotina. O OK fica disponível a partir do dia 2 do mês seguinte.{% for b in blockers %}<br><small>• {{ b }}</small>{% endfor %}</p>{% endif %}
+</section>
+{% endif %}
+{% for c in checks %}<p><span class="pill gold">conferir</span> <small>{{ c }}</small></p>{% endfor %}
+
+<div class="kpis">
+  <div class="kpi"><b class="num">{{ snap.gross|brl }}</b><span>bruto</span></div>
+  {% if snap.kind == "rpa" %}<div class="kpi"><b class="num">{{ snap.inss|brl }}</b><span>INSS</span></div>
+  <div class="kpi"><b class="num">{{ snap.irrf|brl }}</b><span>IRRF</span></div>
+  <div class="kpi"><b class="num">{{ snap.iss|brl }}</b><span>ISS</span></div>{% endif %}
+  <div class="kpi"><b class="num">{{ snap.net|brl }}</b><span>{% if snap.kind == "rpa" %}líquido{% else %}total (nota fiscal){% endif %}</span></div>
+</div>
+
+<section class="card table-wrap"><h2>Componentes</h2>
+<table class="t"><thead><tr><th>Componente</th><th>Cálculo</th><th>Valor</th></tr></thead><tbody>
+  <tr><td>Fixo</td><td>{% if snap.fraction %}{{ snap.fixed_full|brl }} × {{ snap.fraction }} (início em {{ snap.start_on|slice:"8:10" }}/{{ snap.start_on|slice:"5:7" }}){% else %}Parcela fixa{% endif %}</td><td class="num">{{ snap.fixed|brl }}</td></tr>
+  <tr><td>Comissão 1 – 1ª LIVE</td><td>{{ snap.c1_n }} criador(es) entraram e fizeram LIVE no mês (faixa marginal)</td><td class="num">{{ snap.c1|brl }}</td></tr>
+  <tr><td>Comissão 2 – Criador ativo</td><td>{{ snap.c2_lines|length }} qualificado(s)</td><td class="num">{{ snap.c2|brl }}</td></tr>
+  <tr><td>Comissão 3 – Graduação</td><td>{{ snap.c3_lines|length }} criador(es) com {{ snap.rule.c3_diamonds|intbr }} diamantes num mês</td><td class="num">{{ snap.c3|brl }}</td></tr>
+  {% for a in snap.adjustments %}<tr><td>{{ a.label }}</td><td>{{ a.calc }}</td><td class="num">{{ a.value|brl }}</td></tr>{% endfor %}
+  {% for c in snap.compensations %}<tr><td>{{ c.label }}</td><td>Correção de mês já fechado</td><td class="num">{{ c.value|brl }}</td></tr>{% endfor %}
+  <tr><td><b>Bruto</b></td><td></td><td class="num"><b>{{ snap.gross|brl }}</b></td></tr>
+</tbody></table></section>
+
+<div class="grid-2" style="align-items:start">
+<section class="card table-wrap"><h2>Recrutas que entraram no mês <span class="pill">{{ snap.recruits_table|length }}</span></h2>
+<table class="t"><thead><tr><th>Criador</th><th>Entrada (UTC)</th><th>LIVEs</th><th>Dias válidos</th><th>Diamantes</th><th>1ª LIVE</th></tr></thead><tbody>
+{% for r in snap.recruits_table %}<tr><td>{{ r.username }}{% if r.dagger %} †{% endif %}</td><td>{{ r.joined|slice:"8:10" }}/{{ r.joined|slice:"5:7" }}</td><td class="num">{{ r.lives }}</td><td class="num">{{ r.valid_days }}</td><td class="num">{{ r.diamonds|intbr }}</td><td>{% if r.first_live %}Sim{% else %}Não{% endif %}</td></tr>
+{% empty %}<tr><td colspan="6" class="empty">Nenhum.</td></tr>{% endfor %}</tbody></table>
+{% if snap.c1_lines %}<p><small class="muted">Ordem da 1ª LIVE: {% for x in snap.c1_lines %}{{ x.position }}º {{ x.username }} ({{ x.value|brl }}){% if not forloop.last %} · {% endif %}{% endfor %}</small></p>{% endif %}
+</section>
+<section class="card table-wrap"><h2>Avaliados no mês <span class="pill">{{ snap.evaluated|length }}</span></h2>
+<table class="t"><thead><tr><th>Criador</th><th>Dias válidos em 14 dias</th><th>Qualificado</th></tr></thead><tbody>
+{% for e in snap.evaluated %}<tr><td>{{ e.username }}{% if e.dagger %} †{% endif %}</td><td class="num">{{ e.valid_days_14d }}</td><td>{% if e.qualified %}Sim{% else %}Não{% endif %}</td></tr>
+{% empty %}<tr><td colspan="3" class="empty">Nenhum.</td></tr>{% endfor %}</tbody></table>
+{% for x in snap.c2_lines %}{% if x.manual %}<p><small>Comissão 2 lançada pelas sócias: {{ x.username|default:x.tiktok_id }} · {{ x.value|brl }} · {{ x.manual }}</small></p>{% endif %}{% endfor %}
+</section>
+</div>
+{% if snap.c3_lines %}<section class="card table-wrap"><h2>Graduação (comissão 3)</h2>
+<table class="t"><thead><tr><th>Criador</th><th>Diamantes no mês</th><th>Valor</th></tr></thead><tbody>
+{% for x in snap.c3_lines %}<tr><td>{{ x.username|default:x.tiktok_id }}{% if x.manual %} <small class="muted">· {{ x.manual }}</small>{% endif %}</td><td class="num">{{ x.diamonds|intbr }}</td><td class="num">{{ x.value|brl }}</td></tr>{% endfor %}
+</tbody></table></section>{% endif %}
+{% for n in snap.notes %}<p><small class="muted">{{ n }}</small></p>{% endfor %}
+{% for x in snap.excluded %}<p><span class="pill gray">excluído</span> <small><b>{{ x.username|default:x.tiktok_id }}</b> saiu da {{ x.label }} neste mês: {{ x.reason }}</small></p>{% endfor %}
+
+{% if draft %}
+<section class="card"><h2>Ajustes das sócias</h2>
+  {% for a in adjustments %}<form method="post" class="row" style="gap:8px;margin-bottom:4px">{% csrf_token %}<input type="hidden" name="a" value="tirar_ajuste"><input type="hidden" name="ajuste" value="{{ a.pk }}">
+    <span style="flex:1"><b>{{ a.get_kind_display }}</b>: {% if a.kind == "percentual" %}{{ a.percent }}%{% elif a.kind == "valor" %}{{ a.value|brl }}{% else %}{{ a.username|default:a.tiktok_id }}{% if a.value %} · {{ a.value|brl }}{% endif %}{% endif %} · {{ a.reason }}</span>
+    <button class="btn btn-sm">Tirar</button></form>{% empty %}<p class="empty">Nenhum ajuste neste mês.</p>{% endfor %}
+  <form method="post" class="filters" style="margin-top:8px">{% csrf_token %}<input type="hidden" name="a" value="ajuste">
+    <select name="tipo">{% for k, label in adjustment_kinds %}<option value="{{ k }}">{{ label }}</option>{% endfor %}</select>
+    <input type="text" name="valor" placeholder="Valor (ex.: 40.00 ou -10.00)" inputmode="decimal" style="width:170px">
+    <input type="text" name="percentual" placeholder="Percentual (ex.: 15)" inputmode="decimal" style="width:150px">
+    <input type="text" name="creator_id" placeholder="ID do criador (comissão manual)" inputmode="numeric" style="width:220px">
+    <input type="text" name="usuario" placeholder="@ do criador" style="width:150px">
+    <input type="text" name="motivo" placeholder="Motivo (sai no demonstrativo)" required maxlength="300" style="min-width:260px;flex:1">
+    <button class="btn btn-purple">Lançar ajuste</button>
+  </form>
+  <p><small class="muted">Comissão 2 ou 3 manual: com o @ ou o ID do criador, entra na lista de já pagos (ninguém recebe duas vezes). Valor vazio = o valor da regra. Ex.: a transição de dezembro de 2026 (criadores qualificados na avaliação de novembro e não pagos pela regra antiga). <b>Excluir</b>: o criador sai daquela comissão só neste mês, com o motivo no demonstrativo (ex.: os 80 mil foram completados pela agência, não pelo criador). Se ele fizer o marco sozinho num mês seguinte dentro da janela, a comissão volta a aparecer.</small></p>
+</section>
+{% elif state == "fechado" %}
+<section class="card"><h2>Registrar o pagamento</h2>
+  <form method="post" class="filters">{% csrf_token %}<input type="hidden" name="a" value="pago">
+    <label>Pago em <input type="date" name="pago_em" value="{{ today }}" required></label>
+    <input type="text" name="documento" placeholder="{% if snap.kind == 'rpa' %}RPA nº{% else %}NF nº{% endif %}" maxlength="120">
+    <button class="btn btn-purple">Marcar como pago</button>
+  </form>
+</section>
+{% endif %}
+{% endblock %}
