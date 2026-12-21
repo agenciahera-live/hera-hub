@@ -2,6 +2,7 @@ dj-database-url==3.1.2
 Django==5.1.15
 django-allauth[socialaccount]==65.19.5
 gunicorn==26.2.0
+Markdown==3.7
 openpyxl==3.1.5
 Pillow==11.3.0
 psycopg[binary]==3.3.6

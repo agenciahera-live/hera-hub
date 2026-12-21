@@ -1,0 +1,66 @@
+{% extends "gestao/base.html" %}{% load hera %}
+{% block title %}Meu painel · Hera{% endblock %}
+{% block content %}
+<div class="row between page-head" style="flex-wrap:wrap">
+  <div><h1>Meu painel</h1>
+    <p class="page-sub">Os seus números de {{ p.month|date:"F/Y"|lower }}, pelos dados do Backstage: conta para você quem recebeu o convite pelo seu e-mail de agente.</p></div>
+  <form method="get" class="row" style="gap:6px"><select name="mes" onchange="this.form.submit()">{% for m in months %}<option value="{{ m|date:'Y-m' }}" {% if m == p.month %}selected{% endif %}>{{ m|date:"F/Y"|capfirst }}</option>{% endfor %}</select></form>
+</div>
+
+{% if not p.has_contract %}
+<section class="card"><p class="empty">O seu painel aparece quando a Hera terminar o seu cadastro de remuneração.</p></section>
+{% else %}
+{% with s=p.s %}
+<div class="kpis">
+  <div class="kpi"><b class="num">{{ s.entered }}</b><span>recrutas que entraram no mês</span></div>
+  <div class="kpi"><b class="num">{{ s.c1_n }}</b><span>com a 1ª LIVE no mês</span></div>
+  <div class="kpi"><b class="num">{{ p.qualified_n }}</b><span>qualificados (avaliados no mês)</span></div>
+  <div class="kpi"><b class="num">{{ p.graduated_n }}</b><span>graduações no mês</span></div>
+</div>
+
+<section class="card">
+  <h2>Remuneração de {{ p.month|date:"F"|lower }}</h2>
+  {% if p.open %}
+    <p style="margin:0 0 6px">Prévia: <b>{{ s.gross|brl }}</b> brutos (fixo {{ s.fixed|brl }} + comissão 1 {{ s.c1|brl }} + comissão 2 {{ s.c2|brl }} + comissão 3 {{ s.c3|brl }}{% if s.adjustments %} + ajustes{% endif %}).</p>
+    {% if p.band %}<p style="margin:0 0 6px">Comissão 1: {{ s.c1_n }} criador{{ s.c1_n|pluralize:"es" }} com a 1ª LIVE no mês, {{ p.band }}</p>{% endif %}
+    <p><small class="muted">É uma estimativa, que muda a cada envio dos dados do Backstage. O valor final sai na conferência da Hera, a partir do dia 2 do mês seguinte; o pagamento é até o dia 20.</small></p>
+  {% elif p.closed %}
+    <p style="margin:0">Conferido pela Hera. O demonstrativo está abaixo, em “Meus demonstrativos”.</p>
+  {% else %}
+    <p style="margin:0">Em conferência pela Hera. O demonstrativo aparece aqui depois da conferência.</p>
+  {% endif %}
+</section>
+
+<section class="card table-wrap">
+  <h2>Recrutas de {{ p.month|date:"F/Y"|lower }} <span class="pill">{{ p.recruits|length }}</span></h2>
+  <table class="t"><thead><tr><th>Criador</th><th>Entrada (UTC)</th><th>1ª LIVE no mês</th><th>LIVEs</th><th>Dias válidos</th><th>Graduou</th></tr></thead><tbody>
+  {% for r in p.recruits %}<tr><td>{{ r.username }}</td><td>{{ r.joined|date:"d/m/Y" }}</td><td>{% if r.first_live %}Sim{% else %}Ainda não{% endif %}</td><td class="num">{{ r.lives }}</td><td class="num">{{ r.valid_days }}</td><td>{% if r.c3 %}<b>Sim</b>{% else %}Não{% endif %}</td></tr>
+  {% empty %}<tr><td colspan="6" class="empty">Nenhum recruta seu entrou neste mês (ou os dados do Backstage ainda não chegaram).</td></tr>{% endfor %}
+  </tbody></table>
+  {% for n in s.notes %}<p><small class="muted">{{ n }}</small></p>{% endfor %}
+</section>
+{% endwith %}
+
+{% with me=p.me st=p.settings %}{% if me %}
+<section class="card table-wrap"><h2>Os seus números e as referências do Manual</h2>
+<table class="t"><thead><tr><th>Indicador</th><th>Você, no mês</th><th>Referência</th></tr></thead><tbody>
+  <tr><td>Leads registrados por semana</td><td class="num">{{ me.leads_week }}</td><td class="num">{{ st.perf_leads_week_ref }} ou mais</td></tr>
+  <tr><td>Leads que viraram recruta (em até {{ st.perf_conversion_window_days }} dias)</td><td class="num">{% if me.conversion is None %}—{% else %}{{ me.conversion }}%{% endif %}</td><td class="num">{{ st.perf_conversion_ref }}% ou mais</td></tr>
+  <tr><td>1ª LIVE em até 3 dias da entrada</td><td class="num">{% if me.first_live_3d.pct is None %}—{% else %}{{ me.first_live_3d.pct }}%{% endif %}</td><td class="num">{{ st.perf_first_live_3d_ref }}% ou mais</td></tr>
+  <tr><td>Qualificados em 14 dias (Backstage)</td><td class="num">{% if me.qualified.pct is None %}—{% else %}{{ me.qualified.pct }}%{% endif %}</td><td class="num">{{ st.perf_qualified_ref }}% ou mais</td></tr>
+</tbody></table>
+<p><small class="muted">Referências do Manual do Recrutador, para acompanhar o próprio resultado. A organização do seu tempo e dos seus canais é sua.</small></p></section>
+{% endif %}{% endwith %}
+{% endif %}
+
+<section class="card"><h2>Os seus leads agora</h2>
+  <p style="margin:0">{{ p.leads.novos }} novo{{ p.leads.novos|pluralize }} · {{ p.leads.hoje }} com próximo contato para hoje · {{ p.leads.perto }} perto de ficar{{ p.leads.perto|pluralize:"em" }} livre{{ p.leads.perto|pluralize }} · <a href="{% url 'g_leads' %}">Abrir Meus leads</a></p>
+</section>
+
+<section class="card table-wrap" id="demonstrativos"><h2>Meus demonstrativos</h2>
+<table class="t"><thead><tr><th>Mês</th><th>Situação</th><th>Valor</th><th></th></tr></thead><tbody>
+{% for c in p.statements %}<tr><td>{{ c.month|date:"F/Y"|capfirst }}</td><td>{% if c.state == "pago" %}Pago{% if c.paid_on %} em {{ c.paid_on|date:"d/m/Y" }}{% endif %}{% else %}Conferido, pagamento até o dia 20{% endif %}</td>
+  <td class="num">{{ c.net|brl }}</td><td><a class="btn btn-sm btn-purple" href="{% url 'g_my_statement_pdf' c.month|date:'Y-m' %}">Baixar PDF</a></td></tr>
+{% empty %}<tr><td colspan="4" class="empty">Nenhum demonstrativo ainda. Ele aparece depois da conferência da Hera, a partir do dia 2 do mês seguinte.</td></tr>{% endfor %}
+</tbody></table></section>
+{% endblock %}

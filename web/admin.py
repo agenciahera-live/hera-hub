@@ -4,7 +4,7 @@ from django.contrib import admin
 
 from core.access import get_agency
 from core.models import Agency, AgencySettings, AuditLog, Membership, PartnerGroup
-from crm.models import (AboutQuestion, CommissionRule, Lead, LeadChannel, LeadInvite, OnboardingItem, PaidBeforeApp,
+from crm.models import (AboutQuestion, CommissionRule, Lead, LeadChannel, LeadInvite, LibraryMaterial, OnboardingItem, PaidBeforeApp,
                         RecruiterAgent, RecruiterContract, ReferralBand, TaxYear)
 from data.models import GroupRule, ImportTemplate, TierRule
 from engage import models as M
@@ -462,6 +462,38 @@ class PaidBeforeAppAdmin(AgencyScopedAdmin):
     def save_model(self, request, obj, form, change):
         obj.tiktok_id = form.cleaned_data.get("tiktok_id") or obj.tiktok_id
         obj.username = form.cleaned_data.get("username") or obj.username
+        super().save_model(request, obj, form, change)
+
+
+class LibraryMaterialForm(forms.ModelForm):
+    new_version = forms.BooleanField(
+        label="Publicar como versão nova", required=False,
+        help_text="Marque quando a mudança for importante: a versão sobe, a data vira a de hoje e as recrutadoras veem "
+                  "“versão nova” até abrir. Para corrigir uma vírgula, deixe desmarcado.")
+
+    class Meta:
+        model = LibraryMaterial
+        fields = ("title", "description", "body", "order", "archived")
+        widgets = {"body": forms.Textarea(attrs={"rows": 30, "style": "width:100%;font-family:monospace"})}
+
+
+@admin.register(LibraryMaterial)
+class LibraryMaterialAdmin(AgencyScopedAdmin):
+    """Materiais das recrutadoras (etapa 5, 21/12/2026): texto simples, formatado na tela delas. Confidenciais:
+    só quem está logada vê; sem link público e sem download."""
+
+    form = LibraryMaterialForm
+    list_display = ("title", "version", "version_date", "archived", "order")
+    list_editable = ("archived", "order")
+
+    def save_model(self, request, obj, form, change):
+        from django.utils import timezone
+
+        if not change:
+            obj.created_by = request.user
+        elif form.cleaned_data.get("new_version"):
+            obj.version += 1
+            obj.version_date = timezone.localdate()
         super().save_model(request, obj, form, change)
 
 

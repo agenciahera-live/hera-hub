@@ -314,7 +314,7 @@ class FechamentoTests(TestCase):
         tela = Client()
         # antes do OK: a recrutadora não vê; a sócia vê a prévia
         tela.force_login(self.fer)
-        self.assertNotContains(tela.get("/gestao/meus-demonstrativos/"), "Baixar PDF")
+        self.assertNotContains(tela.get("/gestao/meu-painel/?mes=2026-10"), "Baixar PDF")
         self.assertEqual(tela.get("/gestao/meus-demonstrativos/2026-10/pdf/").status_code, 404)
         tela.force_login(self.admin)
         r = tela.get(f"/gestao/fechamento/{self.fer.pk}/2026-10/")
@@ -325,7 +325,7 @@ class FechamentoTests(TestCase):
         tela.post(f"/gestao/fechamento/{self.fer.pk}/2026-10/", {"a": "ok"})
         # depois do OK: a Fernanda baixa o dela; a Adrielly não vê o da Fernanda
         tela.force_login(self.fer)
-        self.assertContains(tela.get("/gestao/meus-demonstrativos/"), "Baixar PDF")
+        self.assertContains(tela.get("/gestao/meu-painel/?mes=2026-10"), "Baixar PDF")
         r = tela.get("/gestao/meus-demonstrativos/2026-10/pdf/")
         self.assertEqual((r.status_code, r.content[:4]), (200, b"%PDF"))
         self.assertIn("Fechamento_Fernanda_Teste_Out-2026.pdf", r["Content-Disposition"])

@@ -20,6 +20,9 @@ def hera_context(request):
         from crm.leads import new_count
 
         ctx["hera_new_leads"] = new_count(user, ctx["agency"])
+        from crm.library import unread_count  # biblioteca (etapa 5, 21/12/2026): materiais com versão nova
+
+        ctx["hera_new_materials"] = unread_count(user, ctx["agency"])
     if "admin" in roles and ctx["agency"] is not None:  # seção 4 dos leads: pedidos de convite que ninguém marcou como enviado
         from crm.invites import pending_count
 

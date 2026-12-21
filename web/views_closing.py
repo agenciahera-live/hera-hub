@@ -158,8 +158,8 @@ def closing_csv(request, pk, mes):
 # ================================================================== recrutadora
 @staff_required(Role.RECRUTADORA)
 def my_statements(request):
-    rows = CL.my_statements(request.user, request.agency)
-    return render(request, "gestao/my_statements.html", {"nav": "my_statements", "rows": rows, "labels": CL.STATE_LABEL})
+    """Os demonstrativos ficam dentro do Meu painel (etapa 5, 21/12/2026)."""
+    return redirect("g_my_panel")
 
 
 @staff_required(Role.RECRUTADORA)
@@ -212,3 +212,45 @@ def _perf_period(request):
     except ValueError:
         start, end = today.replace(day=1), today
     return (start, end) if start <= end else (end, start)
+
+
+# ================================================================== Meu painel e biblioteca (etapa 5, 21/12/2026)
+@staff_required(Role.RECRUTADORA)
+def my_panel(request):
+    from crm import my_panel as MP
+
+    months = MP.months_for(request.user, request.agency)
+    month = months[0]
+    if request.GET.get("mes"):
+        try:
+            asked = dt.date.fromisoformat(request.GET["mes"] + "-01")
+        except ValueError:
+            asked = None
+        month = asked if asked in months else month
+    data = MP.build(request.user, request.agency, month)
+    return render(request, "gestao/my_panel.html", {"nav": "my_panel", "p": data, "months": months, "labels": CL.STATE_LABEL})
+
+
+@staff_required(Role.RECRUTADORA, Role.ADMIN)
+def library(request):
+    from crm import library as LB
+
+    return render(request, "gestao/library.html", {"nav": "library", "items": LB.materials(request.user, request.agency),
+                                                   "is_admin": Role.ADMIN in request.roles})
+
+
+@staff_required(Role.RECRUTADORA, Role.ADMIN)
+def library_item(request, pk):
+    from crm import library as LB
+    from crm.models import LibraryMaterial
+
+    m = LibraryMaterial.objects.filter(agency=request.agency, pk=pk, archived=False).first()
+    if m is None:
+        raise Http404
+    if Role.RECRUTADORA in request.roles:
+        LB.mark_read(request.user, m)
+    resp = render(request, "gestao/library_item.html", {"nav": "library", "m": m, "html": LB.render(m.body),
+                                                         "is_admin": Role.ADMIN in request.roles})
+    resp["X-Robots-Tag"] = "noindex, nofollow"  # confidencial: fora de buscadores
+    resp["Cache-Control"] = "private, no-store"
+    return resp

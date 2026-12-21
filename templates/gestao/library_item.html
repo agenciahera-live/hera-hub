@@ -1,0 +1,39 @@
+{% extends "gestao/base.html" %}
+{% block title %}{{ m.title }} · Materiais · Hera{% endblock %}
+{% block content %}
+<style>
+  .doc { max-width: 860px; line-height: 1.6; }
+  .doc h1 { font-size: 1.6rem; margin: 0 0 .4rem; }
+  .doc h2 { font-size: 1.25rem; margin: 1.6rem 0 .5rem; padding-bottom: .3rem; border-bottom: 2px solid rgba(143, 101, 25, .25); }
+  .doc h3 { font-size: 1.05rem; margin: 1.3rem 0 .4rem; }
+  .doc p, .doc li { font-size: .97rem; }
+  .doc ul, .doc ol { padding-left: 1.3rem; }
+  .doc table { width: 100%; border-collapse: collapse; margin: .6rem 0 1rem; font-size: .93rem; }
+  .doc th { text-align: left; background: rgba(143, 101, 25, .10); padding: .5rem .6rem; }
+  .doc td { padding: .5rem .6rem; border-bottom: 1px solid rgba(85, 58, 45, .12); vertical-align: top; }
+  .doc blockquote { position: relative; margin: .7rem 0 1rem; padding: .8rem 1rem .8rem 1rem; background: #fffaf1;
+                    border-left: 4px solid #ef4f9b; border-radius: 10px; box-shadow: 0 1px 0 rgba(85, 58, 45, .06); }
+  .doc blockquote p { margin: 0; padding-right: 5.5rem; }
+  .doc .copy { position: absolute; top: .6rem; right: .6rem; }
+  .doc code { background: rgba(143, 101, 25, .10); padding: 0 .25rem; border-radius: 4px; }
+  .doc hr { border: 0; border-top: 1px solid rgba(85, 58, 45, .15); margin: 1.4rem 0; }
+</style>
+<div class="row between page-head" style="flex-wrap:wrap">
+  <div><p class="page-sub" style="margin:0"><a href="{% url 'g_library' %}">← Materiais</a> · versão {{ m.version }} de {{ m.version_date|date:"d/m/Y" }}</p></div>
+  {% if is_admin %}<a class="btn btn-sm" href="/gestao/admin/crm/librarymaterial/{{ m.pk }}/change/">Editar (Configurações)</a>{% endif %}
+</div>
+<article class="card doc" id="doc">{{ html|safe }}</article>
+<p><small class="muted">Material da Hera, confidencial (contrato de prestação de serviços): uso só para o trabalho de recrutamento.</small></p>
+<script>
+  // botão "Copiar" em cada mensagem (as citações com >), para colar no WhatsApp
+  document.querySelectorAll('#doc blockquote').forEach(function (q) {
+    var text = q.innerText.trim();  // a mensagem, antes de pôr o botão
+    var b = document.createElement('button');
+    b.type = 'button'; b.className = 'btn btn-sm copy'; b.textContent = 'Copiar';
+    b.addEventListener('click', function () {
+      navigator.clipboard.writeText(text).then(function () { b.textContent = 'Copiado ✓'; setTimeout(function () { b.textContent = 'Copiar'; }, 1500); });
+    });
+    q.appendChild(b);
+  });
+</script>
+{% endblock %}

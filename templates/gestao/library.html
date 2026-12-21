@@ -1,0 +1,16 @@
+{% extends "gestao/base.html" %}
+{% block title %}Materiais · Hera{% endblock %}
+{% block content %}
+<div class="row between page-head" style="flex-wrap:wrap">
+  <div><h1>Materiais</h1>
+    <p class="page-sub">Materiais de apoio da Hera para o recrutamento. São confidenciais: ficam só aqui, para quem está logada.</p></div>
+  {% if is_admin %}<a class="btn btn-sm btn-purple" href="/gestao/admin/crm/librarymaterial/">Cadastrar e editar (Configurações)</a>{% endif %}
+</div>
+{% for m in items %}
+<a class="card" href="{% url 'g_library_item' m.pk %}" style="display:block;text-decoration:none;color:inherit">
+  <h2 style="margin:0">{{ m.title }}{% if m.is_new and not is_admin %} <span class="pill pink">versão nova</span>{% endif %}</h2>
+  {% if m.description %}<p style="margin:6px 0 0">{{ m.description }}</p>{% endif %}
+  <p style="margin:6px 0 0"><small class="muted">Versão {{ m.version }} · {{ m.version_date|date:"d/m/Y" }}</small></p>
+</a>
+{% empty %}<section class="card"><p class="empty">Nenhum material ainda.</p></section>{% endfor %}
+{% endblock %}

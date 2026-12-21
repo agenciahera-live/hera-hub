@@ -1490,3 +1490,43 @@ class PaidBeforeApp(models.Model):
 
     def __str__(self):
         return f"{self.username} ({self.get_kind_display()})"
+
+
+# ------------------------------------------------------------------ biblioteca das recrutadoras (etapa 5, 21/12/2026)
+# Materiais da Hera para quem presta serviço de recrutamento: as sócias cadastram, as recrutadoras leem a versão
+# vigente (aviso de versão nova). Confidenciais pelos contratos: sem link público e sem download. Regras em
+# crm/library.py; RLS em web/migrations/0033.
+class LibraryMaterial(models.Model):
+    agency = models.ForeignKey(Agency, on_delete=models.CASCADE)
+    title = models.CharField("título", max_length=160)
+    description = models.CharField("descrição", max_length=300, blank=True)
+    body = models.TextField("texto", help_text="Texto simples. Para formatar: # Título, ## Subtítulo, **negrito**, "
+                                               "- item de lista, > mensagem (fica em destaque) e tabelas com | coluna | coluna |.")
+    version = models.PositiveIntegerField("versão", default=1)
+    version_date = models.DateField("data da versão", default=timezone.localdate)
+    archived = models.BooleanField("arquivado", default=False, help_text="Arquivado some para as recrutadoras.")
+    order = models.PositiveSmallIntegerField("ordem", default=0)
+    created_by = models.ForeignKey(User, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["order", "title"]
+        verbose_name = "material das recrutadoras"
+        verbose_name_plural = "materiais das recrutadoras"
+
+    def __str__(self):
+        return self.title
+
+
+class MaterialRead(models.Model):
+    """Qual versão de cada material a recrutadora já abriu (para o aviso de versão nova)."""
+
+    agency = models.ForeignKey(Agency, on_delete=models.CASCADE)
+    material = models.ForeignKey(LibraryMaterial, on_delete=models.CASCADE, related_name="reads")
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="+")
+    version = models.PositiveIntegerField(default=1)
+    read_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        unique_together = [("material", "user")]
