@@ -433,6 +433,17 @@ table.queue tr.prio-3 .q-tag { background: #e6d9fb; color: #6b45b8; }
 .g-side nav a:hover { background: rgba(233,211,161,.4); color: var(--brown); }
 .g-side nav a.on { background: #e9d3a1; color: var(--brown); font-weight: 600; }
 .g-side .who { color: var(--muted); font-size: .78rem; margin-top: 24px; }
+/* menu por pastas (22/12/2026): painéis em destaque no topo; pastas que abrem ao clicar */
+.g-side nav.g-folders a.g-hl { font-weight: 600; border: 1px solid #e9d3a1; margin-bottom: 6px; }
+.g-side nav.g-folders > a.g-hl + details, .g-side nav.g-folders > a.g-hl + a:not(.g-hl) { margin-top: 10px; }
+.g-side .g-group summary { cursor: pointer; list-style: none; padding: 7px 14px; border-radius: 12px; font-weight: 600; font-size: .92rem; color: var(--brown); }
+.g-side .g-group summary::-webkit-details-marker { display: none; }
+.g-side .g-group summary::before { content: "▸"; display: inline-block; width: 14px; color: #9a6b3f; transition: transform .15s; }
+.g-side .g-group[open] summary::before { transform: rotate(90deg); }
+.g-side .g-group summary:hover { background: rgba(233,211,161,.4); }
+.g-side .g-group > a { padding-left: 30px; font-size: .88rem; }
+.g-side .g-group[open] { margin-bottom: 4px; }
+@media (max-width: 899px) { .g-side nav.g-folders { display: block; } .g-side nav.g-folders a { white-space: normal; } }
 @media (min-width: 900px) {
   .g-layout { grid-template-columns: 236px 1fr; }
   .g-side { margin: 18px 0 18px 18px; height: calc(100vh - 36px); top: 18px; border-radius: 28px; padding: 22px 18px; }

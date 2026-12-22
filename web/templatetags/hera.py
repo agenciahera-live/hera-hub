@@ -87,6 +87,22 @@ def get(d, k):
         return None
 
 
+# Menu da gestão por pastas (22/12/2026): de que pasta é cada página, para a pasta da página aberta já vir aberta.
+NAV_GROUPS = {
+    "recrut": {"leads", "lead_new", "leads_free", "leads_panel", "lead_invites", "recruits", "referrals",
+               "performance", "closings", "library", "my_panel"},
+    "criadores": {"creators", "onb", "grad", "1a1", "msgs", "tickets"},
+    "campanhas": {"camp", "battles", "awards", "conquistas"},
+    "formacao": {"extras", "content"},
+    "admin": {"port", "import", "teste", "marca"},
+}
+
+
+@register.filter
+def nav_group(nav):
+    return next((g for g, navs in NAV_GROUPS.items() if nav in navs), "")
+
+
 @register.filter
 def source_label(v):
     return {"tiktok": "TikTok", "padrao": "padrão Hera"}.get(v, v)

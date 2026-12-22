@@ -64,8 +64,10 @@ def streamer_required(view):
 
 @login_required
 def root(request):
-    if not Creator.objects.filter(user=request.user).exists() and staff_roles(request.user):
-        return redirect("g_dashboard")
+    roles = staff_roles(request.user)
+    if not Creator.objects.filter(user=request.user).exists() and roles:
+        # as sócias entram direto no Painel das sócias, o espaço de trabalho delas (22/12/2026); a gestão, no Painel de Gestão
+        return redirect("g_panel" if "admin" in roles else "g_dashboard")
     return home(request)
 
 
