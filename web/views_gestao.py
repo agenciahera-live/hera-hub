@@ -1759,8 +1759,8 @@ def campaigns(request):
         _campaign_edit(request)
         return redirect(reverse("g_campaigns") + (f"#c{request.POST.get('id')}" if request.POST.get("id") else ""))
     items = M.Campaign.objects.filter(agency=request.agency, end__gte=today - dt.timedelta(days=30))
-    if request.partner_only:
-        items = items.filter(read_at__isnull=False)
+    if request.partner_only:  # só as do TikTok: as Campanhas da Agência são internas da Hera
+        items = items.filter(read_at__isnull=False).exclude(backstage_tab="agencia")
     items = list(items.order_by("end", "name"))
     mine = set(scoped_creators(request.user).values_list("pk", flat=True))
     by_camp = {}
@@ -1777,20 +1777,29 @@ def campaigns(request):
         if c.active and not c.do_not_offer and not c.blocked:
             covered |= set(int(t) for t in c.audience_tiers) if c.audience_tiers else set(range(1, 11))
     last_read = max((c.read_at for c in read), default=None)
-    # visual do Canva (só apresentação): a campanha interna ativa vira a caixinha do topo; as relâmpago ficam ao lado
-    internal = [c for c in others if c.source == "interna" and c.active]
+    # Campanhas da Agência (22/12/2026): as lidas da aba "Campanhas dirigidas pela Agência" ficam numa tabela própria
+    read_agency = [c for c in read if c.backstage_tab == "agencia"]
+    read_tiktok = [c for c in read if c.backstage_tab != "agencia"]
+    # visual do Canva (só apresentação): a campanha interna ativa vira a caixinha do topo (a Campanha da Agência lida do
+    # Backstage primeiro, depois a cadastrada no app); as relâmpago ficam ao lado
+    internal = [c for c in read_agency if c.active and not c.do_not_offer] + [c for c in others if c.source == "interna" and c.active]
     flash = [c for c in others if c.source == "relampago" and c.active]
-    for c in internal:
+    for c in internal[:1]:
         c.days_total = (c.end - c.start).days + 1
         c.days_gone = min(max((today - c.start).days + 1, 0), c.days_total)
         c.days_pct = c.days_gone / c.days_total if c.days_total else 0
-        c.participants_total = M.CampaignParticipant.objects.filter(campaign=c).count()
+        c.participants_total = (c.participants_n if c.read_at and c.participants_n is not None
+                                else M.CampaignParticipant.objects.filter(campaign=c).count())
     from engage.campaigns import NEAR_PRIZE_POSITIONS, follow_lists
 
+    lists = follow_lists(request.agency, mine, today)
+    if request.partner_only:
+        lists = {k: [r for r in v if r["c"].backstage_tab != "agencia"] for k, v in lists.items()}
     return render(request, "gestao/campaigns.html", {
-        "nav": "camp", "read": read, "others": others, "internal": internal, "flash": flash, "today": today, "can_edit": can_edit, "last_read": last_read,
+        "nav": "camp", "read": read, "read_agency": read_agency, "read_tiktok": read_tiktok, "others": others, "internal": internal,
+        "flash": flash, "today": today, "can_edit": can_edit, "last_read": last_read,
         "mechanics": M.Campaign.MECHANICS, "uncovered": [t for t in range(1, 11) if t not in covered],
-        "lists": follow_lists(request.agency, mine, today),
+        "lists": lists,
         "follow_titles": [("inscricao", "Pode se inscrever e não se inscreveu", "Envie o link e o resumo da regra antes de a campanha fechar."),
                           ("premio", "Perto de prêmio", f"Na faixa premiada ou até {NEAR_PRIZE_POSITIONS} posições depois dela."),
                           ("queda", "Pode perder posição", "Caiu na classificação desde a leitura do dia anterior. Avise sem citar quem passou.")]})
@@ -1799,7 +1808,7 @@ def campaigns(request):
 @staff_required(partner=True)
 def campaign_detail(request, pk):
     camp = get_object_or_404(M.Campaign, pk=pk, agency=request.agency)
-    if request.partner_only and not camp.read_at:  # gestora parceira: só as campanhas do TikTok (3A)
+    if request.partner_only and (not camp.read_at or camp.backstage_tab == "agencia"):  # gestora parceira: só as do TikTok (3A)
         raise Http404
     visible = set(scoped_creators(request.user).values_list("pk", flat=True))
     rows = [s for s in camp.standings.all() if s.creator_id_ref in visible]

@@ -232,7 +232,9 @@ class CampanhasTests(TestCase):
     def test_criador_ve_so_as_de_foco_em_que_participa(self):
         self._enviar(self._leitura())
         self.client.force_login(self.ua)
-        self.assertContains(self.client.get(reverse("campaigns")), "Nenhuma campanha para você agora")  # nada é foco ainda
+        tela = self.client.get(reverse("campaigns"))
+        self.assertNotContains(tela, "Duelo Teste")  # a do TikTok ainda não é foco
+        self.assertContains(tela, "Constância Teste")  # a Campanha da Agência já entra com foco (22/12/2026)
         self._foco("Duelo Teste", "Constância Teste")
         tela = self.client.get(reverse("campaigns"))
         for trecho in ["Duelo Teste", "Inscrição feita", "Constância Teste", "Valendo agora", "https://www.tiktok.com/t/ZTeste01/",
@@ -253,6 +255,49 @@ class CampanhasTests(TestCase):
             Campaign.objects.filter(name="Duelo Teste").update(do_not_offer=True)
         self.client.force_login(self.ua)
         self.assertNotContains(self.client.get(reverse("campaigns")), "Duelo Teste")
+
+    # ------------------------------------------------------------ Campanhas da Agência (pedido de 22/12/2026)
+    def test_campanha_da_agencia_entra_com_foco_e_o_criador_ve_que_e_da_hera(self):
+        d = lambda n: (self.hoje + dt.timedelta(days=n)).isoformat()  # noqa: E731
+        self._enviar(self._leitura())
+        # encerrada, com os detalhes e os criadores lidos em "Informações da campanha"
+        r = self._enviar({"campanhas": [{"id": "88001", "nome": "Novatos Teste", "aba": "agencia", "inicio": d(-20), "fim": d(-3),
+                                         "tipo": "missao", "participantes": 2, "resumo": "Abra LIVE nos primeiros dias.",
+                                         "premios": "Diamantes na LIVE", "mecanica": "horas", "premia_ate": 3}],
+                          "criadores": [{"usuario": "@batalhador.demo", "campanha": "88001", "situacao": "encerrada"},
+                                        {"usuario": "@constante.demo", "campanha": "88001", "situacao": "encerrada"}]})
+        self.assertEqual(r.status_code, 200, r.content)
+        novatos, const, duelo = self._camp("Novatos Teste"), self._camp("Constância Teste"), self._camp("Duelo Teste")
+        self.assertEqual((novatos.featured, novatos.approval, novatos.is_hera, novatos.origin_label),
+                         (True, "", True, "Campanha da Hera"))
+        self.assertEqual((const.featured, duelo.featured, duelo.is_hera, duelo.origin_label), (True, False, False, "Campanha do TikTok"))
+        with system_context():
+            self.assertEqual(CampaignParticipant.objects.filter(campaign=novatos).count(), 2)
+        # a gestão tira do foco: a releitura não volta atrás
+        with system_context():
+            Campaign.objects.filter(pk=const.pk).update(featured=False)
+        self._enviar(self._leitura())
+        self.assertFalse(self._camp("Constância Teste").featured)
+        with system_context():
+            Campaign.objects.filter(pk=const.pk).update(featured=True)
+        self._aprovar("Duelo Teste")
+        with system_context():
+            Campaign.objects.filter(pk=duelo.pk).update(featured=True)
+        # o criador vê de onde vem cada campanha, inclusive na encerrada
+        self.client.force_login(self.ua)
+        tela = self.client.get(reverse("campaigns"))
+        texto = _texto(tela)
+        self.assertRegex(texto, r"Constância Teste .*💜 Campanha da Hera")
+        self.assertRegex(texto, r"Duelo Teste .*Campanha do TikTok")
+        self.assertRegex(texto, r"Encerradas .*Novatos Teste Campanha da Hera")
+        self.assertEqual(verificar_tom(texto), [])
+        self.assertRegex(_texto(self.client.get("/")), r"Campanha do momento .*(💜 Campanha da Hera|Campanha do TikTok)")
+        # a gestão vê a Campanha da Agência na tabela própria e na caixinha do topo
+        self.client.force_login(self.gx)
+        tela = self.client.get(reverse("g_campaigns"))
+        self.assertRegex(_texto(tela), r"Campanhas da Agência 2 .*Novatos Teste .*Constância Teste .*Campanhas do TikTok 1 .*Duelo Teste")
+        self.assertRegex(_texto(tela), r"Olha a novidade! Constância Teste")
+        self.assertContains(tela, "2 participaram")
 
     def test_campanha_do_momento_pelo_encaixe_e_pela_escolha_da_gestora(self):
         self._enviar(self._leitura())

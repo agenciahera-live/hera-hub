@@ -174,11 +174,17 @@ class GestoraParceiraTests(TestCase):
                                          end=hoje + dt.timedelta(days=5), read_at=timezone.now())
             interna = Campaign.objects.create(agency=self.ag, name="Interna Hera Demo", source="interna", start=hoje,
                                               end=hoje + dt.timedelta(days=5))
+            # Campanha da Agência lida do Backstage (22/12/2026): também é interna da Hera
+            agencia = Campaign.objects.create(agency=self.ag, name="Agencia Hera Demo", source="backstage", backstage_tab="agencia",
+                                              featured=True, start=hoje, end=hoje + dt.timedelta(days=5), read_at=timezone.now())
         self.client.force_login(self.pl)
         r = self.client.get(reverse("g_campaigns"))
         self.assertContains(r, "Campanha TikTok Demo")
         self.assertNotContains(r, "Interna Hera Demo")
+        self.assertNotContains(r, "Agencia Hera Demo")
+        self.assertNotContains(r, "Campanhas da Agência")
         self.assertEqual(self.client.get(reverse("g_campaign", args=[interna.pk])).status_code, 404)
+        self.assertEqual(self.client.get(reverse("g_campaign", args=[agencia.pk])).status_code, 404)
         self.assertEqual(self.client.post(reverse("g_campaigns"), {"id": tk.pk, "a": "focus"}).status_code, 403)
         self.assertEqual(self.client.post(reverse("g_campaign_decide"), {"id": tk.pk}).status_code, 403)
 

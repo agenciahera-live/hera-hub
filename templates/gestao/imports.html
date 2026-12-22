@@ -61,7 +61,14 @@ No Backstage, em Operações › Campanhas, leia sem mudar nada:
 3. Tabela de classificação de cada campanha aberta (filtro por gerente): para cada criador da Hera que aparece, a posição,
    os pontos e quantos pontos faltam para subir uma posição (pontos de quem está logo acima menos os dele). Vai na mesma
    linha do item 2. Não envie nome nem @ de criador de outra agência.
-4. Campanhas dirigidas pela Agência › Gestão da campanha: as campanhas da Hera, do mesmo jeito (use "aba": "agencia").
+4. Campanhas dirigidas pela Agência › Gestão da campanha: são as Campanhas da Agência (internas da Hera). TODO DIA, leia
+   todas as da lista, as abertas e as encerradas nos últimos 45 dias, com "aba": "agencia". Para cada uma, ENTRE em
+   "Informações da campanha" (não basta a lista) e leia: o nome, o período, o tipo, o nível recomendado, participantes,
+   diamantes, o link, as regras (resumo de 2 a 4 linhas, sem a palavra "meta"), os prêmios, a mecânica principal e até
+   que posição premia. Ainda dentro dela, leia a lista de criadores cadastrados: para cada um, o @ e a situação
+   (inscrito, em andamento; na campanha encerrada, "encerrada"). Se tiver tabela de classificação, a posição, os pontos
+   e os pontos para subir, como no item 3. Mande cada criador em "criadores", com "campanha" = o ID dela.
+   Sem a lista de criadores, a campanha não aparece para ninguém no app. Ela entra no app com foco e o selo "Campanha da Hera".
 Envie em JSON:
 Endereço: {{ api_campaigns_url }}
 curl.exe -sS -H "Authorization: Bearer {{ key_once }}" -H "Content-Type: application/json" --data-binary "@C:\caminho\campanhas.json" {{ api_campaigns_url }}

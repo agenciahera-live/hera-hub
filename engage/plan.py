@@ -179,7 +179,8 @@ def daily_reminders(agency, today=None):
         if plan.known_campaigns is not None and plan.remind_new_campaign:
             for item in visible:
                 if item["c"].pk not in plan.known_campaigns:
-                    sent += _send(c, f"Campanha nova para você: {item['c'].name} 🏆", "Já está em Campanhas, no app.",
+                    origem = "da Hera" if item["c"].is_hera else "do TikTok"  # a classificação vai junto (22/12/2026)
+                    sent += _send(c, f"Campanha nova {origem} para você: {item['c'].name} 🏆", "Já está em Campanhas, no app.",
                                   f"/campanhas/{item['c'].pk}/", today)
         if plan.known_campaigns != seen or plan.pk is None:
             plan.known_campaigns = seen

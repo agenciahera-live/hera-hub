@@ -11,8 +11,8 @@
         <p class="fun-hey">Hey<br>streamer<br>Hera</p>
         <p class="fun-sub">Olha a novidade!</p>
         <p class="fun-title">{{ c.name }}</p>
-        <p class="fun-sub"><small>{{ c.start|date:"d/m" }} a {{ c.end|date:"d/m" }} · {% if c.audience_tiers %}Níveis {{ c.audience_tiers|join:", " }}{% else %}todos os níveis{% endif %}{% if c.only_first_month %} · só novatos{% endif %}</small></p>
-        <div class="fun-actions"><a class="btn btn-sm" href="{% url 'g_campaign' c.pk %}">Ver regras e prêmios</a>{% if c.tiktok_url %}<a class="btn btn-sm btn-purple" href="{{ c.tiktok_url }}" target="_blank" rel="noopener">Abrir no TikTok</a>{% endif %}</div>
+        <p class="fun-sub"><small>{{ c.start|date:"d/m" }} a {{ c.end|date:"d/m" }} · {% if c.read_at %}Campanha da Agência{% if c.recommended_level %} · {{ c.recommended_level }}{% endif %}{% elif c.audience_tiers %}Níveis {{ c.audience_tiers|join:", " }}{% else %}todos os níveis{% endif %}{% if c.only_first_month %} · só novatos{% endif %}</small></p>
+        <div class="fun-actions"><a class="btn btn-sm" href="{% if c.read_at %}#c{{ c.pk }}{% else %}{% url 'g_campaign' c.pk %}{% endif %}">Ver regras e prêmios</a>{% if c.tiktok_url %}<a class="btn btn-sm btn-purple" href="{{ c.tiktok_url }}" target="_blank" rel="noopener">Abrir no TikTok</a>{% endif %}</div>
         <div class="fun-scroll"><i style="width:{{ c.days_pct|width }}"></i></div>
       </div>
     </section>
@@ -43,7 +43,7 @@
   {% endfor %}
     <section class="card">
       <h2>Campanhas oficiais do TikTok</h2>
-      <p><small>As campanhas do TikTok chegam sozinhas: o Claude lê no Backstage (Operações › Campanhas), junto com a leitura diária, as campanhas da plataforma e as dirigidas pela Agência, a situação de cada criador e o link de “Compartilhar”. <b>Não é preciso cadastrar aqui.</b>
+      <p><small>As campanhas do TikTok chegam sozinhas: o Claude lê no Backstage (Operações › Campanhas), junto com a leitura diária, as campanhas da plataforma e as dirigidas pela Agência, a situação de cada criador e o link de “Compartilhar”. <b>Não é preciso cadastrar aqui.</b>{% if not request.partner_only %} As dirigidas pela Agência ficam em <a href="#agencia">Campanhas da Agência</a>, já com foco, e não passam pela avaliação.{% endif %}
 As campanhas novas da plataforma passam antes por uma <b>avaliação</b>: da gestora, no Dashboard (quadro “Campanhas novas para avaliar”), ou de uma sócia, no Painel; vale quem avaliar primeiro. Depois, marque como <b>Foco</b> as que a Hera quer oferecer: elas aparecem no app só para quem se qualifica, está inscrito ou já participa. <b>Não oferecer</b> tira a campanha do app e da sugestão para todos. Na ficha de cada criador, dá para escolher a campanha do momento dele.</small></p>
       {% if last_read %}<p><small>Última leitura: {{ last_read|sp:"%d/%m %H:%M" }}. O Backstage avisa que os dados de campanha podem atrasar de 2 a 3 horas.</small></p>
       {% else %}<ul class="messages"><li>Nenhuma leitura de campanhas chegou ainda. Ela vem pela mesma porta da leitura diária (ver Importar dados → Leitura automática).</li></ul>{% endif %}
@@ -63,25 +63,17 @@ As campanhas novas da plataforma passam antes por uma <b>avaliação</b>: da ges
 </div>
 
 <h2 id="lidas">Lidas do Backstage <span class="pill">{{ read|length }}</span></h2>
+{% if not request.partner_only %}
+<h3 id="agencia">Campanhas da Agência <span class="pill">{{ read_agency|length }}</span></h3>
+<p><small>As campanhas internas da Hera, criadas no Backstage em “Campanhas dirigidas pela Agência” › Gestão da campanha. Chegam pela leitura com os detalhes e os criadores inscritos, já com <b>foco</b> ligado. No app, o criador vê o selo <b>“Campanha da Hera”</b>. Não é preciso cadastrar de novo aqui.</small></p>
 <div class="card table-wrap list-card"><table class="t"><thead><tr><th>Campanha</th><th>Período</th><th>Leitura</th><th>Sua carteira</th><th>No app</th></tr></thead><tbody>
-{% for c in read %}<tr id="c{{ c.pk }}"><td><b>{{ c.name }}</b>{% if c.waiting_approval %} <span class="pill pink">aguardando avaliação</span>{% elif c.approval == 'recusada' %} <span class="pill gray">não oferecer{% if c.approved_by %} ({{ c.approved_by.first_name|default:c.approved_by.email }}){% endif %}</span>{% elif c.featured %} <span class="pill gold">⭐ foco</span>{% elif c.do_not_offer %} <span class="pill gray">não oferecer</span>{% endif %}
-  <br><small>{{ c.get_backstage_tab_display|default:"Backstage" }}{% if c.tiktok_kind %} · {{ c.get_tiktok_kind_display }}{% endif %}{% if c.recommended_level %} · {{ c.recommended_level }}{% endif %}{% if c.mechanic %} · mecânica: {{ c.get_mechanic_display }}{% else %} · <span class="pill gold">sem mecânica</span>{% endif %}{% if c.prize_until %} · premia até o {{ c.prize_until }}º{% endif %}</small>
-  {% if c.what_to_do %}<br><small class="muted">🎯 {{ c.what_to_do|truncatechars:120 }}</small>{% endif %}</td>
-<td>{{ c.start|date:"d/m" }}–{{ c.end|date:"d/m" }} {% if c.active %}<span class="pill cyan">ativa</span>{% else %}<span class="pill gray">encerrada</span>{% endif %}</td>
-<td><small>{% if c.participants_n is not None %}{{ c.participants_n }}{% if c.eligible_n is not None %} / {{ c.eligible_n }}{% endif %} participantes{% endif %}{% if c.total_diamonds %}<br>{{ c.total_diamonds|intbr }} 💎{% endif %}</small></td>
-<td><small>{% if c.mine.qualifica %}{{ c.mine.qualifica }} pode{{ c.mine.qualifica|pluralize:"m" }} se inscrever<br>{% endif %}{% if c.mine.inscrito %}{{ c.mine.inscrito }} inscrito{{ c.mine.inscrito|pluralize }}<br>{% endif %}{% if c.mine.andamento %}{{ c.mine.andamento }} participando{% endif %}{% if not c.mine %}—{% endif %}</small></td>
-<td style="white-space:nowrap">{% if c.tiktok_url %}<a href="{{ c.tiktok_url }}" target="_blank" rel="noopener"><small>link ↗</small></a>{% else %}<span class="pill gold">sem link</span>{% endif %}
-  {% if c.blocked %}<br><small class="muted">{% if c.waiting_approval %}{% if can_edit %}<a href="{% url 'g_dashboard' %}#campanhas-novas">Avaliar no Dashboard</a> antes de virar foco.{% else %}Espera a avaliação da gestão.{% endif %}{% else %}Avaliada como “não oferecer”. Só as sócias reabrem, no Painel.{% endif %}</small>
-  {% elif can_edit %}<form method="post" style="display:inline">{% csrf_token %}<input type="hidden" name="id" value="{{ c.pk }}"><input type="hidden" name="a" value="focus"><button class="btn btn-sm {% if not c.featured %}btn-purple{% endif %}">{% if c.featured %}Tirar do foco{% else %}Foco{% endif %}</button></form>
-  <form method="post" style="display:inline">{% csrf_token %}<input type="hidden" name="id" value="{{ c.pk }}"><input type="hidden" name="a" value="do_not_offer"><button class="btn btn-sm">{% if c.do_not_offer %}Voltar a oferecer{% else %}Não oferecer{% endif %}</button></form>
-  <details style="white-space:normal;margin-top:6px"><summary><small>Conferir os dados</small></summary>
-    <form method="post" style="margin-top:6px;min-width:260px">{% csrf_token %}<input type="hidden" name="id" value="{{ c.pk }}"><input type="hidden" name="a" value="details">
-      <label>Mecânica principal</label><select name="mechanic"><option value="">—</option>{% for v, l in mechanics %}<option value="{{ v }}" {% if c.mechanic == v %}selected{% endif %}>{{ l }}</option>{% endfor %}</select>
-      <label>Premia até a posição</label><input type="number" name="prize_until" min="1" value="{{ c.prize_until|default_if_none:'' }}">
-      <label>O que fazer (resumo para o criador)</label><textarea name="what_to_do" rows="3">{{ c.what_to_do }}</textarea>
-      <label>Prêmios</label><textarea name="prizes" rows="2">{{ c.prizes }}</textarea>
-      <label>Link da campanha (Compartilhar › Link)</label><input type="url" name="tiktok_url" value="{{ c.tiktok_url }}" placeholder="https://www.tiktok.com/t/...">
-      <button class="btn btn-sm btn-purple" style="margin-top:6px">Salvar</button></form></details>{% endif %}</td></tr>
+{% for c in read_agency %}{% include "gestao/_campaign_read_row.html" %}
+{% empty %}<tr><td class="empty" colspan="5">Nenhuma Campanha da Agência lida ainda.</td></tr>{% endfor %}</tbody></table></div>
+{% endif %}
+<h3 id="tiktok">Campanhas do TikTok <span class="pill">{{ read_tiktok|length }}</span></h3>
+{% if not request.partner_only %}<p><small>As campanhas da plataforma. No app, o criador vê o selo <b>“Campanha do TikTok”</b>.</small></p>{% endif %}
+<div class="card table-wrap list-card"><table class="t"><thead><tr><th>Campanha</th><th>Período</th><th>Leitura</th><th>Sua carteira</th><th>No app</th></tr></thead><tbody>
+{% for c in read_tiktok %}{% include "gestao/_campaign_read_row.html" %}
 {% empty %}<tr><td class="empty" colspan="5">Nenhuma campanha lida ainda.</td></tr>{% endfor %}</tbody></table></div>
 
 {% if others %}

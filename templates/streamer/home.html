@@ -74,7 +74,7 @@
 <a class="tile" style="margin-bottom:10px" {% if c.tiktok_url %}href="{{ c.tiktok_url }}" target="_blank" rel="noopener"{% else %}href="{% url 'campaign' c.pk %}"{% endif %}>
   <div class="label">🏆 Campanha do momento <span class="pill gray" style="margin-left:auto">até {{ c.end|date:"d/m" }}</span></div>
   <div class="value" style="font-size:1.05rem">{{ c.name }}</div>
-  {% if campaign.status_label %}<div class="sub"><span class="pill cyan">{{ campaign.status_label }}</span></div>{% endif %}
+  <div class="sub">{% include "streamer/_campaign_origin.html" %}{% if campaign.status_label %} <span class="pill cyan">{{ campaign.status_label }}</span>{% endif %}</div>
   {% if c.what_to_do %}<div class="sub" style="color:var(--text)">{{ c.what_to_do|truncatechars:140 }}</div>{% endif %}
   {% if c.tiktok_url %}<div class="sub">abre no TikTok ↗</div>{% endif %}
 </a>

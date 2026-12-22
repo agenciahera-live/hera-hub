@@ -7,6 +7,8 @@ pela porta de importação (`receive_reading`). Ninguém cadastra campanha do Ti
 O que o criador vê: só as campanhas em que participa (situação "qualifica-se", "inscrito" ou "em andamento" na
 leitura; ou a inclusão manual; ou, sem nenhuma das duas, o público da campanha), e só as que a gestão marcou como
 foco, com o resumo da regra e o botão para o TikTok. Nunca posição nem ranking: isso fica no app do TikTok.
+Cada card diz se a campanha é da Hera ou do TikTok (`Campaign.is_hera`, pedido de 22/12/2026). As Campanhas da
+Agência (aba "Campanhas dirigidas pela Agência") entram com foco ligado; a lista de criadores vem da leitura.
 
 Campanha do momento: a escolha da gestora na ficha (`CampaignPick`) vence; sem escolha, a de melhor encaixe com o que
 o criador já faz nas últimas semanas (`suggest`), com o motivo em uma frase para a gestora. A chance (participantes
@@ -256,6 +258,8 @@ def receive_reading(agency, payload, now=None):
     - Cada campanha é achada pelo "id" do Backstage ou, sem ID, pelo nome com a data de início: reenviar não duplica.
     - Envio parcial (pedido de 26/11/2026): para campanha já gravada, basta o "id" e os campos que mudaram. Campo
       ausente ou vazio mantém o valor gravado; nunca vira vazio. Campanha nova continua precisando de nome, início e fim.
+    - Campanha da Agência (aba "agencia") entra com foco ligado e sem avaliação (decisão de 22/12/2026); depois, a
+      gestão pode tirar do foco ou marcar "não oferecer", e a leitura não volta atrás.
     - O que a gestão decide (foco, "não oferecer", mecânica e "premia até" já conferidos) nunca é sobrescrito: a
       leitura só preenche link, resumo, prêmios, mecânica e "premia até" quando ainda estão vazios.
     - A situação de cada criador é trocada inteira, campanha por campanha, só nas campanhas que aparecem em
@@ -312,6 +316,8 @@ def receive_reading(agency, payload, now=None):
                 if c.backstage_tab == "plataforma":  # decisão de 22/11: campanha nova do TikTok espera as sócias
                     c.approval = "aguardando"
                     counts["para_aprovar"] += 1
+                else:  # Campanha da Agência (decisão de 22/12/2026): entra com foco ligado
+                    c.featured = True
                 c.what_to_do = str(raw.get("resumo") or "")[:1000]
                 c.prizes = str(raw.get("premios") or "")[:1000]
                 c.tiktok_url = link
@@ -323,8 +329,11 @@ def receive_reading(agency, payload, now=None):
                     ids["ids_para_aprovar"][c.pk] = key
                 counts["campanhas_novas"] += 1
             else:
+                was_agency = c.backstage_tab == "agencia"
                 for k, v in fields.items():
                     setattr(c, k, v)
+                if c.backstage_tab == "agencia" and not was_agency and not c.do_not_offer:
+                    c.featured = True  # passou a ser Campanha da Agência: foco ligado, como as novas (22/12/2026)
                 c.tiktok_url = c.tiktok_url or link
                 c.what_to_do = c.what_to_do or str(raw.get("resumo") or "")[:1000]
                 c.prizes = c.prizes or str(raw.get("premios") or "")[:1000]

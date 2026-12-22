@@ -22,12 +22,12 @@
   {% if cal.legend %}<ul class="list cal-legend">
     {% for x in cal.legend %}<li><a {% if x.c.tiktok_url and not x.ended %}href="{{ x.c.tiktok_url }}" target="_blank" rel="noopener"{% elif not x.ended %}href="{% url 'campaign' x.c.pk %}"{% endif %} class="row" style="gap:8px;color:inherit">
       <i class="cal-chip" style="background:{{ x.color }}"></i>
-      <span style="flex:1">{{ x.c.name }}<br><small class="muted">{{ x.start|date:"d/m" }} a {{ x.end|date:"d/m" }}{% if x.ended %} · encerrada{% endif %}</small></span></a></li>{% endfor %}
+      <span style="flex:1">{{ x.c.name }}<br><small class="muted">{% if x.c.is_hera %}da Hera 💜{% else %}do TikTok{% endif %} · {{ x.start|date:"d/m" }} a {{ x.end|date:"d/m" }}{% if x.ended %} · encerrada{% endif %}</small></span></a></li>{% endfor %}
   </ul>{% else %}<p class="empty" style="margin:8px 0 0">Nenhuma das suas campanhas neste mês.</p>{% endif %}
   {% if not cal.is_current %}<a class="btn btn-sm btn-block" style="margin-top:8px" href="?ver=calendario">Voltar para este mês</a>{% endif %}
 </section>
 {% else %}
-<p class="hint">As campanhas em que você participa, do TikTok e da Hera. Toque no card para abrir a campanha no TikTok e acompanhar por lá.</p>
+<p class="hint">As campanhas em que você participa. Cada card mostra se a campanha é da Hera 💜 ou do TikTok. Toque no card para abrir a campanha no TikTok e acompanhar por lá.</p>
 
 <div class="stack">
 {% for item in items %}
@@ -36,7 +36,7 @@
       {% if item.days_left <= 3 %}<span class="pill pink">⏳ {{ item.days_left }}d</span>{% else %}<span class="pill gray">até {{ item.c.end|date:"d/m" }}</span>{% endif %}
       {% if item.c.tiktok_url %}<span class="pill cyan" style="margin-left:auto">abre no TikTok ↗</span>{% endif %}</div>
     <div class="value" style="font-size:1.05rem">{{ item.c.name }}</div>
-    {% if item.status_label %}<div class="sub"><span class="pill cyan">{{ item.status_label }}</span></div>{% endif %}
+    <div class="sub">{% include "streamer/_campaign_origin.html" with c=item.c %}{% if item.status_label %} <span class="pill cyan">{{ item.status_label }}</span>{% endif %}</div>
     {% if item.c.what_to_do %}<div class="sub" style="color:var(--text)">🎯 {{ item.c.what_to_do|truncatechars:160 }}</div>{% endif %}
     {% if item.c.prizes %}<div class="sub">🎁 {{ item.c.prizes|truncatechars:80 }}</div>{% endif %}
   </a>
@@ -49,5 +49,5 @@
 {% if manager_link %}<a class="btn btn-wa btn-block" href="{{ manager_link }}" target="_blank" rel="noopener">💬 Dúvida sobre campanha? Falar com a Hera</a>{% endif %}
 
 {% if past %}<details class="card compact-card" style="margin-top:12px"><summary>Encerradas ({{ past|length }})</summary>
-<ul class="list" style="margin-top:6px">{% for c in past %}<li class="row between"><span>{{ c.name }}</span><small>{{ c.end|date:"d/m" }}</small></li>{% endfor %}</ul></details>{% endif %}
+<ul class="list" style="margin-top:6px">{% for c in past %}<li class="row between"><span>{{ c.name }}<br><small class="muted">{% if c.is_hera %}Campanha da Hera 💜{% else %}Campanha do TikTok{% endif %}</small></span><small>{{ c.end|date:"d/m" }}</small></li>{% endfor %}</ul></details>{% endif %}
 {% endblock %}

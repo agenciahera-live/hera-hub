@@ -4,6 +4,7 @@
 <a href="{% url 'campaigns' %}{% if camp.tracked_in_app %}?aba=hera{% endif %}"><small>← Campanhas</small></a>
 <h1 style="margin-top:4px">{{ camp.name }}</h1>
 <div class="row" style="gap:6px;flex-wrap:wrap;margin-bottom:10px">
+  {% include "streamer/_campaign_origin.html" with c=camp %}
   {% if camp.featured %}<span class="pill gold">⭐ foco do mês</span>{% endif %}
   <span class="pill {% if days_left <= 3 %}pink{% else %}gray{% endif %}">⏳ {{ camp.start|date:"d/m" }}–{{ camp.end|date:"d/m" }} · {{ days_left }} dia{{ days_left|pluralize }}</span>
   <span class="pill cyan">✅ você participa</span>

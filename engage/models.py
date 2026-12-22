@@ -50,7 +50,9 @@ class Campaign(AudienceMixin):
 
     # Leitura de campanhas do Backstage (passo 3.4; regras em engage/campaigns.py). O Claude lê a tela Campanhas e envia
     # pela porta de importação; ninguém cadastra campanha do TikTok à mão. A gestão escolhe o foco ("featured").
-    TABS = [("plataforma", "Campanha da plataforma"), ("agencia", "Dirigida pela Agência")]
+    # As da aba "Campanhas dirigidas pela Agência" são as Campanhas da Agência (internas da Hera): entram com foco
+    # ligado (decisão da Mariana de 22/12/2026) e aparecem no app como "Campanha da Hera" (`is_hera`).
+    TABS = [("plataforma", "Campanha da plataforma"), ("agencia", "Campanha da Agência")]
     KINDS_TIKTOK = [("tabela", "Tabela de classificação"), ("batalha", "Desafio de batalha"), ("missao", "Missão")]
     MECHANICS = [("batalha", "Batalha"), ("horas", "Horas e constância"), ("fa_clube", "Fã-clube"), ("presentes", "Presentes e galeria"),
                  ("cohost", "Convidados e co-host"), ("videos", "Vídeos")]
@@ -95,6 +97,16 @@ class Campaign(AudienceMixin):
 
     def __str__(self):
         return self.name
+
+    @property
+    def is_hera(self):
+        """Campanha da Hera: lida da aba "Campanhas dirigidas pela Agência" do Backstage ou cadastrada no app (interna,
+        relâmpago). As outras do Backstage são do TikTok. O criador vê essa classificação em cada card (22/12/2026)."""
+        return self.backstage_tab == "agencia" or self.source != "backstage"
+
+    @property
+    def origin_label(self):
+        return "Campanha da Hera" if self.is_hera else "Campanha do TikTok"
 
     @property
     def tracked_in_app(self):

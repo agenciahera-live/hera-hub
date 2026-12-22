@@ -180,7 +180,7 @@ class LembretesNoPerfilTests(TestCase):
                                            end=self.today + dt.timedelta(days=5))
             P.daily_reminders(self.ag, self.today)
             P.daily_reminders(self.ag, self.today)  # rodou duas vezes: não repete
-        self.assertEqual(self._titulos(), ["Campanha nova para você: Nova Demo 🏆"])
+        self.assertEqual(self._titulos(), ["Campanha nova da Hera para você: Nova Demo 🏆"])  # a interna é da Hera
         for t in self._titulos():
             self.assertEqual(verificar_tom(t), [])
         with system_context():
