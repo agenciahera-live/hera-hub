@@ -15,4 +15,8 @@
       <label>O que fazer (resumo para o criador)</label><textarea name="what_to_do" rows="3">{{ c.what_to_do }}</textarea>
       <label>Prêmios</label><textarea name="prizes" rows="2">{{ c.prizes }}</textarea>
       <label>Link da campanha (Compartilhar › Link)</label><input type="url" name="tiktok_url" value="{{ c.tiktok_url }}" placeholder="https://www.tiktok.com/t/...">
-      <button class="btn btn-sm btn-purple" style="margin-top:6px">Salvar</button></form></details>{% endif %}</td></tr>
+      <button class="btn btn-sm btn-purple" style="margin-top:6px">Salvar</button></form></details>{% endif %}
+  {% if c.backstage_tab == 'agencia' and release_groups %}<div style="white-space:normal;margin-top:6px"><small class="muted">Gestora parceira:</small>
+    {% for g in release_groups %}{% if is_socia %}<form method="post" style="display:inline">{% csrf_token %}<input type="hidden" name="id" value="{{ c.pk }}"><input type="hidden" name="a" value="partner"><input type="hidden" name="group" value="{{ g.pk }}"><button class="btn btn-sm">{% if g.pk in c.released %}✓ {{ g.name }} vê · tirar{% else %}Liberar para {{ g.name }}{% endif %}</button></form>
+    {% elif g.pk in c.released %}<span class="pill">{{ g.name }} vê</span>{% endif %}{% endfor %}
+    {% if not is_socia and not c.released %}<small class="muted">não liberada</small>{% endif %}</div>{% endif %}</td></tr>

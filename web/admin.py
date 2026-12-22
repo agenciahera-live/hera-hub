@@ -199,7 +199,7 @@ class OnboardingItemAdmin(AgencyScopedAdmin):
 
 @admin.register(PartnerGroup)
 class PartnerGroupAdmin(AgencyScopedAdmin):
-    list_display = ("name", "is_direct", "streamer_access_enabled", "outside_auto_portfolio", "partner_sees_agency_campaigns")
+    list_display = ("name", "is_direct", "streamer_access_enabled", "outside_auto_portfolio")
 
 
 class AboutQuestionForm(forms.ModelForm):

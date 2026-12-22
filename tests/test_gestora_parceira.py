@@ -185,18 +185,40 @@ class GestoraParceiraTests(TestCase):
         self.assertNotContains(r, "Campanhas da Agência")
         self.assertEqual(self.client.get(reverse("g_campaign", args=[interna.pk])).status_code, 404)
         self.assertEqual(self.client.get(reverse("g_campaign", args=[agencia.pk])).status_code, 404)
-        # com a opção marcada no grupo dela (22/12/2026), vê as Campanhas da Agência, só para ler
         with system_context():
-            PartnerGroup.objects.filter(pk=self.impulse.pk).update(partner_sees_agency_campaigns=True)  # outro grupo: não vale
-        self.assertNotContains(self.client.get(reverse("g_campaigns")), "Agencia Hera Demo")
-        with system_context():
-            PartnerGroup.objects.filter(pk=self.lunow.pk).update(partner_sees_agency_campaigns=True)
+            outra = Campaign.objects.create(agency=self.ag, name="Outra Agencia Demo", source="backstage", backstage_tab="agencia",
+                                            featured=True, start=hoje, end=hoje + dt.timedelta(days=5), read_at=timezone.now())
+        # a sócia libera campanha por campanha, para o grupo (22/12/2026); a gestora da Hera não consegue liberar
+        gh = F.user(role="gestora", ag=self.ag)
+        self.client.force_login(gh)
+        self.assertEqual(self.client.post(reverse("g_campaigns"), {"id": agencia.pk, "a": "partner", "group": self.lunow.pk}).status_code, 403)
+        self.client.force_login(self.admin)
+        r = self.client.get(reverse("g_campaigns"))
+        self.assertContains(r, "Liberar para Lunow Demo")
+        self.assertNotContains(r, "Liberar para Impulse Demo")  # Impulse ainda sem gestora parceira
+        self.client.post(reverse("g_campaigns"), {"id": outra.pk, "a": "partner", "group": self.impulse.pk})  # outro grupo: não vale
+        self.client.post(reverse("g_campaigns"), {"id": agencia.pk, "a": "partner", "group": self.lunow.pk})
+        self.assertContains(self.client.get(reverse("g_campaigns")), "✓ Lunow Demo vê · tirar")
+        self.client.force_login(self.pl)
         r = self.client.get(reverse("g_campaigns"))
         self.assertContains(r, "Agencia Hera Demo")
+        self.assertNotContains(r, "Outra Agencia Demo")  # só a liberada para o grupo dela
         self.assertContains(r, "Campanhas da Agência")
+        self.assertNotContains(r, "Liberar para")
         self.assertNotContains(r, "Interna Hera Demo")  # a cadastrada à mão no app continua fora
         self.assertEqual(self.client.get(reverse("g_campaign", args=[agencia.pk])).status_code, 200)
+        self.assertEqual(self.client.get(reverse("g_campaign", args=[outra.pk])).status_code, 404)
         self.assertEqual(self.client.post(reverse("g_campaigns"), {"id": agencia.pk, "a": "focus"}).status_code, 403)
+        self.assertEqual(self.client.post(reverse("g_campaigns"), {"id": agencia.pk, "a": "partner", "group": self.lunow.pk}).status_code, 403)
+        # a sócia tira a liberação: some de novo
+        self.client.force_login(self.admin)
+        self.client.post(reverse("g_campaigns"), {"id": agencia.pk, "a": "partner", "group": self.lunow.pk})
+        self.client.get(reverse("g_campaigns"))  # mostra o aviso da sócia
+        self.client.force_login(self.pl)
+        r = self.client.get(reverse("g_campaigns"))
+        self.assertNotContains(r, "Agencia Hera Demo")
+        self.assertNotContains(r, "Campanhas da Agência")
+        self.assertEqual(self.client.get(reverse("g_campaign", args=[agencia.pk])).status_code, 404)
         self.assertEqual(self.client.post(reverse("g_campaigns"), {"id": tk.pk, "a": "focus"}).status_code, 403)
         self.assertEqual(self.client.post(reverse("g_campaign_decide"), {"id": tk.pk}).status_code, 403)
 

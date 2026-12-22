@@ -67,14 +67,15 @@ def partner_group_ids(user):
                .values_list("partner_group_id", flat=True))
 
 
-def sees_agency_campaigns(user):
-    """A gestora parceira vê as Campanhas da Agência só se uma sócia marcou a opção no grupo dela
-    (`PartnerGroup.partner_sees_agency_campaigns`, pedido de 22/12/2026). Quem não é só gestora parceira sempre vê."""
+def sees_campaign(user, camp):
+    """A gestora parceira vê só as campanhas lidas do Backstage: as do TikTok todas (3A) e as Campanhas da Agência só as
+    que uma sócia liberou para o grupo dela (`Campaign.partner_viewers`, decisão de 22/12/2026). Nunca as cadastradas à mão.
+    Quem não é só gestora parceira vê todas."""
     if not partner_only(user):
         return True
-    from .models import PartnerGroup
-
-    return PartnerGroup.objects.filter(pk__in=partner_group_ids(user), partner_sees_agency_campaigns=True).exists()
+    if not camp.read_at:
+        return False
+    return camp.backstage_tab != "agencia" or camp.partner_viewers.filter(pk__in=partner_group_ids(user)).exists()
 
 
 def partner_only(user):

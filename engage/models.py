@@ -70,6 +70,10 @@ class Campaign(AudienceMixin):
     do_not_offer = models.BooleanField("não oferecer", default=False,
                                        help_text="O prêmio não compensa ou não combina com a Hera: some do app e da sugestão para todos.")
     read_at = models.DateTimeField("última leitura", null=True, blank=True)
+    # Campanha da Agência liberada, uma por uma, para a gestora parceira do grupo (só para ler). Decisão da Mariana de
+    # 22/12/2026: a sócia libera na tela Campanhas; sem liberação, a gestora parceira não vê a campanha.
+    partner_viewers = models.ManyToManyField(PartnerGroup, blank=True, related_name="released_campaigns",
+                                             verbose_name="liberada para a gestora parceira de")
 
     # Avaliação da campanha nova (passo 4.5, decisão da Mariana de 22/11/2026; ampliada em 23/11, 2-A): campanha nova da
     # plataforma lida do Backstage chega "aguardando" e só aparece (app, ficha, fila, sugestão) depois que alguém confere a

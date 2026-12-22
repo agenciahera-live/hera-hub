@@ -1720,6 +1720,20 @@ def _campaign_edit(request):
     P = request.POST
     camp = get_object_or_404(M.Campaign, pk=_int(P.get("id")), agency=request.agency)
     a = P.get("a")
+    if a == "partner":  # liberar ou tirar a Campanha da Agência para a gestora parceira de um grupo (só a sócia; 22/12/2026)
+        if Role.ADMIN not in staff_roles(request.user) or camp.backstage_tab != "agencia":
+            raise PermissionDenied
+        from core.models import PartnerGroup
+
+        group = get_object_or_404(PartnerGroup, pk=_int(P.get("group")) or 0, agency=request.agency, is_direct=False)
+        if camp.partner_viewers.filter(pk=group.pk).exists():
+            camp.partner_viewers.remove(group)
+            messages.success(request, f"“{camp.name}”: a gestora da {group.name} deixou de ver esta campanha.")
+        else:
+            camp.partner_viewers.add(group)
+            messages.success(request, f"“{camp.name}”: liberada para a gestora da {group.name} (só para ler).")
+        AuditLog.objects.create(agency=request.agency, actor=request.user, action="campanha_parceira", target=f"{camp.name[:150]} · {group.name[:40]}")
+        return
     if camp.blocked:  # passo 4.5: antes vem a avaliação (gestora no Dashboard ou sócia no Painel)
         messages.error(request, f"“{camp.name}” " + ("espera avaliação: use o quadro “Campanhas novas para avaliar” no Dashboard."
                                                        if camp.waiting_approval else "foi avaliada para não ser oferecida. Só as sócias reabrem, no Painel."))
@@ -1759,15 +1773,18 @@ def campaigns(request):
         _campaign_edit(request)
         return redirect(reverse("g_campaigns") + (f"#c{request.POST.get('id')}" if request.POST.get("id") else ""))
     items = M.Campaign.objects.filter(agency=request.agency, end__gte=today - dt.timedelta(days=30))
-    from core.access import sees_agency_campaigns
+    from core.access import partner_group_ids
+    from core.models import PartnerGroup
 
-    # gestora parceira: só as lidas do Backstage; as Campanhas da Agência só com a opção do grupo dela (22/12/2026)
-    hide_agency = request.partner_only and not sees_agency_campaigns(request.user)
+    # gestora parceira: só as lidas do Backstage; das Campanhas da Agência, só as liberadas para o grupo dela (22/12/2026)
     if request.partner_only:
-        items = items.filter(read_at__isnull=False)
-    if hide_agency:
-        items = items.exclude(backstage_tab="agencia")
-    items = list(items.order_by("end", "name"))
+        items = (items.filter(read_at__isnull=False)
+                 .filter(~Q(backstage_tab="agencia") | Q(partner_viewers__in=partner_group_ids(request.user))).distinct())
+    items = list(items.order_by("end", "name").prefetch_related("partner_viewers"))
+    # a liberação para as gestoras parceiras: só a sócia muda, e só para os grupos que têm gestora parceira
+    is_socia = Role.ADMIN in staff_roles(request.user)
+    release_groups = (list(PartnerGroup.objects.filter(pk__in=partner_managers(request.agency).keys()).order_by("name"))
+                      if not request.partner_only else [])
     mine = set(scoped_creators(request.user).values_list("pk", flat=True))
     by_camp = {}
     for p in M.CampaignParticipant.objects.filter(campaign__in=items, creator_id__in=mine).values("campaign_id", "status"):
@@ -1799,10 +1816,15 @@ def campaigns(request):
     from engage.campaigns import NEAR_PRIZE_POSITIONS, follow_lists
 
     lists = follow_lists(request.agency, mine, today)
-    if hide_agency:
-        lists = {k: [r for r in v if r["c"].backstage_tab != "agencia"] for k, v in lists.items()}
+    if request.partner_only:  # só as campanhas que ela pode ver
+        seen = {c.pk for c in items}
+        lists = {k: [r for r in v if r["c"].pk in seen] for k, v in lists.items()}
+    for c in read_agency:
+        c.released = {g.pk for g in c.partner_viewers.all()}
+    # gestora parceira sem nenhuma Campanha da Agência liberada: a tabela e os textos sobre elas ficam escondidos
+    hide_agency = request.partner_only and not read_agency
     return render(request, "gestao/campaigns.html", {
-        "nav": "camp", "hide_agency": hide_agency, "read": read, "read_agency": read_agency, "read_tiktok": read_tiktok, "others": others, "internal": internal,
+        "nav": "camp", "hide_agency": hide_agency, "is_socia": is_socia, "release_groups": release_groups, "read": read, "read_agency": read_agency, "read_tiktok": read_tiktok, "others": others, "internal": internal,
         "flash": flash, "today": today, "can_edit": can_edit, "last_read": last_read,
         "mechanics": M.Campaign.MECHANICS, "uncovered": [t for t in range(1, 11) if t not in covered],
         "lists": lists,
@@ -1814,13 +1836,10 @@ def campaigns(request):
 @staff_required(partner=True)
 def campaign_detail(request, pk):
     camp = get_object_or_404(M.Campaign, pk=pk, agency=request.agency)
-    if request.partner_only and not camp.read_at:  # gestora parceira: só as lidas do Backstage (3A)
-        raise Http404
-    if request.partner_only and camp.backstage_tab == "agencia":  # Campanha da Agência: só com a opção do grupo (22/12/2026)
-        from core.access import sees_agency_campaigns
+    from core.access import sees_campaign
 
-        if not sees_agency_campaigns(request.user):
-            raise Http404
+    if not sees_campaign(request.user, camp):  # gestora parceira: as do TikTok e as da Agência liberadas para o grupo dela
+        raise Http404
     visible = set(scoped_creators(request.user).values_list("pk", flat=True))
     rows = [s for s in camp.standings.all() if s.creator_id_ref in visible]
     return render(request, "gestao/campaign.html", {"nav": "camp", "camp": camp, "rows": rows})

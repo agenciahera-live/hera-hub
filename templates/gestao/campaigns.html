@@ -65,7 +65,7 @@ As campanhas novas da plataforma passam antes por uma <b>avaliação</b>: da ges
 <h2 id="lidas">Lidas do Backstage <span class="pill">{{ read|length }}</span></h2>
 {% if not hide_agency %}
 <h3 id="agencia">Campanhas da Agência <span class="pill">{{ read_agency|length }}</span></h3>
-<p><small>As campanhas internas da Hera, criadas no Backstage em “Campanhas dirigidas pela Agência” › Gestão da campanha. Chegam pela leitura com os detalhes e os criadores inscritos, já com <b>foco</b> ligado. No app, o criador vê o selo <b>“Campanha da Hera”</b>. Não é preciso cadastrar de novo aqui.</small></p>
+<p><small>As campanhas internas da Hera, criadas no Backstage em “Campanhas dirigidas pela Agência” › Gestão da campanha. Chegam pela leitura com os detalhes e os criadores inscritos, já com <b>foco</b> ligado. No app, o criador vê o selo <b>“Campanha da Hera”</b>. Não é preciso cadastrar de novo aqui.{% if release_groups %} A gestora parceira (Impulse, Lunow) só vê a campanha que uma sócia liberar para o grupo dela, e só para ler.{% endif %}{% if hera_partner_only %} Aqui ficam só as que a Hera liberou para você, só para ler.{% endif %}</small></p>
 <div class="card table-wrap list-card"><table class="t"><thead><tr><th>Campanha</th><th>Período</th><th>Leitura</th><th>Sua carteira</th><th>No app</th></tr></thead><tbody>
 {% for c in read_agency %}{% include "gestao/_campaign_read_row.html" %}
 {% empty %}<tr><td class="empty" colspan="5">Nenhuma Campanha da Agência lida ainda.</td></tr>{% endfor %}</tbody></table></div>
