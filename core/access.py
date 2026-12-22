@@ -67,6 +67,16 @@ def partner_group_ids(user):
                .values_list("partner_group_id", flat=True))
 
 
+def sees_agency_campaigns(user):
+    """A gestora parceira vê as Campanhas da Agência só se uma sócia marcou a opção no grupo dela
+    (`PartnerGroup.partner_sees_agency_campaigns`, pedido de 22/12/2026). Quem não é só gestora parceira sempre vê."""
+    if not partner_only(user):
+        return True
+    from .models import PartnerGroup
+
+    return PartnerGroup.objects.filter(pk__in=partner_group_ids(user), partner_sees_agency_campaigns=True).exists()
+
+
 def partner_only(user):
     """Só gestora parceira (sem outro papel da Hera): usa a fila, a ficha, as mensagens, o 1:1 e a Academy dos criadores
     dela; não vê campanhas internas, premiações, Indique e ganhe, Painel das sócias, Carteiras, Configurações e Importar."""

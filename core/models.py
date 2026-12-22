@@ -178,6 +178,10 @@ class PartnerGroup(models.Model):
         "fica fora da carteira automática", default=False,
         help_text="Marcado, os criadores novos deste grupo não entram sozinhos na carteira da gestora padrão "
                   "(Configurações da agência). Decisão de 01/12/2026: Lunow e Impulse ficam fora.")
+    partner_sees_agency_campaigns = models.BooleanField(
+        "a gestora parceira vê as Campanhas da Agência", default=False,
+        help_text="Marcado, a gestora parceira deste grupo vê na tela Campanhas as Campanhas da Agência (as internas da "
+                  "Hera, lidas do Backstage), só para ler, como as do TikTok. Pedido da Mariana de 22/12/2026.")
 
     class Meta:
         unique_together = [("agency", "name")]

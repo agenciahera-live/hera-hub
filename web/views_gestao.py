@@ -1759,8 +1759,14 @@ def campaigns(request):
         _campaign_edit(request)
         return redirect(reverse("g_campaigns") + (f"#c{request.POST.get('id')}" if request.POST.get("id") else ""))
     items = M.Campaign.objects.filter(agency=request.agency, end__gte=today - dt.timedelta(days=30))
-    if request.partner_only:  # só as do TikTok: as Campanhas da Agência são internas da Hera
-        items = items.filter(read_at__isnull=False).exclude(backstage_tab="agencia")
+    from core.access import sees_agency_campaigns
+
+    # gestora parceira: só as lidas do Backstage; as Campanhas da Agência só com a opção do grupo dela (22/12/2026)
+    hide_agency = request.partner_only and not sees_agency_campaigns(request.user)
+    if request.partner_only:
+        items = items.filter(read_at__isnull=False)
+    if hide_agency:
+        items = items.exclude(backstage_tab="agencia")
     items = list(items.order_by("end", "name"))
     mine = set(scoped_creators(request.user).values_list("pk", flat=True))
     by_camp = {}
@@ -1793,10 +1799,10 @@ def campaigns(request):
     from engage.campaigns import NEAR_PRIZE_POSITIONS, follow_lists
 
     lists = follow_lists(request.agency, mine, today)
-    if request.partner_only:
+    if hide_agency:
         lists = {k: [r for r in v if r["c"].backstage_tab != "agencia"] for k, v in lists.items()}
     return render(request, "gestao/campaigns.html", {
-        "nav": "camp", "read": read, "read_agency": read_agency, "read_tiktok": read_tiktok, "others": others, "internal": internal,
+        "nav": "camp", "hide_agency": hide_agency, "read": read, "read_agency": read_agency, "read_tiktok": read_tiktok, "others": others, "internal": internal,
         "flash": flash, "today": today, "can_edit": can_edit, "last_read": last_read,
         "mechanics": M.Campaign.MECHANICS, "uncovered": [t for t in range(1, 11) if t not in covered],
         "lists": lists,
@@ -1808,8 +1814,13 @@ def campaigns(request):
 @staff_required(partner=True)
 def campaign_detail(request, pk):
     camp = get_object_or_404(M.Campaign, pk=pk, agency=request.agency)
-    if request.partner_only and (not camp.read_at or camp.backstage_tab == "agencia"):  # gestora parceira: só as do TikTok (3A)
+    if request.partner_only and not camp.read_at:  # gestora parceira: só as lidas do Backstage (3A)
         raise Http404
+    if request.partner_only and camp.backstage_tab == "agencia":  # Campanha da Agência: só com a opção do grupo (22/12/2026)
+        from core.access import sees_agency_campaigns
+
+        if not sees_agency_campaigns(request.user):
+            raise Http404
     visible = set(scoped_creators(request.user).values_list("pk", flat=True))
     rows = [s for s in camp.standings.all() if s.creator_id_ref in visible]
     return render(request, "gestao/campaign.html", {"nav": "camp", "camp": camp, "rows": rows})

@@ -43,7 +43,7 @@
   {% endfor %}
     <section class="card">
       <h2>Campanhas oficiais do TikTok</h2>
-      <p><small>As campanhas do TikTok chegam sozinhas: o Claude lê no Backstage (Operações › Campanhas), junto com a leitura diária, as campanhas da plataforma e as dirigidas pela Agência, a situação de cada criador e o link de “Compartilhar”. <b>Não é preciso cadastrar aqui.</b>{% if not request.partner_only %} As dirigidas pela Agência ficam em <a href="#agencia">Campanhas da Agência</a>, já com foco, e não passam pela avaliação.{% endif %}
+      <p><small>As campanhas do TikTok chegam sozinhas: o Claude lê no Backstage (Operações › Campanhas), junto com a leitura diária, as campanhas da plataforma e as dirigidas pela Agência, a situação de cada criador e o link de “Compartilhar”. <b>Não é preciso cadastrar aqui.</b>{% if not hide_agency %} As dirigidas pela Agência ficam em <a href="#agencia">Campanhas da Agência</a>, já com foco, e não passam pela avaliação.{% endif %}
 As campanhas novas da plataforma passam antes por uma <b>avaliação</b>: da gestora, no Dashboard (quadro “Campanhas novas para avaliar”), ou de uma sócia, no Painel; vale quem avaliar primeiro. Depois, marque como <b>Foco</b> as que a Hera quer oferecer: elas aparecem no app só para quem se qualifica, está inscrito ou já participa. <b>Não oferecer</b> tira a campanha do app e da sugestão para todos. Na ficha de cada criador, dá para escolher a campanha do momento dele.</small></p>
       {% if last_read %}<p><small>Última leitura: {{ last_read|sp:"%d/%m %H:%M" }}. O Backstage avisa que os dados de campanha podem atrasar de 2 a 3 horas.</small></p>
       {% else %}<ul class="messages"><li>Nenhuma leitura de campanhas chegou ainda. Ela vem pela mesma porta da leitura diária (ver Importar dados → Leitura automática).</li></ul>{% endif %}
@@ -63,7 +63,7 @@ As campanhas novas da plataforma passam antes por uma <b>avaliação</b>: da ges
 </div>
 
 <h2 id="lidas">Lidas do Backstage <span class="pill">{{ read|length }}</span></h2>
-{% if not request.partner_only %}
+{% if not hide_agency %}
 <h3 id="agencia">Campanhas da Agência <span class="pill">{{ read_agency|length }}</span></h3>
 <p><small>As campanhas internas da Hera, criadas no Backstage em “Campanhas dirigidas pela Agência” › Gestão da campanha. Chegam pela leitura com os detalhes e os criadores inscritos, já com <b>foco</b> ligado. No app, o criador vê o selo <b>“Campanha da Hera”</b>. Não é preciso cadastrar de novo aqui.</small></p>
 <div class="card table-wrap list-card"><table class="t"><thead><tr><th>Campanha</th><th>Período</th><th>Leitura</th><th>Sua carteira</th><th>No app</th></tr></thead><tbody>
@@ -71,7 +71,7 @@ As campanhas novas da plataforma passam antes por uma <b>avaliação</b>: da ges
 {% empty %}<tr><td class="empty" colspan="5">Nenhuma Campanha da Agência lida ainda.</td></tr>{% endfor %}</tbody></table></div>
 {% endif %}
 <h3 id="tiktok">Campanhas do TikTok <span class="pill">{{ read_tiktok|length }}</span></h3>
-{% if not request.partner_only %}<p><small>As campanhas da plataforma. No app, o criador vê o selo <b>“Campanha do TikTok”</b>.</small></p>{% endif %}
+{% if not hide_agency %}<p><small>As campanhas da plataforma. No app, o criador vê o selo <b>“Campanha do TikTok”</b>.</small></p>{% endif %}
 <div class="card table-wrap list-card"><table class="t"><thead><tr><th>Campanha</th><th>Período</th><th>Leitura</th><th>Sua carteira</th><th>No app</th></tr></thead><tbody>
 {% for c in read_tiktok %}{% include "gestao/_campaign_read_row.html" %}
 {% empty %}<tr><td class="empty" colspan="5">Nenhuma campanha lida ainda.</td></tr>{% endfor %}</tbody></table></div>
