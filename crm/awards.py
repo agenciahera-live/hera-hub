@@ -35,7 +35,7 @@ def register(creator, user, title, kind, won_on, campaign=None, campaign_name=""
     if not title:
         raise AwardError("Escreva o que o criador ganhou (ex.: 1º lugar).")
     if kind not in dict(Award.KINDS):
-        raise AwardError("Escolha o tipo do prêmio: diamantes na LIVE ou Pix.")
+        raise AwardError("Escolha o tipo do prêmio: diamantes na LIVE, Pix ou outro.")
     if won_on is None:
         raise AwardError("Informe a data em que ganhou.")
     if campaign is None and not (campaign_name or "").strip():
@@ -50,7 +50,9 @@ def register(creator, user, title, kind, won_on, campaign=None, campaign_name=""
             value = Decimal(s.replace(".", "").replace(",", ".") if "," in s else s)  # "1.500,00" ou "1500.00"
         except InvalidOperation:
             value = Decimal(0)
-        if value <= 0:
+        if kind == "outro":  # brinde ou produto (22/12/2026): o valor é opcional (quanto custou, para o custo da campanha)
+            value = value if value > 0 else None
+        elif value <= 0:
             raise AwardError("Informe o valor do Pix.")
         diamonds = None
     award = Award(agency=creator.agency, creator=creator, campaign=campaign, campaign_name=(campaign.name if campaign else campaign_name.strip())[:120],
@@ -77,7 +79,8 @@ def deliver(award, user, on):
 
     award.delivered_on, award.delivered_by = on, user
     award.save(update_fields=["delivered_on", "delivered_by"])
-    what = f"Prêmio em Pix pago em {on:%d/%m}" if award.kind == "pix" else f"Prêmio entregue na LIVE de {on:%d/%m}"
+    what = (f"Prêmio em Pix pago em {on:%d/%m}" if award.kind == "pix" else f"Prêmio entregue em {on:%d/%m}" if award.kind == "outro"
+            else f"Prêmio entregue na LIVE de {on:%d/%m}")
     with system_context():  # o financeiro paga o Pix mas não edita a ficha: a nota da linha do tempo sai pelo sistema
         Note.objects.create(creator_id=award.creator_id, author=user, body=f"{what}: {award.prize_label} ({award.where}).")
     return award
@@ -164,6 +167,9 @@ def queue_items(ctx):
             if a.kind == "diamantes":
                 out.append(QueueItem(c, "premiacao_diamantes", 2, f"Entregar prêmio: {a.prize_label}",
                                      f"{a.title} · {a.where}. Entregue na LIVE e marque “Entregue” na ficha (quadro Prêmios)."))
+            elif a.kind == "outro":  # brinde ou produto (22/12/2026)
+                out.append(QueueItem(c, "premiacao_outro", 2, f"Entregar prêmio: {a.title}",
+                                     f"{a.where}. Combine a entrega com o criador e marque “Entregue” na ficha (quadro Prêmios)."))
             elif a.creator_id not in pix_ok and not _sent_since(contacts, "PIX-01", decided):
                 out.append(QueueItem(c, "premiacao_pix", 2, f"Premiação aprovada: {a.prize_label}",
                                      f"{a.title} · {a.where}. Sem Pix cadastrado no app: peça os dados pelo formulário da Hera, no "
@@ -184,10 +190,12 @@ def cost_by_campaign(agency, since):
     out = {}
     for a in Award.objects.filter(agency=agency, approval__decision="aprovar", won_on__gte=since,
                                   achievement__isnull=True).select_related("campaign"):  # prêmio de conquista fica fora
-        d = out.setdefault(a.where, {"name": a.where, "pix": Decimal(0), "diamonds": 0, "n": 0})
+        d = out.setdefault(a.where, {"name": a.where, "pix": Decimal(0), "diamonds": 0, "other": Decimal(0), "n": 0})
         d["n"] += 1
         if a.kind == "pix":
             d["pix"] += a.value or 0
+        elif a.kind == "outro":  # brinde ou produto: o valor informado (opcional)
+            d["other"] += a.value or 0
         else:
             d["diamonds"] += a.diamonds or 0
     return sorted(out.values(), key=lambda x: x["name"])

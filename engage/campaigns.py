@@ -41,6 +41,10 @@ NEAR_PRIZE_POSITIONS = 3  # "perto de prêmio": até 3 posições depois da últ
 SHORT_CAMPAIGN_DAYS = 3  # campanhas de até 3 dias: só abertura e véspera (Playbook, "Acompanhamento de campanha")
 AFTER_END_DAYS = 2  # "dia seguinte ao fim": o item fica até 2 dias depois do fim, até o "Enviei"
 DROP_REPEAT_DAYS = 3  # "pode perder posição": no máximo um aviso a cada 3 dias por criador
+# Limpeza (decisão da Mariana de 22/12/2026): campanha encerrada há mais de 60 dias é apagada pela rotina diária
+# (`delete_old_ended`); o criador já viu o resultado (a lista "Encerradas" do app vai até 45 dias). O histórico de quem
+# ganhou fica nas Premiações (`crm.Award`, com o nome da campanha em texto). A leitura ignora campanha tão antiga.
+KEEP_ENDED_DAYS = 60
 
 
 class ReadingError(ValueError):
@@ -276,7 +280,8 @@ def receive_reading(agency, payload, now=None):
     if len(camps) > MAX_CAMPAIGNS or len(rows) > MAX_STATUS_ROWS:
         raise ReadingError("Leitura grande demais para a tela de campanhas do Backstage.")
     counts = {"campanhas_novas": 0, "campanhas_atualizadas": 0, "situacoes": 0, "criadores_desconhecidos": 0, "sem_link": 0,
-              "para_aprovar": 0, "posicoes": 0}
+              "para_aprovar": 0, "posicoes": 0, "antigas_ignoradas": 0}
+    too_old = today - dt.timedelta(days=KEEP_ENDED_DAYS)
     ids = {"ids_novas": {}, "ids_para_aprovar": {}, "ids_sem_link": {}, "ids_sem_resumo": {}}  # pk -> id (sem repetir)
     with transaction.atomic():
         by_key = {}
@@ -299,6 +304,9 @@ def receive_reading(agency, payload, now=None):
                 end = _date(raw["fim"], "fim", name) if _given(raw.get("fim")) else c.end
             if end < start:
                 raise ReadingError(f"Campanha “{name}”: o fim vem antes do início.")
+            if end < too_old:  # encerrada há mais de 60 dias: já saiu do app (limpeza de 22/12/2026), não volta
+                counts["antigas_ignoradas"] += 1
+                continue
             fields = {"name": name, "start": start, "end": end, "read_at": now}
             if _given(raw.get("aba")) or c is None:
                 fields["backstage_tab"] = "agencia" if _norm(raw.get("aba")) == "agencia" else "plataforma"
@@ -366,6 +374,8 @@ def receive_reading(agency, payload, now=None):
                 if ref not in saved:
                     saved[ref] = Campaign.objects.filter(agency=agency, backstage_key=ref[:160]).first()
                 camp = saved[ref]
+            if camp is not None and camp.end < too_old:  # campanha antiga, que a limpeza ainda não apagou
+                continue
             status = _STATUS_IN.get(_norm(r.get("situacao")))
             handle = str(r.get("usuario") or "").strip().lstrip("@")
             if camp is not None:
@@ -679,3 +689,46 @@ def queue_items(ctx):
                                  "APO-06", vars={"_replace": {"[campanha]": c.name}}))
             break
     return out
+
+
+# ---------------------------------------------------------------- faixa premiada e limpeza (decisões de 22/12/2026)
+def prize_zone(agency, creator_ids, today=None):
+    """Quem ficou na faixa premiada (até "premia até") de uma Campanha da Agência encerrada e ainda não tem prêmio
+    registrado para ela: a gestão registra com um clique na tela Premiações (vai para a aprovação das sócias, como na
+    ficha). Só as da Agência: o prêmio das campanhas do TikTok vem do TikTok. Até a limpeza (60 dias depois do fim)."""
+    from crm.models import Award
+
+    today = today or timezone.localdate()
+    camps = {c.pk: c for c in Campaign.objects.filter(agency=agency, backstage_tab="agencia", prize_until__isnull=False,
+                                                       end__lt=today, end__gte=today - dt.timedelta(days=KEEP_ENDED_DAYS))}
+    if not camps:
+        return []
+    have = set(Award.objects.filter(campaign_id__in=camps, creator_id__in=creator_ids).values_list("campaign_id", "creator_id"))
+    out = []
+    for p in CampaignPosition.objects.filter(campaign_id__in=camps, creator_id__in=creator_ids).select_related("creator"):
+        c = camps[p.campaign_id]
+        if p.position <= c.prize_until and (p.campaign_id, p.creator_id) not in have:
+            out.append({"c": c, "creator": p.creator, "position": p.position, "points": p.points})
+    return sorted(out, key=lambda x: (-x["c"].end.toordinal(), x["c"].name, x["position"]))
+
+
+def delete_old_ended(agency, today=None):
+    """Rotina diária: apaga as campanhas encerradas há mais de `KEEP_ENDED_DAYS` (60) dias, com participantes, posições
+    e progresso. Os prêmios ficam (`crm.Award`): antes de apagar, o nome da campanha é guardado em texto em cada um,
+    para o histórico do criador. Devolve quantas campanhas saíram."""
+    from core.models import AuditLog
+    from crm.models import Award
+
+    today = today or timezone.localdate()
+    old = list(Campaign.objects.filter(agency=agency, end__lt=today - dt.timedelta(days=KEEP_ENDED_DAYS)))
+    if not old:
+        return 0
+    with transaction.atomic():
+        names = {c.pk: c.name for c in old}
+        for aw in Award.objects.filter(campaign_id__in=names, campaign_name=""):
+            aw.campaign_name = names[aw.campaign_id][:120]
+            aw.save(update_fields=["campaign_name"])
+        Campaign.objects.filter(pk__in=names).delete()
+        AuditLog.objects.create(agency=agency, action="campanhas_apagadas",
+                                target=f"{len(old)} encerrada(s) há mais de {KEEP_ENDED_DAYS} dias"[:200])
+    return len(old)

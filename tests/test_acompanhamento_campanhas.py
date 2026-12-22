@@ -99,7 +99,8 @@ class AcompanhamentoTests(TestCase):
         with system_context():
             CP.receive_reading(self.ag, {"campanhas": [{"nome": "Nova Demo", "aba": "plataforma", "inicio": "2026-09-10", "fim": "2026-09-30",
                                                         "mecanica": "horas", "premia_ate": 20}],
-                                         "criadores": [{"usuario": "@qualifica.demo", "campanha": "Nova Demo", "situacao": "qualifica"}]})
+                                         "criadores": [{"usuario": "@qualifica.demo", "campanha": "Nova Demo", "situacao": "qualifica"}]},
+                               now=timezone.make_aware(dt.datetime.combine(TERCA, dt.time(9))))  # leitura do dia (campanha antiga é ignorada)
             nova = Campaign.objects.get(name="Nova Demo")
             Campaign.objects.filter(pk=nova.pk).update(featured=True)  # nem como foco ela aparece antes da aprovação
             self.assertEqual([x["c"].name for x in CP.creator_campaigns(self.b, None, TERCA, pick=False)], ["Duelo Demo"])

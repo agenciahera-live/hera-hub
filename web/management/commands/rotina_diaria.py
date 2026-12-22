@@ -6,6 +6,7 @@
 - recalcula grupos (fim do Primeiro Mês, virada do mês) e o progresso das campanhas;
 - conclui saídas cujo aviso prévio terminou;
 - anonimiza dados pessoais de quem saiu há mais tempo que o configurado (LGPD);
+- apaga as campanhas encerradas há mais de 60 dias (os prêmios ficam, com o nome da campanha);
 - avisa as sócias (admin) e a gestão quando a importação diária está atrasada;
 - cria os lembretes que cada criador ligou no Meu plano (engage/plan.py);
 - tira o retrato da fila de cada gestora e, na segunda, sorteia 5 "Enviei" para as sócias (web/panel.py);
@@ -101,6 +102,10 @@ class Command(BaseCommand):
                 from crm import leads as lead_rules
 
                 lead_rules.anonymize_stale(ag, today)
+                # campanhas encerradas há mais de 60 dias saem; os prêmios ficam com o nome da campanha (22/12/2026)
+                from engage.campaigns import delete_old_ended
+
+                delete_old_ended(ag, today)
                 # Meu plano: os lembretes que cada criador ligou, no sininho do app (passo 3.6)
                 plan_rules.daily_reminders(ag, today)
                 # 1:1 marcado pelo app (02/12/2026): lembrete no sininho do criador um dia antes da conversa

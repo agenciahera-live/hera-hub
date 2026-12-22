@@ -688,7 +688,8 @@ class Award(models.Model):
     data) ou Pix (financeiro ou sócia marca "pago em", com recibo preenchido e "recibo recebido").
     O criador lê só os dele já aprovados pelas sócias (`approved_on`; RLS em web/migrations/0016 e 0019)."""
 
-    KINDS = [("diamantes", "Diamantes na LIVE"), ("pix", "Pix")]
+    # "outro" (22/12/2026): brinde, produto ou prêmio extra combinado; o "o que ganhou" descreve o prêmio, valor opcional
+    KINDS = [("diamantes", "Diamantes na LIVE"), ("pix", "Pix"), ("outro", "Outro (brinde, produto)")]
     # Troféu e placa só nascem das conquistas (passo 5.3, engage/achievement_admin.py), nunca do formulário da ficha.
     ALL_KINDS = KINDS + [("trofeu", "Troféu"), ("placa", "Placa")]
     PHYSICAL = ("trofeu", "placa")
@@ -738,6 +739,8 @@ class Award(models.Model):
     def prize_label(self):
         if self.kind in self.PHYSICAL:
             return self.title  # "Troféu Ouro", "Placa de 1 milhão"...
+        if self.kind == "outro":  # o "o que ganhou" já descreve o prêmio (ex.: 1º lugar · kit de iluminação)
+            return "Brinde ou produto"
         if self.kind == "pix":
             return f"Pix de R$ {self.value:.2f}".replace(".", ",") if self.value is not None else "Pix"
         return f"{self.diamonds:,} diamantes na LIVE".replace(",", ".") if self.diamonds else "Diamantes na LIVE"

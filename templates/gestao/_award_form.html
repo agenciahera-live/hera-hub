@@ -6,7 +6,9 @@
     <label>O que ganhou</label><input type="text" name="title" maxlength="160" placeholder="Ex.: 1º lugar">
     <label>Tipo</label><select name="kind" x-model="k">{% for v, l in award_kinds %}<option value="{{ v }}">{{ l }}</option>{% endfor %}</select>
     <div x-show="k === 'diamantes'"><label>Diamantes</label><input type="number" name="diamonds" min="1"></div>
-    <div x-show="k === 'pix'" x-cloak><label>Valor do Pix (R$)</label><input type="text" name="value" inputmode="decimal" placeholder="200,00"></div>
+    <div x-show="k === 'pix'" x-cloak><label>Valor do Pix (R$)</label><input type="text" name="value" inputmode="decimal" placeholder="200,00" :disabled="k !== 'pix'"></div>
+    <div x-show="k === 'outro'" x-cloak><small class="muted">Em “O que ganhou”, escreva também o prêmio (ex.: primeiro lugar · kit de iluminação).</small>
+      <label>Quanto custou (R$, opcional)</label><input type="text" name="value" inputmode="decimal" placeholder="150,00" :disabled="k !== 'outro'"></div>
     <label>Ganhou em</label><input type="date" name="won_on" value="{{ today|date:'Y-m-d' }}">
     <label>Observação (opcional)</label><input type="text" name="note" maxlength="240">
     <button class="btn btn-sm btn-purple" style="margin-top:6px">Registrar e pedir aprovação das sócias</button></form></details>

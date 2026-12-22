@@ -771,7 +771,7 @@ def creator_action(request, pk):
                 C.Note.objects.create(creator=c, author=request.user, body=f"Premiação registrada: {aw.title} · {aw.where} · {aw.prize_label}. Esperando as sócias.")
                 messages.success(request, "Prêmio registrado. Ele vai para a aprovação das sócias no painel.")
             else:
-                aw = get_object_or_404(C.Award, pk=_int(P.get("award")) or 0, creator=c, kind="diamantes")
+                aw = get_object_or_404(C.Award, pk=_int(P.get("award")) or 0, creator=c, kind__in=("diamantes", "outro"))
                 awards.deliver(aw, request.user, _date(P.get("on")))
                 messages.success(request, "Entrega registrada.")
         except awards.AwardError as e:
@@ -1930,6 +1930,20 @@ def awards_view(request):
     ag = request.agency
     roles = staff_roles(request.user)
     sees_money = bool(roles & {Role.ADMIN, Role.FINANCEIRO})
+    if request.method == "POST" and request.POST.get("a") == "zone":  # faixa premiada: registrar com um clique (22/12/2026)
+        P = request.POST
+        c = get_object_or_404(C.Creator, pk=_int(P.get("creator")) or 0, agency=ag)
+        camp = get_object_or_404(M.Campaign, pk=_int(P.get("campaign")) or 0, agency=ag, backstage_tab="agencia")
+        if not can_edit_creator(request.user, c):
+            raise PermissionDenied
+        try:
+            aw = awards.register(c, request.user, P.get("title", ""), P.get("kind", ""), camp.end, campaign=camp,
+                                 diamonds=_int(P.get("diamonds")), value=P.get("value", ""), note=P.get("note", ""))
+            C.Note.objects.create(creator=c, author=request.user, body=f"Premiação registrada: {aw.title} · {aw.where} · {aw.prize_label}. Esperando as sócias.")
+            messages.success(request, f"Prêmio de @{c.username} registrado. Ele vai para a aprovação das sócias no painel.")
+        except awards.AwardError as e:
+            messages.error(request, f"@{c.username}: {e}")
+        return redirect(reverse("g_awards") + "#faixa")
     if request.method == "POST":
         if not sees_money:
             raise PermissionDenied
@@ -1967,8 +1981,12 @@ def awards_view(request):
         a.pix = pix.get(a.creator_id)
         a.address = addr.get(a.creator_id)
     since = E.month_start(timezone.localdate())
+    zone = campaign_rules.prize_zone(ag, list(scoped_creators(request.user).values_list("pk", flat=True)))
+    for z in zone:
+        z["can"] = can_edit_creator(request.user, z["creator"])
     return render(request, "gestao/awards.html", {
-        "nav": "awards", "sees_money": sees_money, "today": timezone.localdate(),
+        "nav": "awards", "sees_money": sees_money, "today": timezone.localdate(), "zone": zone,
+        "award_kinds": C.Award.KINDS, "keep_days": campaign_rules.KEEP_ENDED_DAYS,
         "waiting": [a for a in rows if a.status == "aguardando"], "to_deliver": [a for a in rows if a.status == "a_entregar"],
         "done": [a for a in rows if a.status in ("entregue", "recusada")][:60],
         "costs": awards.cost_by_campaign(ag, E.prev_month(since)), "costs_since": E.prev_month(since)})
